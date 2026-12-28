@@ -1,0 +1,9 @@
+// The near-fall at an edge, and that nothing speaks. node tests/teeter.mjs
+import fs from 'fs'; const s = fs.readFileSync('tests/sound.mjs', 'utf8'), f = 'tests/_teeter.mjs';
+fs.writeFileSync(f, s.slice(0, s.indexOf('const r = await')) + `
+await p.evaluate(() => { G.pick.learned = true; G.gl.render = () => {}; G.goIn(); G.room.startsAt = 0; for (let i = 0; i < 4 && G.mode !== 'play'; i++) G.frame(1 / 30); });
+const e = await p.evaluate(() => { const w = G.world, f = w.f[0], out = {}, S0 = () => G.S.margin(w.isles[0], f.x, f.z); w.f.forEach((q, i) => { if (i) { q.bot = 'still'; const J = w.isles[1 + i % 4]; q.x = J.x; q.z = J.z; q.y = 0; q.inv = 99; } }); w.endless = true; w.timeline = false; Object.assign(f, { x: 0, z: 0, y: 0, vx: 0, vz: 0, inv: 0, yaw: 0, st: 'free', grounded: true });
+  for (let i = 0; i < 20; i++) G.frame(1 / 60); out.middle = !!G.M[0].tee; let ran = 0; G.keys.ArrowUp = 1; while (S0() > 1.25 && ran++ < 300) G.frame(1 / 60); G.keys.ArrowUp = 0; for (let i = 0; i < 40 && !G.M[0].tee; i++) G.frame(1 / 60); out.run = !!G.M[0].tee; for (let i = 0; i < 6; i++) G.frame(1 / 60); G.press.light = 1; G.frame(1 / 60); G.frame(1 / 60); out.cut = f.st === 'attack' && !G.M[0].tee;
+  for (let i = 0; i < 400; i++) G.frame(1 / 60); let n = 0, was = false; f.st = 'free'; G.M[0].teeAt = 0; for (let i = 0; i < 480; i++) { G.frame(1 / 60); const t = !!G.M[0].tee; if (t && !was) n++; was = t; } out.n = n; out.falls = f.falls || 0; out.button = !!document.getElementById('casterB'); return out; });
+ok('no wobble in the middle', !e.middle); ok('running to the edge and stopping wobbles', e.run); ok('attacking cuts it short at once', e.cut); ok('8 s there: once or twice, never falls', e.n >= 1 && e.n <= 2 && !e.falls, e.n); ok('no announcer button', !e.button); await b.close(); srv.close(); process.exitCode = bad ? 1 : 0;`);
+try { await import(process.cwd() + '/' + f); } finally { fs.rmSync(f, { force: true }); }

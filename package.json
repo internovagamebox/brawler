@@ -1,0 +1,15 @@
+{
+  "name": "brawler-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx serve site",
+    "test": "node tests/check-rules.mjs && node tests/rooms.mjs && node tests/charge.mjs && node tests/traps.mjs 6 && node tests/quality.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "*",
+    "three": "0.170.0"
+  }
+}

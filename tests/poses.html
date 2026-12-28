@@ -1,0 +1,11 @@
+<!DOCTYPE html><body style="margin:0"><canvas id=c></canvas><script type="importmap">{"imports":{"three":"/three.js"}}</script><script type=module>
+import * as THREE from 'three'; import * as H from '/heroes.js'; import {Rig,MOVES} from '/anim.js';
+const q=new URLSearchParams(location.search),gl=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});gl.setSize(innerWidth,innerHeight);const s=new THREE.Scene();s.background=new THREE.Color('#9fc6e6');
+const K=await import(new URL('packs.js',import.meta.resolve?import.meta.resolve('./heroes.js'):location.href));await K.need(H.LOOKS);const fl=document.createElement('canvas');fl.width=192;fl.height=128;const x=fl.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,192,128);x.fillStyle='#c22';x.fillRect(0,0,192,43);x.fillStyle='#25a';x.fillRect(0,86,192,43);
+const rules={atk:1,every:.17,dodgeTime:.28,heavy:{none:'charge',sword:'wide',hammer:'over',gun:'blast'}},L=(q.get('m')||'').split(','),yaw=+(q.get('y')||.7),cols=+(q.get('c')||6);
+const base={vx:0,vy:0,vz:0,grounded:true,st:'free',t:0,kind:'light',set:'x',idx:0,id:0,weapon:'none',stun:.2,step:1,t2:0};
+L.forEach((m,i)=>{const [n,w0,ph='s']=m.split(':'),w=w0||'none',r=new Rig(H.LOOKS[(i+(+q.get('h')||0))%4],'#2a4b9b','#d8343c',fl);s.add(r.root,r.capeMesh);const px=(i%cols-(cols-1)/2)*2.3,py=-(i/cols|0)*2.9,o={rules,clock:1,x:px,y:py,z:0,yaw};let f={...base,weapon:w};for(let k=0;k<40;k++)r.update(f,1/60,{...o,clock:k/60});
+ if(n==='run'){f.vz=8;for(let k=0;k<30+(+ph||0);k++)r.update(f,1/60,{...o,clock:k/60})}else if(MOVES[n]){f={...f,st:'attack',move:{anim:n,s:.2,a:.08},grounded:!MOVES[n].air};const end=ph==='a'?.19:ph==='m'?.225:.32;for(let t=0;t<end;t+=1/60){f.t=t;r.update(f,1/60,{...o,clock:1+t})}f.t=end;r.update(f,1/60,o)}else if(n!=='idle'){Object.assign(f,{st:n,t:+ph||.1,grounded:!/air|fly|leap|dodge/.test(n)});if(n==='air'){f.st='free';f.vy=+ph||6}if(n==='fly'){f.st='stun';f.stun=.6;f.vy=5;f.vz=-12}for(let k=0;k<12;k++)r.update(f,1/60,o)}
+ r.capeMesh.updateMatrixWorld()});
+const rows=Math.ceil(L.length/cols),hh=rows*2.9/2+.1,ww=hh*innerWidth/innerHeight,c=new THREE.OrthographicCamera(-ww,ww,hh,-hh,.1,50);c.position.set(0,1.25-(rows-1)*1.45+1.2,20);c.lookAt(0,1.25-(rows-1)*1.45,0);gl.render(s,c);window.done=1;
+</script>

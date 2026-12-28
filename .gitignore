@@ -1,0 +1,10 @@
+node_modules
+tests/out
+
+dist
+__pycache__
+
+# Planning papers and original artwork are kept elsewhere: this project is public
+docs/
+art-src/
+CLAUDE.md

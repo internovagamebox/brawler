@@ -1,0 +1,21 @@
+// Builds site/flags-data.js and art/flags-*.webp: every ISO 3166 country's flag, its name, two outfit colours, and which country each time zone belongs to.
+// node tools/flags.mjs <country-flag-icons/3x2> <flag-icons/country.json> <zone.tab> <tzdata.zi>
+import fs from 'fs'; import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+const NEAR = 'us ng gh jm br jp fr de gb za ke ca mx ar es it pt in kr eg ma sn cm tr se nl au cn'.split(' '); // the flags the game itself uses, in one small picture
+const [dir, names, tab, zi] = process.argv.slice(2), W = 180, H = 120, COLS = 16;
+const list = JSON.parse(fs.readFileSync(names)).filter(c => c.iso && /^[a-z]{2}$/.test(c.code) && fs.existsSync(`${dir}/${c.code.toUpperCase()}.svg`)).map(c => [c.code, c.name]).sort((a, b) => a[1].localeCompare(b[1]));
+const zones = {}; for (const l of fs.readFileSync(tab, 'utf8').split('\n')) if (l && l[0] !== '#') { const p = l.split('\t'); zones[p[2]] = p[0].toLowerCase(); }
+for (const l of fs.readFileSync(zi, 'utf8').split('\n')) if (l.startsWith('L ')) { const [, to, from] = l.split(' '); if (!zones[from] && zones[to]) zones[from] = zones[to]; }
+const b = await chromium.launch(), p = await b.newPage(), svgs = list.map(([c]) => fs.readFileSync(`${dir}/${c.toUpperCase()}.svg`, 'utf8').replace('<svg', `<svg width="${W * 2}" height="${H * 2}"`));
+const [pics, cols] = await p.evaluate(async ([svgs, W, H, COLS, near]) => {
+  const c = document.createElement('canvas'); c.width = COLS * W; c.height = Math.ceil(svgs.length / COLS) * H; const x = c.getContext('2d', { willReadFrequently: true }), out = []; x.imageSmoothingQuality = 'high';
+  for (let i = 0; i < svgs.length; i++) { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgs[i]); await im.decode(); const X = i % COLS * W, Y = (i / COLS | 0) * H; x.fillStyle = '#fff'; x.fillRect(X, Y, W, H); x.drawImage(im, X, Y, W, H);
+    const d = x.getImageData(X, Y, W, H).data, bins = new Map(); for (let k = 0; k < d.length; k += 12) { const key = (d[k] >> 5) << 6 | (d[k + 1] >> 5) << 3 | d[k + 2] >> 5, q = bins.get(key) || [0, 0, 0, 0]; q[0]++; q[1] += d[k]; q[2] += d[k + 1]; q[3] += d[k + 2]; bins.set(key, q); }
+    const cs = [...bins.values()].map(q => ({ n: q[0], c: [1, 2, 3].map(j => Math.round(q[j] / q[0])) })).sort((a, b) => b.n - a.n), white = c => Math.min(...c) > 215, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), total = cs.reduce((s, q) => s + q.n, 0);
+    const main = cs.find(q => !white(q.c) && q.n > total * .06) || cs[0], second = cs.find(q => dist(q.c, main.c) > 110 && q.n > total * .015) || { c: [255, 255, 255] }, fix = c => Math.max(...c) < 45 ? [51, 54, 61] : c, hex = c => '#' + fix(c).map(v => v.toString(16).padStart(2, '0')).join(''); out.push([hex(main.c), hex(second.c)]); }
+  const cut = (at, cols) => { const q = document.createElement('canvas'); q.width = cols * W; q.height = Math.ceil(at.length / cols) * H; const y = q.getContext('2d'); at.forEach((i, k) => y.drawImage(c, i % COLS * W, (i / COLS | 0) * H, W, H, k % cols * W, (k / cols | 0) * H, W, H)); return q.toDataURL('image/webp', .86).split(',')[1]; }, pics = { near: cut(near, 7) };
+  for (let r = 0; r * COLS < svgs.length; r++) pics[r] = cut(Array.from({ length: Math.min(COLS, svgs.length - r * COLS) }, (_, k) => r * COLS + k), COLS); return [pics, out]; }, [svgs, W, H, COLS, NEAR.map(id => list.findIndex(l => l[0] === id))]);
+await b.close();
+const byC = {}; for (const z in zones) (byC[zones[z]] ||= []).push(z); // shorter to store by country
+fs.writeFileSync('site/flags-data.js', `// Made by tools/flags.mjs. Flag artwork: country-flag-icons, MIT licence.\nexport const SIZE = [${W}, ${H}, ${COLS}];\nexport const NEAR = ${JSON.stringify(NEAR)};\nexport const LIST = ${JSON.stringify(list.map((l, i) => [...l, ...cols[i]]))};\nexport const ZONES = ${JSON.stringify(Object.fromEntries(Object.entries(byC).map(([c, z]) => [c, z.join(' ')])))};\n`);
+console.log(list.length, 'flags', Object.keys(zones).length, 'zones', fs.statSync('site/flags-data.js').size >> 10, 'KB'); for (const k in pics) fs.writeFileSync(`site/art/flags-${k}.webp`, Buffer.from(pics[k], 'base64'));

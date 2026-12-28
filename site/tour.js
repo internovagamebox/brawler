@@ -1,0 +1,29 @@
+// World Tour: one player against eight nations. No drawing, sound or browser calls here, so a server can run the same rules later.
+/* second: hearts for the others, when only the first has `lives`. pals: squadmates beside you. squads: rival squads. per: fighters in each. lives: hearts for each rival. */
+export const HEARTS = 3, SQUADMATE = 'normal';
+export const STOPS = [ // [TEST] every number here is a first guess, to be tuned with real players
+  { place: 'brazil', own: true, home: 'br', win: 80, note: 'Break the three golden suns above the drums, then beat the champion on the peak.', tip: 'press Jump just as you land on a drum to bounce higher and hit twice as hard.' }, // a stop with its own arena: place names the country, home is its flag
+  { place: 'nigeria', own: true, home: 'ng', win: 85, note: 'Switch on the three speakers, watch out for the buses, then beat the champion on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
+  { place: 'day', per: 3, lives: 1, pals: 1, level: 'easy', hazards: true, win: 90, note: 'Three rivals. A squadmate joins you.' },
+  { place: 'night', per: 3, lives: 2, pals: 2, level: 'easy', hazards: true, win: 90, note: 'Squad against squad.' },
+  { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 100, note: 'A full squad that blocks and dodges.' },
+  { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 110, champion: { lives: 3, level: 'hard' }, note: 'Their captain has three hearts.' },
+  { place: 'tower', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, note: 'Two squads at once, and a dragon.' },
+  { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },
+];
+/* An arena of its own is fetched when it is needed (packs.js). This hands its rules to the stop. */
+export function arrive(place, R) { for (const s of STOPS) if (s.place === place) { s.stage = R[place.toUpperCase()]; s.crew = R.lineup; s.stars = R.stars; } }
+export const LIFE_BONUS = 10, AGAIN = .5; // coins for each heart you have left; a stop you have already won pays half
+/* Eight rival nations, never your own. Stop 7 has two squads, so a ninth joins it. */
+export function rivals(all, mine, rng = Math.random) { const q = all.filter(f => f !== mine); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return settle(q, mine).slice(0, STOPS.length + 1); }
+/* A stop with its own arena is always against that country, unless it is yours: then it is a home game against someone else. Tours saved before the arena existed are put right too. */
+export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || s.home === mine || q[n] === s.home) return; const at = q.indexOf(s.home); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
+/* The fighters for a stop, you first. */
+export function lineup(n, mine, flags) {
+  const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });
+  for (let q = 0; q < (s.squads || 1); q++) for (let i = 0; i < s.per; i++) { const c = !i && s.champion; F.push({ team: q + 1, flag: flags[q ? STOPS.length : n], bot: c ? c.level : s.level, lives: c ? c.lives : i && s.second || s.lives, tough: c?.tough, zeal: c?.zeal, champion: !!c }); }
+  return F;
+}
+export const worldOf = n => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
+/* What a win pays. */
+export function reward(n, hearts, before) { const k = before ? AGAIN : 1, win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }

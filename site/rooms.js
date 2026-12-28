@@ -1,0 +1,66 @@
+// Which arena each player goes to. No drawing and no browser calls, so the match server can run this file unchanged.
+// Times are in seconds. Numbers follow arena_match_flow.md and country_links_scoring.md.
+export const ROOM = { size: 24, squads: 8, squad: 3, sameCountry: 4, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8 };
+
+const LETTERS = 'BCDFGHJKMNPQRSTVWXYZ23456789'; // no vowels, so no words; no lookalikes such as 0 and O
+export const readCode = text => { const t = String(text || '').trim(), m = t.match(/[?&]room=([^&#\s]+)/i); const c = (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
+
+export class Lobby {
+  constructor({ rng = Math.random } = {}) { this.rng = rng; this.t = 0; this.rooms = new Map(); this.players = new Map(); this.rallies = new Map(); this.n = 0; }
+
+  /* A code belongs to a rally room: it outlives one match, and can run several arenas at once when many friends arrive. */
+  newCode() { let c; do c = Array.from({ length: 5 }, () => LETTERS[this.rng() * LETTERS.length | 0]).join(''); while (this.rallies.has(c)); return c; }
+  create(code = this.newCode()) {
+    const r = { id: ++this.n, code, phase: 'gathering', startsAt: this.t + ROOM.gather, startedAt: 0, squads: Array.from({ length: ROOM.squads }, () => ({ flag: '', players: [], out: 0 })) };
+    this.rooms.set(r.id, r); this.rallies.set(code, this.t); return r;
+  }
+  count(r) { return r.squads.reduce((s, q) => s + q.players.length, 0); }
+  open(r) { return r.phase === 'gathering' || r.phase === 'fighting' && this.t - r.startedAt < ROOM.late; }
+  /* The squad a flag would join: their own country's first, then an empty one, up to 4 squads for one country. */
+  seat(r, flag, friend) { // seats beside someone who sent an invite are kept for friends while the arena gathers
+    const own = r.squads.find(q => q.flag === flag && (friend || !q.held || r.phase !== 'gathering') && q.players.length + q.out < ROOM.squad); if (own) return own;
+    return r.squads.filter(q => q.flag === flag).length < ROOM.sameCountry ? r.squads.find(q => !q.players.length && !q.out) : undefined;
+  }
+  /* Gathering arenas before running ones, fullest first, so arenas fill up instead of spreading players thinly. */
+  best(flag, ok = () => true, friend = false) {
+    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.count(b) - this.count(a) || a.id - b.id)[0];
+  }
+  /* One way in. room: chosen from the list. code: from a link or typed. Neither: the best open arena, or a new one. */
+  enter(id, { flag, room, code, avoid } = {}) {
+    let note = '', stay = '', r = this.rooms.get(room);
+    if (r) { stay = r.code; if (!this.open(r) || !this.seat(r, flag)) { r = null; note = 'full'; } }
+    if (!r && (stay || code)) {
+      const c = stay || readCode(code);
+      if (c && this.rallies.has(c)) { stay = c; const was = [...this.rooms.values()].some(q => q.code === c && q.id !== avoid && this.open(q)); r = this.best(flag, q => q.code === c && q.id !== avoid, true); if (!r) { r = this.create(c); if (was) note = 'full'; } }
+      else note = 'closed';
+    }
+    r ||= this.best(flag, q => q.id !== avoid) || this.create(); this.leave(id);
+    const q = this.seat(r, flag, !!stay) || this.seat(r, flag, true); if (!q.players.length) q.flag = flag; q.players.push(id); this.players.set(id, { room: r.id, flag, stay }); this.rallies.set(r.code, this.t);
+    return { room: r, note };
+  }
+  /* The player shared this room's link, so they stay with it from match to match. */
+  share(id) { const p = this.players.get(id), r = p && this.rooms.get(p.room); if (r) { p.stay = r.code; r.squads.find(q => q.players.includes(id)).held = true; } return r?.code; }
+  /* out: they had lost every life, so nobody can take their place. */
+  leave(id, out = false) {
+    const p = this.players.get(id), r = p && this.rooms.get(p.room); this.players.delete(id); if (!r) return;
+    const q = r.squads.find(s => s.players.includes(id)); q.players.splice(q.players.indexOf(id), 1); if (out && r.phase === 'fighting') q.out++; else if (!q.players.length && !q.out) { q.flag = ''; q.held = false; }
+    if (!this.count(r)) this.rooms.delete(r.id);
+  }
+  finish(r) { r.phase = 'over'; }
+  /* Straight into another arena: back to the friends' room if they came with one, otherwise the best open arena. */
+  next(id, flag, out = false) { const p = this.players.get(id); this.leave(id, out); return this.enter(id, { flag: flag || p?.flag, code: p?.stay, avoid: p?.room }); }
+  tick(dt) {
+    this.t += dt;
+    for (const r of this.rooms.values()) {
+      if (r.phase === 'gathering' && (this.t >= r.startsAt || this.count(r) >= ROOM.size)) { r.phase = 'fighting'; r.startedAt = this.t; }
+      else if (r.phase === 'fighting' && this.t - r.startedAt > ROOM.hardStop) this.finish(r);
+      this.rallies.set(r.code, this.t);
+    }
+    for (const [c, t] of this.rallies) if (this.t - t > ROOM.keep) this.rallies.delete(c);
+  }
+  /* Arenas this flag can still get into, soonest to start first. */
+  list(flag) {
+    return [...this.rooms.values()].filter(r => this.open(r) && this.seat(r, flag)).map(r => ({ id: r.id, code: r.code, phase: r.phase, players: this.count(r), flags: [...new Set(r.squads.filter(q => q.flag).map(q => q.flag))], seconds: Math.max(0, r.phase === 'gathering' ? r.startsAt - this.t : ROOM.late - (this.t - r.startedAt)) }))
+      .sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || b.players - a.players);
+  }
+}

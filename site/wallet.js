@@ -1,0 +1,47 @@
+// Coins, and what they have bought. One list of entries is the only record; the balance is always worked out from it.
+// Coins you win and coins you buy share one balance but are counted apart, so real payments can be added without changing the shop.
+// Today the list is kept on this phone. When there are accounts, give Wallet a `store` that talks to the server: the server must then award and spend
+// the coins itself and send the list back, because a phone can be made to say anything.
+export const ITEMS = { // [TEST] prices are first guesses
+  tarn: { name: 'Tarn', hero: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
+  sable: { name: 'Sable', hero: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
+  rook: { name: 'Rook', hero: 1, price: 900, about: 'Hooded and masked. Wins by shaking the ground.' },
+  juno: { name: 'Juno', hero: 1, price: 900, about: 'Brawler with one big shoulder guard. Wins with a star jump.' },
+  life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
+  cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
+  ninja: { name: 'Night Blade', fit: 1, price: 600, about: 'Black ninja wraps and a sword on your back.' },
+  marshal: { name: 'Sky Marshal', fit: 1, price: 600, about: 'A captain\u2019s coat with gold shoulders.' },
+  silk: { name: 'Silk Storm', fit: 1, price: 600, about: 'Wide sleeves and a big sash.' },
+  iron: { name: 'Iron Fang', fit: 1, price: 600, about: 'Plate armour with spiked shoulders.' },
+  ring: { name: 'Ring Champ', fit: 1, price: 600, about: 'A ring jacket and the title belt.' },
+};
+const KEY = 'brawler-wallet', KINDS = ['won', 'bought', 'test'];
+export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } } };
+const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
+export class Wallet {
+  constructor(store = onPhone, now = Date.now) {
+    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.saved = true;
+  }
+  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, fits: this.fits, tour: this.tour }) !== false; }
+  sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
+  get won() { return this.sum('won'); }
+  get bought() { return this.sum('bought'); }
+  get coins() { return this.won + this.bought; }
+  has(id) { return this.log.some(e => e.id === id); }
+  /* Every entry has its own id: the same win or the same payment arriving twice counts once. */
+  put(e) { if (this.has(e.id)) return false; this.log.push({ won: 0, bought: 0, at: this.now(), ...e }); this.save(); return true; }
+  add(id, amount, kind, why) { if (!KINDS.includes(kind) || !Number.isInteger(amount) || amount <= 0) return false; return this.put({ id, why, kind, [kind === 'bought' ? 'bought' : 'won']: amount }); }
+  count(item) { return this.log.reduce((t, e) => t + (e.item === item ? e.n : 0), 0); }
+  owns(item) { return this.count(item) > 0; }
+  get lives() { return this.count('life'); }
+  can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }
+  /* Spends coins you won before coins you bought. */
+  buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length : '')) { if (this.can(item) !== 'ok') return false; const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && this.gift ? { gift: 1 } : {}) }); }
+  /* The first time you win the World Tour, one hero of your choice is free. */
+  get gift() { return this.has('champion') && !this.log.some(e => e.gift); }
+  price(item) { return ITEMS[item].hero && this.gift ? 0 : ITEMS[item].price; }
+  useLife(id = 'use-' + this.log.length) { return this.lives > 0 && this.put({ id, why: 'Extra life used', kind: 'used', item: 'life', n: -1 }); }
+  /* An outfit is bought once and fits every hero; each hero remembers which one they have on. */
+  put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape') this.cape = on; else if (on) this.fits[look] = item; else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
+  dress(look) { return { cape: this.cape, fit: this.fits[look] || '' }; }
+}

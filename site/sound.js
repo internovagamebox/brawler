@@ -1,0 +1,30 @@
+// Plays the game's sounds: layered recordings (sounds-data.js, made by tools/sounds.py), placed left or right and near or far.
+import { part } from './packs.js';
+let ac, out, strip, table, shift = 0, on = true, last = {}, live = 0;
+export async function wake() { // phones only allow sound after a touch, so this runs on every first tap
+  if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+  try {
+    ac = new A({ latencyHint: 'interactive' }); out = ac.createGain(); out.gain.value = on ? 1 : 0;
+    const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 8; c.ratio.value = 5; c.attack.value = .004; c.release.value = .14; out.connect(c); c.connect(ac.destination); // busy fights stay loud without crackling
+    const m = await part('sounds-data.js').catch(() => part('sounds-data.js', 1)), b = Uint8Array.from(atob(m.STRIP), q => q.charCodeAt(0)).buffer; const buf = await new Promise((y, n) => ac.decodeAudioData(b, y, n));
+    const d = buf.getChannelData(0); let i = 0; while (i < 9000 && Math.abs(d[i]) < .2) i++; shift = i < 9000 ? i / buf.sampleRate : 0; table = m.TABLE; strip = buf;
+  } catch (e) { console.warn('No sound:', e); }
+}
+export function mute(q) { on = !q; if (out) out.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .02); }
+/* Two sounds made on the spot: a bus horn, and a bass drop with enough above 150 Hz for a phone speaker. */
+export function tone(kind, { vol = 1, pitch = 1 } = {}) {
+  if (!on || !ac || ac.state !== 'running') return; const t = ac.currentTime, g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.connect(g); g.connect(out); const osc = (type, hz, v, stop) => { const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.value = hz * pitch; a.gain.value = v; o.connect(a); a.connect(f); o.start(t); o.stop(stop); return o; };
+  if (kind === 'horn') { f.frequency.value = 2200; for (const [hz, v] of [[415, .16], [523, .14], [830, .05]]) osc('sawtooth', hz, v, t + .85); g.gain.setValueAtTime(0, t); for (const [a, b] of [[0, .2], [.3, .8]]) { g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(vol, t + a + .02); g.gain.setValueAtTime(vol, t + b - .05); g.gain.linearRampToValueAtTime(0, t + b); } }
+  else { f.frequency.value = 900; for (const [ty, a, b, v] of [['sine', 150, 48, .7], ['triangle', 300, 110, .35], ['square', 210, 90, .1]]) { const o = osc(ty, a, v, t + .7); o.frequency.exponentialRampToValueAtTime(b * pitch, t + .4); } g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .65); }
+}
+export const context = () => ({ ac, out });
+export const ready = () => !!strip;
+/* name, then vol 0 to 1+, pan -1 to 1, rate for pitch, wait in seconds. Never the same take twice running, and a slightly different pitch each time. */
+export function play(name, { vol = 1, pan = 0, rate = 1, wait = 0 } = {}) {
+  const t = table?.[name]; if (!t || !on || ac.state !== 'running' || vol < .02 || live > 26 && vol < .5) return;
+  let i = Math.random() * t.length | 0; if (t.length > 1 && i === last[name]) i = (i + 1) % t.length; last[name] = i;
+  const s = ac.createBufferSource(), g = ac.createGain(), at = ac.currentTime + wait; s.buffer = strip; s.playbackRate.value = rate * (.96 + Math.random() * .08); g.gain.value = vol; s.connect(g);
+  if (ac.createStereoPanner && pan) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out);
+  live++; s.onended = () => { live--; g.disconnect(); }; s.start(at, t[i][0] + shift, t[i][1]);
+}

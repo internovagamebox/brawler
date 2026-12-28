@@ -1,0 +1,26 @@
+// Run both halves: node tests/screens.mjs a, and node tests/screens.mjs b.
+// Opens the game at iPhone 12 size, plays it by touch and saves pictures to tests/out.
+import http from 'http'; import fs from 'fs'; import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+const out = 'tests/out/'; fs.mkdirSync(out, { recursive: true });
+const srv = http.createServer((q, r) => { const u = q.url.split(/[?#]/)[0], p = 'site' + (u === '/' ? '/index.html' : u); if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.woff2') ? 'font/woff2' : 'text/html' }); r.end(fs.readFileSync(p)); }).listen(0);
+const b = await chromium.launch({ executablePath: fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(), errs = [];
+p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text()); });
+await p.route('**/three@0.170.0/**', r => r.fulfill({ path: 'node_modules/three/build/three.module.min.js', contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } })); await p.route('**/fonts.g*/**', r => r.abort());
+await p.addInitScript(`window.LOOK='${process.env.LOOK || 'High'}'`); await p.addInitScript(() => { window.stopLoop = true; }); await p.goto(`http://localhost:${srv.address().port}/#test`); await p.waitForFunction(() => window.G, null, { timeout: 20000 }).catch(() => {});
+const half = process.argv[2] || 'a', need = (n, ok) => { console.log(n, ok); if (!ok) errs.push(n + ' did not happen'); };
+const shot = n => p.screenshot({ path: out + n + '.png', timeout: 60000 }), run = (s) => p.evaluate(s => { for (let t = 0; t < s; t += 1 / 30) G.frame(1 / 30); }, s);
+console.log('start', errs); if (half === 'a') { await run(1.5); await shot('1-menu'); await p.setViewportSize({ width: 390, height: 760 }); await run(.05); await shot('2-portrait'); await p.setViewportSize({ width: 844, height: 390 }); }
+await p.evaluate(() => { G.pick.mode = 'ffa'; G.start(); if (location.hash) G.world.f.forEach(f => { if (f.id) f.bot = 'still'; }); }); await run(.4); await shot('3-start');
+const until = (fn, a, max = 400) => p.evaluate(([fn, a, max]) => { const c = eval(fn), w = G.world, f = w.f[0]; for (let i = 0; i < max; i++) { const e = G.S.nearest(w, f, 40); G.stick.x = G.stick.y = 0; if (e) { const g = G.S.wrap(Math.atan2(e.x - f.x, e.z - f.z) - G.camYaw), d = Math.hypot(e.x - f.x, e.z - f.z); if (d > 1.5) { G.stick.x = -Math.sin(g); G.stick.y = Math.cos(g); } if (d < 2.6 && i % 5 === 0) G.press[a] = 1; } G.frame(1 / 45); if (c(f, w)) return true; } return false; }, [fn, a, max]);
+const give = (k, g = 0) => p.evaluate(([k, g]) => { const f = G.world.f[0]; Object.assign(f, { weapon: k, uses: 20, gauge: g, lives: 3 }); if (f.st === 'dead') f.t = 9; }, [k, g]);
+const at = (anim) => `(f)=>f.st==='attack'&&f.move.anim==='${anim}'&&f.t>f.move.s+.03&&f.hit.size>0`;
+if (half === 'a') { need('kick', await until(at('sweep'), 'light')); await shot('4-sweep'); need('upper', await until(at('upper'), 'light')); await run(.1); await shot('5-uppercut');
+await p.evaluate(() => G.world.f.forEach(f => { if (f.id) f.bot = 'still'; })); await give('sword'); need('sword', await until(at('spinW'), 'light')); await shot('6-sword'); } else { await p.evaluate(() => G.world.f.forEach(f => { if (f.id) f.bot = 'still'; })); // rivals hold still so the scripted player survives
+await give('hammer'); need('hammer', await until(at('over'), 'heavy')); await shot('7-hammer'); await give('gun'); need('gun', await until(at('bolt'), 'light')); await shot('8-gun');
+await give('none', 100); await run(.2); await shot('9-limit-ready'); need('limit', await until(`(f)=>f.st==='limit'&&f.step>=3`, 'limit')); await shot('10-limit');
+await p.evaluate(() => { const [f, e] = G.world.f; Object.assign(f, { shieldT: 9, shield: 30, x: 0, z: 3, st: 'free', gauge: 20 }); Object.assign(e, { surgeT: 8, x: 0, z: 0, st: 'free', y: 0, inv: 0 }); G.guard = true; }); await run(.12); await shot('11-shield-guard');
+await p.evaluate(() => { G.guard = false; Object.assign(G.world.f[0], { x: 11.5, z: 0, y: 1, vx: 3, vy: 2, vz: 0, grounded: false, st: 'free', shieldT: 0 }); }); await run(.2); await shot('12-off-edge');
+await p.tap('#tuneB'); await run(.05); await shot('13-tune'); await p.tap('#resume'); await p.tap('#bJ');
+await p.evaluate(() => G.world.f.forEach(f => { if (f.id) f.bot = 'normal'; })); console.log('ends', await p.evaluate(() => { let n = 0; const draw = G.gl.render; G.gl.render = () => {}; while (G.mode === 'play' && n++ < 9000) { const w = G.world, f = w.f[0], e = G.S.nearest(w, f, 40); G.stick.x = G.stick.y = 0; if (e && n % 4 === 0) G.press[n % 60 === 0 ? 'heavy' : 'light'] = 1; G.frame(1 / 30); } G.gl.render = draw; G.frame(.01); return [G.mode, G.world.t.toFixed(0), G.world.f.map(f => [f.lives, f.kos])]; })); await shot('14-end'); }
+console.log('errors', errs); await b.close(); srv.close(); process.exit(errs.length ? 1 : 0);
