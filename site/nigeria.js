@@ -93,7 +93,7 @@ export const NIGERIA = {
     if (stood) {
       const key = here.key === 'market' && inPlaza(p.x, p.z) ? 'plaza' : here.house ? 'market' : here.key, i = (LEGS[q.leg] || []).indexOf(key), l = LEGS.findIndex(e => e.includes(key)), n = l < 0 ? -1 : LEGS[l].indexOf(key) + 1; if (key === 'park') q.pos = [0, 0]; else if (l >= 0) q.pos = n >= LEGS[l].length && l < q.n ? [l + 1, 0] : [l, n]; // where you stand on the way, in case you dropped back
       if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', {}); } }
-      const order = ['park', 'market', 'p1', 'toll', 'sound', 'stage'], K = key === 'plaza' ? 'market' : key; if (order.indexOf(K) > order.indexOf(w.isles[q.check].key)) { q.check = ISLE[K]; ev('checkpoint', { isle: q.check }); }
+      const order = ['park', 'market', 'p1', 'toll', 'sound', 'stage'], K = key === 'plaza' ? 'market' : key; if (order.indexOf(K) > order.indexOf(w.isles[q.check].key) && q.n >= [0, 0, 1, 1, 2, 3][order.indexOf(K)]) { /* never ahead of a speaker you still have to switch on */ q.check = ISLE[K]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);

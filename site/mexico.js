@@ -5,7 +5,7 @@ import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    hits: how many each piñata takes (a heavy attack counts two). It hangs low for `low` seconds, then is pulled up out of reach of the ground for `high`. */
-export const PIN = { hits: [8, 10, 12], low: 3, high: 1.7, at: 1.5, up: 3.1, reach: 1.9 };
+export const PIN = { hits: [6, 8, 10], low: 3, high: 1.7, at: 1.5, up: 3.1, reach: 1.9 };
 /* Dropped, the key lies there for `life` seconds and then goes back to where it fell out of the piñata. wait, thief: seconds before you, or a rival, can pick it up. */
 export const KEY = { life: 12, wait: .5, thief: 1.1, r: 1.25, lock: 1.9 };
 /* The paper bull: smoke at the rim and a red lane, then it charges straight across and off the other side. */
@@ -44,9 +44,9 @@ export function layout() {
 }
 /* Who stands where. post: the island they guard. The champion is always last. */
 export const RIVALS = [
-  { post: 's2', bot: 'easy', lives: 1 }, { post: 'patio', bot: 'easy', lives: 2 }, { post: 'patio', bot: 'normal', lives: 1 }, { post: 'town', at: [5, 3], bot: 'easy', lives: 1 }, { post: 'town', at: [5, 5], bot: 'normal', lives: 1 }, { post: 'town', at: [6, 7], bot: 'easy', lives: 2 },
-  { post: 'h2', bot: 'easy', lives: 1 }, { post: 'garden', bot: 'normal', lives: 2 }, { post: 'garden', bot: 'normal', lives: 1 }, { post: 'h4', bot: 'easy', lives: 1 }, { post: 'court', bot: 'normal', lives: 2 }, { post: 'court', bot: 'normal', lives: 2 }, { post: 'l5', bot: 'easy', lives: 1 },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1.3, zeal: 2.2, weapon: 'hammer', champion: true },
+  { post: 's2', bot: 'easy', lives: 1 }, { post: 'patio', bot: 'easy', lives: 1 }, { post: 'patio', bot: 'normal', lives: 1 }, { post: 'town', at: [5, 3], bot: 'easy', lives: 1 }, { post: 'town', at: [6, 7], bot: 'easy', lives: 1 },
+  { post: 'garden', bot: 'normal', lives: 1 }, { post: 'garden', bot: 'easy', lives: 1 }, { post: 'h4', bot: 'easy', lives: 1 }, { post: 'court', bot: 'normal', lives: 2 }, { post: 'court', bot: 'easy', lives: 1 },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.25, zeal: 2, weapon: 'hammer', champion: true },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
