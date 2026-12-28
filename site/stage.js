@@ -157,6 +157,8 @@ function nations(w, name, ids, flagTex, flagsUp) {
     const f = add(w, new THREE.PlaneGeometry(9, 6, 10, 1), new THREE.MeshBasicMaterial({ map: flagTex[id], side: THREE.DoubleSide }), X + rx * 4.6, y + foot + h - 3.3, Z + rz * 4.6); f.rotation.y = a + PI; flagsUp.push(f); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = add(w, g, picture(name + '-near.webp', new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, visible: false }))); m.renderOrder = -4; add(w, merge(poles), VF);
 }
+/* A World Tour stage flies its own country's flag on every pole; the other arenas fly the eight nations' [owner, Dec 28, 2026]. */
+export const flyFlags = tex => { for (const f of built.day?.flags || []) { f.userData.own ||= f.material.map; f.material.map = tex || f.userData.own; } };
 /* A new sharpness for the shadows, while the game runs. */
 export const setShadow = n => { if (!sun || sun.shadow.mapSize.x === n) return; sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; };
 function dayScenery(w, ids, flagTex, flagsUp) {
