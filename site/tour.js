@@ -6,7 +6,7 @@ export const STOPS = [ // [TEST] every number here is a first guess, to be tuned
   { place: 'mexico', own: true, home: 'mx', win: 85, note: 'Break the three piñatas, carry each key to its lock, then beat the champion by the bell.', tip: 'block when a rival is close. Get knocked down and you drop the key.' },
   { place: 'nigeria', own: true, home: 'ng', win: 90, note: 'Switch on the three speakers, watch out for the buses, then beat the champion on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
   { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat the champion on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
-  { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 100, note: 'A full squad that blocks and dodges.' },
+  { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief three times: in the neon alleys, on the night train and on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
   { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 110, champion: { lives: 3, level: 'hard' }, note: 'Their captain has three hearts.' },
   { place: 'tower', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, note: 'Two squads at once, and a dragon.' },
   { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },

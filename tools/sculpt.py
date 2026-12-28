@@ -393,9 +393,30 @@ def ninja(h):  # Night Blade: black wraps, a half mask and headband, trimmed in 
     h.add('c2', band, (-.17, 1.62, -.19), (.17, 1.84, .18), 420, ['head'], .0055)
     for s in (1, -1): ch = h.chain('hb%d' % (s > 0), 'head', [(s * .012, 1.755, -.155), (s * .05, 1.68, -.235), (s * .075, 1.57, -.275)]); h.lock('c2', ch, [(s * .01, 1.755, -.150), (s * .04, 1.72, -.24), (s * .085, 1.50, -.285)], .020, .006, ('v', s * .4, 0, -1), 8, 5, lambda t: (.8 + .4 * t) * (1 if t < .94 else .5), raw=True)
 
-FITS = dict(marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
+def gi(h):  # a karate uniform: crossed jacket, wide trousers, a knotted belt, bare hands and feet. White, with the belt in the country's colour [owner, Dec 28, 2026: Japan's rivals wear it]
+    F = h.fem; n = V(.714, .70, 0)
+    trouser = lambda p: smax(smax(su(.05, np.minimum(path(mir(p), [((.080, .93, -.004), .106), ((.110, .72, .002), .100), ((.124, .50, .006), .099), ((.134, .32, -.006), .103), ((.138, .15, -.012), .108)], .05), 9) + .0055 * np.sin(np.arctan2(mir(p)[:, 0] - .125, mir(p)[:, 2]) * 5 + p[:, 1] * 9) * np.clip((.85 - p[:, 1]) * 3, 0, 1) + .004 * np.sin(p[:, 1] * 95 + mir(p)[:, 0] * 30) * np.exp(-((p[:, 1] - .52) / .10) ** 2), ell(p, V(0, .955, -.002), (.146, .085, .106))), p[:, 1] - 1.0, .01), .150 - p[:, 1], .008)
+    h.add('cloth', trouser, (-.29, .12, -.17), (.29, 1.04, .17), 1900, LEG, .007)
+    for q in ([(.040, .585, .12), (.085, .560, .12), (.125, .572, .12)], [(.175, .545, .11), (.135, .520, .12), (.095, .525, .12)], [(.030, .885, .12), (.070, .855, .12), (.125, .862, .11)], [(.150, .47, .10), (.138, .36, .12), (.150, .24, .12)], [(.085, .42, .10), (.090, .32, .11), (.080, .22, .11)], [(.08, .55, -.1), (.12, .53, -.1), (.16, .545, -.1)], [(.05, .86, -.12), (.09, .845, -.12), (.14, .87, -.1)], [(.12, .42, -.12), (.13, .30, -.13), (.12, .20, -.13)]): h.ink('cloth', trouser, q, .0040, LEG)
+    foot = lambda p: boot(p, -.004); h.add('skin', foot, (-.24, -.02, -.13), (.24, .36, .23), 1000, ['shL', 'ftL', 'shR', 'ftR'], .006)
+    for x in (.112, .138, .163, .185): h.ink('skin', foot, [(x, .060, .172), (x + .004, .040, .20), (x + .005, .024, .215)], .0032, ['ftL', 'ftR'])
+    h.add('skin', hand, (-.72, .82, -.09), (.72, 1.1, .09), 1500, ['haL', 'haR'], .0045); X = lambda a, b, c: WR + 1.22 * (a * D + b * V(0, 0, 1) + c * n)
+    for z in (-.0195, 0, .0195): h.ink('skin', hand, [X(.052, z, .036), X(.078, z, .030), X(.092, z, .008), X(.092, z, -.018)], .0034, ['haL', 'haR'])
+    h.add('skin', lambda p: neck(p, F), (-.08, 1.39, -.1), (.08, 1.64, .07), 160, ['neck', 'head', 'chest'], .007); h.solid.append(lambda p: head(p, F))
+    w_ = lambda p: smax(smax(torso(p, F, .017), .93 - p[:, 1], .01), np.maximum(p[:, 1] - 1.480, -(np.abs(p[:, 0]) - (p[:, 1] - 1.335) * .46) * (p[:, 2] > 0) - 9 * (p[:, 2] <= 0)), .008); h.add('c1', w_, LO, HI, 1300, TOR + ['neck'], .0065); body_pens(h, 'c1', w_)
+    h.add('cream' if F else 'skin', lambda p: smax(torso(p, F, .001), 1.27 - p[:, 1], .01), (-.13, 1.25, -.02), (.13, 1.5, .15), 200, ['chest', 'neck'], .007)
+    for s in (1, -1): h.add('c1', lambda p, s=s: np.maximum(smax(torso(p, F, .030 if s > 0 else .025), np.abs(s * p[:, 0] - (p[:, 1] - 1.335) * .46 - .012) - .021, .005), np.maximum(np.maximum(1.05 - p[:, 1], p[:, 1] - 1.488), -p[:, 2])), LO, HI, 320, TOR + ['neck'], .0055)
+    h.add('c1', lambda p: smax(cone(p, V(0, 1.44, -.018), V(0, 1.500, -.010), .068, .064), np.maximum(np.maximum(1.448 - p[:, 1], p[:, 1] - 1.496), p[:, 2] + .012), .006), (-.1, 1.42, -.11), (.1, 1.53, .08), 200, ['neck', 'chest'], .006)
+    bell = lambda p: smax(smax(np.minimum(cone(mir(p), SH - .01 * D, SH + .12 * D, .078, .070), cone(mir(p), SH + .10 * D, EL + .15 * D, .066, .082)) + .003 * np.sin(((mir(p) - SH) @ D) * 85), ((mir(p) - EL) @ D) - .130, .004), .145 - np.abs(p[:, 0]), .01); h.add('c1', bell, (-.64, .98, -.16), (.64, 1.54, .16), 1100, ARM, .0065); arm_pens(h, 'c1', bell, False)
+    h.add('c1dark', lambda p: np.maximum(cone(mir(p), SH + .10 * D, EL + .15 * D, .070, .087), slab(mir(p), EL + .122 * D, D, .010)), (-.64, .98, -.17), (.64, 1.30, .17), 320, ['faL', 'faR'], .006)
+    bare(h, .08, 420); bracer(h, .86, .99, 'cream', .010, 220)
+    belt(h, 1.030, .026, 'c2', e=.034, tris=480); h.add('c2', lambda p: box(p, V(.004, 1.028, .148), (.030, .020, .014), .012, rot(0, 0, .25)), (-.05, .98, .11), (.06, 1.08, .19), 120, ['spine'], .005)
+    for s in (1, -1): ch = h.chain('kb%d' % (s > 0), 'spine', [(s * .012, 1.02, .150), (s * .040, .92, .175), (s * .062, .80, .185)]); h.lock('c2', ch, [(s * .010, 1.03, .152), (s * .036, .93, .180), (s * .068, .76 + .03 * s, .190)], .024, .009, ('v', 0, 0, 1), 7, 6, lambda t: .95, raw=True)
+    for i, (x, z, o, w, d) in enumerate([(.066, .110, (.2, 0, 1), .070, .20), (-.066, .110, (-.2, 0, 1), .070, .20), (.150, .0, (1, 0, 0), .084, .20), (-.150, .0, (-1, 0, 0), .084, .20), (.066, -.114, (.25, 0, -1), .076, .21), (-.066, -.114, (-.25, 0, -1), .076, .21)]): tail(h, 'st%d' % i, x, z, o, w, d, 'c1', 'c1dark', 1.0)
+
+FITS = dict(gi=gi, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
 def fit(name):  # name: marshal_m or marshal_f
-    n, s = name.split('_'); h = Hero(name, s == 'f'); common(h, face=False); FITS[n](h); return h
+    n, s = name.split('_'); h = Hero(name, s == 'f'); n == 'gi' or common(h, face=False); FITS[n](h); return h
 
 def sable():  # fast striker: high collar, split sash, long braid
     h = Hero('sable', True); common(h); f = vest(h); F = True

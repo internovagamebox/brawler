@@ -86,10 +86,14 @@ export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader:
 /* ---------- colours: every hero wears the player's country ---------- */
 const clamp1 = q => Math.min(1, Math.max(0, q));
 const BLACK = { 2: '#22232f', 4: '#191a24', 5: '#111219', 10: '#15161f', 11: '#30313d' }; // the ninja's cloth. Its trim is the country's two colours
+const WHITE = { 2: '#efeaf0', 4: '#e6e0ec', 9: '#ffffff', 10: '#bdb4d4' }; // the karate uniform's cloth
+/* The champion's uniform: black, with a red belt. */
+export const blackBelt = pal => { for (const [k, c] of [[2, '#2b2a38'], [4, '#23222e'], [9, '#4a4759'], [10, '#f2bf45'], [3, '#e23645']]) pal[k].copy(C(c)); };
 export function palette(look, c1, c2, fit) {
   const H = HERO[look], light = q => { const v = C(q); return v.x * .3 + v.y * .6 + v.z * .1; }, rich = v => { const g = (v.x + v.y + v.z) / 3; return v.set(clamp1(g + (v.x - g) * 1.28), clamp1(g + (v.y - g) * 1.28), clamp1(g + (v.z - g) * 1.28)); }, top = light(c1) > .82 ? mixC(c1, '#dfe6f4', .35) : rich(C(c1)), trim = rich(C(c2));
   const pal = [C(H.skin), C(H.hair), top, trim, C('#343a4e'), C('#262733'), C('#14151c'), C('#c3cddb'), C('#f2bf45'), C('#ece4d4'), top.clone().multiplyScalar(.62), C('#6b4532')];
-  if (fit === 'ninja') { const dull = v => v.x * .3 + v.y * .6 + v.z * .1 < .16; pal[9] = dull(trim) ? C('#ece4d4') : trim; pal[3] = dull(top) ? trim : top; for (const k in BLACK) pal[k] = C(BLACK[k]); } return pal;
+  if (fit === 'ninja') { const dull = v => v.x * .3 + v.y * .6 + v.z * .1 < .16; pal[9] = dull(trim) ? C('#ece4d4') : trim; pal[3] = dull(top) ? trim : top; for (const k in BLACK) pal[k] = C(BLACK[k]); }
+  if (fit === 'gi') { const plain = v => { const l = v.x * .3 + v.y * .6 + v.z * .1; return l > .8 || l < .1; }; pal[3] = plain(trim) ? plain(top) ? C('#d8343f') : top : trim; for (const k in WHITE) pal[k] = C(WHITE[k]); } return pal; // the belt is the country's own colour
 }
 
 /* ---------- faces: four expressions on one sheet ---------- */
@@ -135,7 +139,7 @@ const SHADE = new THREE.MeshBasicMaterial();
 const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 /* Each hero, head, hairstyle and outfit is its own file in site/parts/, fetched when somebody on screen needs it. An outfit comes in two builds, and only the one that fits is fetched. */
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
-export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja'];
+export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi'];
 for (const k of LOOKS) pack(k, 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
 for (const [h] of HAIRS) if (h !== 'none') pack('hair-' + h, 36, keep1('hair-' + h));
