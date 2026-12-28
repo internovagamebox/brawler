@@ -1,5 +1,6 @@
 // Mexico, the third World Tour stage: the rules only. No drawing, no sound, no browser calls. fiesta.js draws it.
 // Three times over: break the piñata, take the key that falls out, carry it to the next lock. Get knocked off your feet and you drop it. The third lock rings the bell and wakes the champion.
+import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -60,7 +61,7 @@ export const lockAt = (w, n) => { if (!n) { const g = at(w, 'gate'); return { x:
 export const pinAt = (w, n) => { const i = at(w, HOMES[n]); return { x: i.x + (n === 2 ? 1.6 : 0), y: i.y, z: i.z + (n === 2 ? 1 : 0) }; };
 
 export const MEXICO = {
-  name: 'mexico', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
+  name: 'mexico', posts: POSTS.mexico, layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(7, 1), N = at(w, 'nook');
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.plaza, pins: PIN.hits.map((left, n) => ({ n, left, t: n, x: 0, y: 0, z: 0, hit: 0 })), key: null, foot: { x: 0, y: 0, z: -58 }, drops: 0, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOWN.y), c('nook', N.x, N.z, N.y)],

@@ -1,5 +1,6 @@
 // Nigeria, the second World Tour stage: the rules only. No drawing, no sound, no browser calls. party.js draws it.
 // Journey, speaker, journey, speaker, journey, speaker, champion. Hit a speaker until every light is on; stop, and the lights go out one by one.
+import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -54,7 +55,7 @@ const LEGS = [['s1', 's2', 'market', 'plaza'], ['p1', 'rA', 'rB', 'toll'], ['b1'
 export const LINES = ['Reach the market', 'Cross the broken flyover', 'Climb the broken road', 'Climb the sound bars to the stage'];
 
 export const NIGERIA = {
-  name: 'nigeria', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
+  name: 'nigeria', posts: POSTS.nigeria, layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(5, 1), [wx, wz] = cell(8, 4), P1 = at(w, 'p1'), px = PLAZA[0] + 2.4, pz = PLAZA[1] + 2.4;
     const q = w.quest = { t: 0, n: 0, leg: 0, way: 0, check: ISLE.park, lights: [0, 0, 0], idle: 9, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, MARKET.y), c('nook', at(w, 'nook').x, at(w, 'nook').z, 18.4)],

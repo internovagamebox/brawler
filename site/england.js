@@ -1,5 +1,6 @@
 // England, a World Tour stage: the rules only. No drawing, no sound, no browser calls. bigben.js draws it.
 // Buses through the floating streets, over the lifting bridge, wind the clock in the maze of gears, stay a minute on the great dial while the hands sweep, then the champion beside the great bell.
+import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -67,7 +68,7 @@ const inWorks = p => abs(p.x - WORKS.x) < 5.5 * CELL && abs(p.z - WORKS.z) < 4.5
 export const bobAt = (g, t, n) => { const a = PEND.amp * sin(t * 2 * PI / PEND.time + n * 1.7), y = WORKS.y + PEND.low + PEND.len; return { x: g.x, y: y - cos(a) * PEND.len, z: g.z + sin(a) * PEND.len, a, top: y }; };
 
 export const ENGLAND = {
-  name: 'england', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
+  name: 'england', posts: POSTS.england, layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(3, 7), S = at(w, 'stones'), [kx, kz] = cell(...KEY), [bx, bz] = cell(1, 8);
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.lawn, look: 0, key: { x: kx, y: WORKS.y, z: kz - .2 }, coins: [c('stones', S.x, S.z, S.y), c('bridge', BRIDGE.x, BRIDGE.z, BRIDGE.y + 5.9), c('maze', ox, oz, WORKS.y)],

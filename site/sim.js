@@ -152,12 +152,14 @@ const above = (w, f) => { if (!w.tall) return f.y; const g = groundAt(w, f.x, f.
 /* Undersides stop you, sides and core walls push you out. Lifts and launch pads carry you through. */
 function solids(w, f, px, py, pz) {
   const H = SPIRE; if (!f.thru) for (const C of w.isles) {
-    const thick = C.thick || H.thick; if (C.state === 'gone' || py > C.y - .4 || f.y + H.tall < C.y - thick) continue; const m = margin(C, f.x, f.z); if (m < -.4) continue;
-    if (margin(C, px, pz) < .3) { const [nx, nz] = inland(C, f.x, f.z); f.x -= nx * (m + .4); f.z -= nz * (m + .4); } else if (f.vy > 0 || f.y > C.y - thick - H.tall) { f.y = min(f.y, C.y - thick - H.tall); if (f.vy > 6 && f.st === 'stun') w.events.push({ type: 'bonk', id: f.id, x: f.x, y: C.y - thick, z: f.z }); f.vy = min(f.vy, 0); }
+    const thick = C.thick || H.thick; if (C.state === 'gone' || py > C.y - .4 || f.y + H.tall < C.y - thick) continue; const m = margin(C, f.x, f.z), wall = w.stage && (C.house || C.wall || C.half), near = wall ? SKIN.wall : SKIN.side, want = wall ? skin(f) : near; if (m < -want) continue;
+    if (margin(C, px, pz) < .3 || wall && f.y > C.y - thick - .3) { /* the second: a flight that came down inside a building */ const [nx, nz] = inland(C, f.x, f.z), k = max(m + near, min(m + want, SKIN.ease * DT)); f.x -= nx * k; f.z -= nz * k; } else if (f.vy > 0 || f.y > C.y - thick - H.tall) { f.y = min(f.y, C.y - thick - H.tall); if (f.vy > 6 && f.st === 'stun') w.events.push({ type: 'bonk', id: f.id, x: f.x, y: C.y - thick, z: f.z }); f.vy = min(f.vy, 0); }
   }
-  if (w.stage) return; const d = axis(f); if (abs(d - H.wall) >= H.half + .3 || f.y > w.isles[1].y + 7 || f.y < -.8) return; const I = isleAt(w, f.x, f.z, f.y); if (!I.core) return;
+  if (w.stage) { if (!f.thru) for (const [x, y, z, r, h] of w.posts) if (f.y < y + h - .25 && f.y + 1 > y) { const dx = f.x - x, dz = f.z - z, q = r + SKIN.post, d = hypot(dx, dz); if (d < q) { const s = d || 1; f.x = x + (d ? dx / s : 1) * q; f.z = z + dz / s * q; } } return; } const d = axis(f); if (abs(d - H.wall) >= H.half + .3 || f.y > w.isles[1].y + 7 || f.y < -.8) return; const I = isleAt(w, f.x, f.z, f.y); if (!I.core) return;
   if (doorway(I, f.x, f.z) && f.y - I.y < H.lintel) return; const out = hypot(px, pz) > H.wall, to = H.wall + (out ? 1 : -1) * (H.half + .3), k = to / (d || 1), nx = f.x / (d || 1), nz = f.z / (d || 1), v = f.vx * nx + f.vz * nz; f.x *= k; f.z *= k; if (out ? v < 0 : v > 0) { const b = f.st === 'stun' ? 1.35 : 1; f.vx -= nx * v * b; f.vz -= nz * v * b; }
 }
+/* How near a body may come: to a floor's side, to a wall or a post, and to a wall while tumbling or lying down, when it is long. It eases out to that last one. */
+const SKIN = { side: .4, wall: .6, post: .38, long: .95, ease: 5 }, skin = f => f.st === 'down' || f.st === 'stun' && !f.grounded ? SKIN.long : SKIN.wall;
 /* How far inside an island's edge a point is; negative when outside. */
 const solid = (i, x, z) => { const dx = x - i.x, dz = z - i.z; if (i.hx) return min(i.hx - abs(dx), i.hz - abs(dz)); const d = hypot(dx, dz); return i.hole ? min(i.r - d, d - i.hole) : i.r - d; };
 /* An open vault counts as an edge too. */
@@ -329,7 +331,7 @@ const horiz = (a, b) => hypot(a.x - b.x, a.z - b.z);
 export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null }) {
   if (stage) timeline = hazards = false; const full = map === 'arena', tall = map === 'tower' || !!stage, L = stage ? stage.layout() : tall ? spire() : full ? layout() : { isles: [Object.assign(ARENA, { state: 'safe' })], pads: [] };
   const w = { moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
-  if (stage) { w.stage = stage; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
+  if (stage) { w.stage = stage; w.posts = stage.posts || []; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
   if (tall && !stage && hazards && (w.full || tour)) { w.traps = 1; w.rollT = between(w, ROLL.first); w.ventT = between(w, VENT.first); w.wyrmT = between(w, WYRM.first); }
   w.basePush = w.push;
   fighters.forEach((c, i) => {
@@ -722,7 +724,7 @@ export function step(w, inputs = {}) {
   for (let i = 0; i < w.f.length; i++) for (let j = i + 1; j < w.f.length; j++) {
     const a = w.f[i], b = w.f[j]; if (a.st === 'dead' || b.st === 'dead' || abs(a.y - b.y) > 1.4 || a.st === 'dodge' || b.st === 'dodge' || w.ten && (a.st === 'limit' || b.st === 'limit') || a.juggle >= 0 || b.juggle >= 0 || (a.st === 'stun' && !a.grounded) || (b.st === 'stun' && !b.grounded)) continue;
     const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz); if (d > .85 || d < .001) continue;
-    const p = (.85 - d) * .25; for (const [q, s] of [[a, -p / d], [b, p / d]]) if (!q.grounded || groundAt(w, q.x + dx * s, q.z + dz * s, q.y) !== null) { q.x += dx * s; q.z += dz * s; }
+    const p = (.85 - d) * .25; for (const [q, s] of [[a, -p / d], [b, p / d]]) if (!q.grounded || groundAt(w, q.x + dx * s, q.z + dz * s, q.y) !== null) { const x = q.x, z = q.z; q.x += dx * s; q.z += dz * s; if (w.stage) solids(w, q, x, q.y, z); }
   }
   return w;
 }

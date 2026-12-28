@@ -1,5 +1,6 @@
 // Egypt, a World Tour stage: the rules only. No drawing, no sound, no browser calls. dunes.js draws it.
 // Pillars and sinking sand to the tomb, find the golden key in one of three chests, get out past the boulders, open the sun door, climb the broken pyramid through the sandstorm, champion.
+import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, round } = Math;
@@ -67,7 +68,7 @@ export const doorAt = w => { const I = at(w, 'sun'); return { x: I.x - 2.6, y: I
 const inTomb = p => abs(p.x - TOMB.x) < 5.5 * CELL && abs(p.z - TOMB.z) < 4.5 * CELL && p.y < TOMB.y + 2 && p.y > TOMB.y - 1;
 
 export const EGYPT = {
-  name: 'egypt', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
+  name: 'egypt', posts: POSTS.egypt, layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(7, 3), N = at(w, 'nook'), S = at(w, 'sun'), [bx, bz] = cell(9.6, 8);
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.oasis, look: 0, held: 0, wrong: 0, keyAt: floor(w.rng() * 3), chests: [0, 1, 2].map(n => { const [x, z] = cell(...chestCell(n)); return { n, x, y: TOMB.y, z, open: 0 }; }), coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOMB.y), c('nook', N.x, N.z, N.y)],

@@ -1,5 +1,6 @@
 // Brazil, the first World Tour stage: the rules only. No drawing, no sound, no browser calls. carnival.js draws it.
 // Journey, drum, journey, drum, journey, drum, champion. Each drum has a golden sun above it that only a bounce can reach.
+import { POSTS } from './posts.js';
 import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved } from './sim.js';
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 /* Every number here is a first guess, to be tuned with real players.
@@ -57,7 +58,7 @@ const LEGS = [['s1', 's2', 'drum1'], ['town', 'roof', 'drum2'], ['l1', 'l2', 'l3
 export const LINES = ['Reach the first drum', 'Get through the town and up to the high roof', 'Climb the peak and ride the cable car', 'Ride the carnival float'];
 
 export const BRAZIL = {
-  name: 'brazil', layout, blade: '',
+  name: 'brazil', posts: POSTS.brazil, layout, blade: '',
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = townAt('o'), [wx, wz] = townAt('w'), D = n => at(w, 'drum' + n), q = w.quest = { t: 0, n: 0, suns: [SUN.hits, SUN.hits, SUN.hits], check: ISLE.beach, leg: 0, way: 0, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOWN.y), c('nook', at(w, 'nook').x, at(w, 'nook').z, 21)], rocks: [], rockT: .6, rockN: 0, car: { k: 0, to: 0, t: 0 }, float: { on: 0, t: 0, k: 0 }, lost: 0, last: -9,
       guns: w.isles.filter(i => i.gun).map((i, k) => ({ n: i.gun, x: i.x, y: i.y, z: i.z, a: atan2(at(w, 'd' + i.gun).x - i.x, at(w, 'd' + i.gun).z - i.z), t: k === 2 ? -GUN.aim : 0, st: 'aim', hit: new Set() })) };

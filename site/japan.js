@@ -1,5 +1,6 @@
 // Japan, a World Tour stage: the rules only. No drawing, no sound, no browser calls. neon.js draws it.
 // A thief has the medal. Chase them over the rooftops and the express line, corner them in the neon alleys, catch them on the train, follow them up the tower and beat them on its roof.
+import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -64,7 +65,7 @@ const STOPS = [['garden', 0], ['b1', 0], ['town', 0], ['station', 1], ['stop', 1
 const inTown = p => abs(p.x - TOWN.x) < 5.5 * CELL && abs(p.z - TOWN.z) < 4.5 * CELL && p.y < TOWN.y + 2 && p.y > TOWN.y - 1;
 
 export const JAPAN = {
-  name: 'japan', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
+  name: 'japan', posts: POSTS.japan, layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(5, 3), N = at(w, 'nook');
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.garden, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -1.6), c('maze', ox, oz, TOWN.y), c('nook', N.x, N.z, N.y)],
