@@ -45,7 +45,7 @@ export function layout() {
 export const RIVALS = [
   { post: 's2', bot: 'easy', lives: 1 }, { post: 'market', at: [1, 5], bot: 'easy', lives: 1 }, { post: 'market', at: [6, 7], bot: 'easy', lives: 1 }, { post: 'market', at: [3, 3], bot: 'normal', lives: 1, plaza: 1 }, { post: 'market', at: [5, 5], bot: 'easy', lives: 2, plaza: 1 },
   { post: 'rB', bot: 'easy', lives: 1 }, { post: 'toll', bot: 'normal', lives: 2 }, { post: 'toll', bot: 'easy', lives: 2 }, { post: 'b3', bot: 'easy', lives: 1 }, { post: 'sound', bot: 'normal', lives: 2 }, { post: 'sound', bot: 'normal', lives: 2 },
-  { post: 'stage', bot: 'normal', lives: 2, tough: 1.1, zeal: 1.4, weapon: 'sword', champion: true },
+  { post: 'stage', bot: 'normal', lives: 2, tough: .85, zeal: .7, champion: true, boss: 'zuma' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -83,7 +83,7 @@ export const NIGERIA = {
   blocked(w, x, z, y) { return w.isles.some(h => (h.house || h.wall) && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > -.5) || w.quest.pads.some(p => hypot(p.x - x, p.z - z) < 1.8); },
   /* What to do next: a point for the marker and a short line. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) return { x: 6, y: TOP + 2.6, z: -8, say: 'Beat the champion' }; const [leg, way] = q.pos && q.pos[0] * 9 + q.pos[1] < q.leg * 9 + q.way ? q.pos : [q.leg, q.way], k = LEGS[leg][way], line = LINES[leg], M = MARKET;
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) return { x: 6, y: TOP + 2.6, z: -8, say: 'Beat Zuma' }; const [leg, way] = q.pos && q.pos[0] * 9 + q.pos[1] < q.leg * 9 + q.way ? q.pos : [q.leg, q.way], k = LEGS[leg][way], line = LINES[leg], M = MARKET;
     if (!k || k === 'plaza') { const S = w.isles.find(i => i.speaker === leg); return { x: S.x, y: S.y + (leg === 2 ? -2 : 1.4), z: S.z, say: k ? 'Find the speaker in the market maze' : leg === 1 ? 'Hit the speaker to switch it on. Watch for buses' : leg === 2 ? 'Hit the speaker wall. Jump over the bass' : 'Hit the speaker to switch it on', speaker: 1 }; }
     const b = q.pads.find(b => b.goal === leg && q.n >= b.need); if (b && !way && abs(p.y - b.y) < 6 && hypot(p.x - b.x, p.z - b.z) < 22) return { x: b.x, y: b.y + 2.4, z: b.z, say: 'Step on the booster' };
     if (k === 'market') { const [x, z] = cell(1.5, 0); return { x, y: M.y + 2.6, z, say: line }; } const I = at(w, k); return { x: k === 'toll' ? I.x + 8 : k === 'rB' ? I.x + 7 : I.x, y: I.y + 2.6, z: I.z, say: line };
@@ -93,7 +93,7 @@ export const NIGERIA = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .3; this.slabs(w, q, stood && here, ev);
     if (stood) {
       const key = here.key === 'market' && inPlaza(p.x, p.z) ? 'plaza' : here.house ? 'market' : here.key, i = (LEGS[q.leg] || []).indexOf(key), l = LEGS.findIndex(e => e.includes(key)), n = l < 0 ? -1 : LEGS[l].indexOf(key) + 1; if (key === 'park') q.pos = [0, 0]; else if (l >= 0) q.pos = n >= LEGS[l].length && l < q.n ? [l + 1, 0] : [l, n]; // where you stand on the way, in case you dropped back
-      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', {}); } }
+      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', { id: w.f.length - 1 }); } }
       const order = ['park', 'market', 'p1', 'toll', 'sound', 'stage'], K = key === 'plaza' ? 'market' : key; if (order.indexOf(K) > order.indexOf(w.isles[q.check].key) && q.n >= [0, 0, 1, 1, 2, 3][order.indexOf(K)]) { /* never ahead of a speaker you still have to switch on */ q.check = ISLE[K]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }

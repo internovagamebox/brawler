@@ -11,6 +11,15 @@ export const HERO = {
   rook: { name: 'Rook', skin: '#94603f', hair: '#e4e6ee', eye: '#f0ab1e', brow: '#c9ccd8', mask: 1 },
   juno: { name: 'Juno', skin: '#7a4a32', hair: '#3a221c', eye: '#27c48f', brow: '#20110d', fem: 1 },
 };
+/* The World Tour's bosses [owner, Dec 28, 2026]: their own body, colours and moves (rules in sim.js, BOSS). They never join LOOKS, so no online cast or shop shelf picks them.
+   size: how big the whole figure stands. wear: their own colours, whatever country they fight for. Sculpts: tools/bosses.py. */
+export const BOSSES = ['zuma', 'freya', 'oyama'];
+Object.assign(HERO, {
+  zuma: { name: 'Zuma', skin: '#6b3f28', hair: '#191114', eye: '#ffb52e', brow: '#120b0c', face: 'sharp', size: 1.22, wear: ['#0f8f56', '#f3f0e4', '#24453a', '#3a2a24', '#15120f', '#6d7a92', '#f5b431', '#efe6d2', '#0a5a37', '#5a3422'] },
+  freya: { name: 'Freya Storm', skin: '#f3cdb4', hair: '#f3e6b8', eye: '#37b6ff', brow: '#b99a58', fem: 1, face: 'sharp', size: 1.06, wear: ['#2f6fd6', '#c9293e', '#27365c', '#4a3a3c', '#1a1a22', '#9db3d0', '#f0bd48', '#fbfaf6', '#1d4796', '#6d4630'] },
+  oyama: { name: 'Oyama', skin: '#d9a27a', hair: '#15131a', eye: '#ffd23a', brow: '#15131a', mask: 1, face: 'sharp', size: 1.14, wear: ['#3d3d58', '#6d34bd', '#34304a', '#2a2a3a', '#14141c', '#3a3d56', '#f0b83f', '#efe0ba', '#26263a', '#573624'] },
+});
+export const sizeOf = look => HERO[look]?.size || 1;
 /* A character a player made joins the list under its code. `kin` is the name to look up moves and colours by. */
 export const kin = look => made(look) ? 'me' : look;
 export function enlist(code) { if (HERO[code]) return true; const c = read(code); if (!c) return false; HERO[code] = looks(c); return true; }
@@ -93,6 +102,7 @@ export const captain = pal => { for (const [k, c] of [[2, '#f6f1ea'], [3, '#d41f
 /* The champion's uniform: black, with a red belt. */
 export const blackBelt = pal => { for (const [k, c] of [[2, '#2b2a38'], [4, '#23222e'], [9, '#4a4759'], [10, '#f2bf45'], [3, '#e23645']]) pal[k].copy(C(c)); };
 export function palette(look, c1, c2, fit) {
+  if (HERO[look].wear && !fit) return [HERO[look].skin, HERO[look].hair, ...HERO[look].wear].map(C);
   const H = HERO[look], light = q => { const v = C(q); return v.x * .3 + v.y * .6 + v.z * .1; }, rich = v => { const g = (v.x + v.y + v.z) / 3; return v.set(clamp1(g + (v.x - g) * 1.28), clamp1(g + (v.y - g) * 1.28), clamp1(g + (v.z - g) * 1.28)); }, top = light(c1) > .82 ? mixC(c1, '#dfe6f4', .35) : rich(C(c1)), trim = rich(C(c2));
   const pal = [C(H.skin), C(H.hair), top, trim, C('#343a4e'), C('#262733'), C('#14151c'), C('#c3cddb'), C('#f2bf45'), C('#ece4d4'), top.clone().multiplyScalar(.62), C('#6b4532')];
   if (fit === 'ninja') { const dull = v => v.x * .3 + v.y * .6 + v.z * .1 < .16; pal[9] = dull(trim) ? C('#ece4d4') : trim; pal[3] = dull(top) ? trim : top; for (const k in BLACK) pal[k] = C(BLACK[k]); }
@@ -103,8 +113,8 @@ export function palette(look, c1, c2, fit) {
 /* Drawn to grown-up proportions: narrow angled eyes, low brows, the nose half way from eyes to chin, a small firm mouth two thirds down. */
 const faces = {}, STYLE = { bold: {}, gentle: { sy: 1.16, in: -9, out: 11, T: .74, smile: 7 }, sharp: { sy: .84, sx: 1.05, tilt: -.13, in: 3, out: -5, T: 1.12, thin: 1 }, warm: { sx: .97, sy: 1.08, tilt: .03, in: -5, out: 7, nose: 1.5, lips: 1.35, smile: 4 } }; // the four faces a player can choose
 const kept = []; const keep = (key, drop) => { kept.push([key, drop]); if (kept.length > 5) kept.shift()[1](); }; // faces of made-up characters: only the last few stay in memory
-function faceSheet(look, c1, c2) { // calm, shouting, hurt, focused
-  const H = HERO[look], fkey = look + (H.extra === 'paint' ? c1 + c2 : ''); if (faces[fkey]) return faces[fkey]; const Y = STYLE[H.face] || {}, fuller = Y.lips || 1, wide = Y.nose || 1, N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N * 2; const x = cv.getContext('2d'); x.lineCap = x.lineJoin = 'round'; const INK = '#0c0a10', tone = C(H.skin), dark = tone.x * .3 + tone.y * .6 + tone.z * .1 < .46;
+export function faceSheet(look, c1, c2, big = 1) { // calm, shouting, hurt, focused
+  const H = HERO[look], fkey = look + (H.extra === 'paint' ? c1 + c2 : '') + (big > 1 ? big : ''); if (faces[fkey]) return faces[fkey]; const Y = STYLE[H.face] || {}, fuller = Y.lips || 1, wide = Y.nose || 1, N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N * 2 * big; const x = cv.getContext('2d'); x.scale(big, big); x.lineCap = x.lineJoin = 'round'; const INK = '#0c0a10', tone = C(H.skin), dark = tone.x * .3 + tone.y * .6 + tone.z * .1 < .46;
   for (let k = 0; k < 4; k++) { x.save(); x.translate((k % 2) * N, (k >> 1) * N); x.beginPath(); x.rect(0, 0, N, N); x.clip(); const ey = 166, fem = H.fem, m = N / 2;
     for (const s of [-1, 1]) { x.save(); x.translate(m + s * 104, ey); x.scale(s * 1.36 * (Y.sx || 1), (fem ? 1.56 : 1.46) * (Y.sy || 1)); x.rotate(Y.tilt || 0); const open = [1, 1.22, 1, .86][k];
       if (k === 2) { x.strokeStyle = INK; x.lineWidth = 9; x.beginPath(); x.moveTo(-40, -14); x.lineTo(28, 5); x.lineTo(-36, 20); x.stroke(); }
@@ -143,7 +153,7 @@ const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.len
 /* Each hero, head, hairstyle and outfit is its own file in site/parts/, fetched when somebody on screen needs it. An outfit comes in two builds, and only the one that fits is fetched. */
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
 export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard'];
-for (const k of LOOKS) pack(k, 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
+for (const k of [...LOOKS, ...BOSSES]) pack(k, BOSSES.includes(k) ? 420 : 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
 for (const [h] of HAIRS) if (h !== 'none') pack('hair-' + h, 36, keep1('hair-' + h));
 /* Everything needed to draw this character in this outfit. */
@@ -218,6 +228,8 @@ const SHAPES = {
     o.push(part(box(.27, .34, .30), 10, 0, 0, 1.13), part(box(.30, .10, .33), 8, 0, 0, 1.13)); for (const s of [-1, 1]) o.push(part(new THREE.CylinderGeometry(.215, .165, .15, 8, 1), 7, 0, s * .245, 1.13, [s < 0 ? Math.PI : 0, Math.PI / 8, 0]), part(new THREE.CylinderGeometry(.17, .215, .05, 8, 1), 7, 0, s * .345, 1.13, [s < 0 ? Math.PI : 0, Math.PI / 8, 0])); o.push(part(new THREE.ConeGeometry(.07, .16, 6), 8, 0, 0, 1.35, [Q, 0, 0])); return o; },
   katana: () => { const flat = g => { g.rotateY(-Q); return g; }; // the ninja's own sword: the same reach as the broad one
     return [part(flat(prism([[.26, -.030], [1.00, -.022], [1.44, .020], [1.60, .062], [1.40, .052], [.98, .022], [.26, .014]], .010, .008, .012)), 7), part(flat(prism([[.26, .010], [.98, .018], [1.40, .048], [1.42, .058], [.97, .034], [.26, .026]], .022, .003)), 10), part(cyl(.075, .075, .022, 12), 3, 0, 0, .235, [Q, 0, 0]), part(cyl(.024, .026, .44, 10), 10, 0, 0, .0, [Q, 0, 0]), part(cyl(.030, .030, .03, 10), 3, 0, 0, -.22, [Q, 0, 0]), ...[-.13, -.04, .05, .14].map(z => part(cyl(.029, .029, .022, 10), 9, 0, 0, z, [Q, 0, 0]))]; },
+  odachi: () => { const flat = g => { g.rotateY(-Q); return g; }; // Oyama's sword: broad and curved, with a wave along the edge. Little longer than a found one, because it is drawn at Oyama's size [owner: the first was too long]
+    return [part(flat(prism([[.27, -.052], [.70, -.052], [1.08, -.018], [1.32, .040], [1.42, .088], [1.27, .078], [1.04, .036], [.70, .012], [.27, .016]], .016, .012, .018)), 7), part(flat(prism([[.28, .008], [.70, .006], [1.04, .030], [1.25, .070], [1.23, .084], [1.02, .050], [.70, .028], [.28, .034]], .026, .004)), 4), part(cyl(.105, .105, .030, 8), 3, 0, 0, .24, [Q, 0, 0]), part(cyl(.062, .062, .05, 8), 8, 0, 0, .27, [Q, 0, 0]), part(cyl(.033, .037, .60, 10), 9, 0, 0, -.06, [Q, 0, 0]), part(cyl(.046, .040, .06, 8), 3, 0, 0, -.38, [Q, 0, 0]), ...[-.28, -.18, -.08, .02, .12, .19].map(z => part(cyl(.042, .042, .026, 10), 10, 0, 0, z, [Q, 0, 0]))]; },
   back: () => [part(box(.060, .74, .034), 10, 0, -.14, 0), part(box(.070, .04, .044), 3, 0, -.50, 0), part(box(.070, .04, .044), 3, 0, .10, 0), part(cyl(.058, .058, .020, 12), 3, 0, .245, 0), part(cyl(.021, .022, .26, 10), 10, 0, .385, 0), ...[.31, .38, .45].map(y => part(cyl(.026, .026, .020, 10), 9, 0, y, 0)), part(cyl(.027, .027, .03, 10), 3, 0, .52, 0)], // sheathed across the back
   gun: () => [part(prism([[-.10, .03], [.10, .13], [.52, .13], [.60, .08], [.60, -.02], [.18, -.05], [-.06, -.03]], .085, .014).rotateY(-Q), 9), part(prism([[-.04, -.02], [.05, -.02], [.0, -.20], [-.08, -.18]], .05, .008).rotateY(-Q), 5), part(cyl(.062, .062, .10, 12), 7, 0, .055, .63, [Q, 0, 0]), part(cyl(.040, .040, .16, 12), 5, 0, .055, .72, [Q, 0, 0]), part(box(.125, .035, .30), 2, 0, .10, .32), part(box(.09, .03, .26), 7, 0, .155, .30)],
 };
@@ -226,9 +238,9 @@ function weld(geo) { // hard-edged shapes need shared corners so the ink line ha
   const g = geo.clone(), p = g.attributes.position, n = g.attributes.normal, sum = new Map(), key = i => [p.getX(i), p.getY(i), p.getZ(i)].map(q => Math.round(q * 400)).join(); for (let i = 0; i < p.count; i++) { const k = key(i), v = sum.get(k) || new THREE.Vector3(); v.add(new THREE.Vector3().fromBufferAttribute(n, i)); sum.set(k, v); }
   for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone().normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; }
 export function weaponMesh(kind, c1 = '#3b6fd4', ninja = false) {
-  const g = new THREE.Group(); if (!SHAPES[kind]) return g; const key = ninja && kind === 'sword' ? 'katana' : kind, geo = shapeCache[key] ||= join(SHAPES[key]()), p = palette('tarn', '#33415e', c1); p[7] = C(kind === 'hammer' ? '#8d9bb0' : '#d5dfeb'); if (kind === 'gun') p[2] = C('#f0782a');
+  const g = new THREE.Group(); if (!SHAPES[kind]) return g; const key = ninja && kind === 'sword' ? 'katana' : kind, geo = shapeCache[key] ||= join(SHAPES[key]()), p = palette('tarn', '#33415e', c1); p[7] = C(kind === 'hammer' ? '#8d9bb0' : '#d5dfeb'); if (kind === 'gun') p[2] = C('#f0782a'); if (kind === 'odachi') { p[3] = C('#f0b83f'); p[8] = C('#c98a2b'); p[4] = C('#8494ae'); p[7] = C('#eef4fb'); p[9] = C('#6d34bd'); p[10] = C('#1d1c2b'); }
   const m = new THREE.Mesh(geo, toon(p, null, false)); m.castShadow = true; g.add(m, new THREE.Mesh(inkCache[key] ||= weld(geo), inkMat(false, p))); g.mat = m.material;
   if (kind === 'gun') { const pl = new THREE.MeshBasicMaterial({ color: '#5df2ff' }); for (const z of [.20, .32, .44]) { const q = new THREE.Mesh(box(.13, .05, .05), pl); q.position.set(0, .06, z); g.add(q); } const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), pl); b.position.set(0, .055, .79); g.add(b); }
   return g;
 }
-export const TIP = { sword: [.32, 1.60], hammer: [.75, 1.30], gun: [.5, .8] }; // where the light streak starts and ends along the weapon
+export const TIP = { sword: [.32, 1.60], odachi: [.38, 1.40], laser: [.20, 1.36], hammer: [.75, 1.30], gun: [.5, .8] }; // where the light streak starts and ends along the weapon

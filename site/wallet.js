@@ -2,6 +2,7 @@
 // Coins you win and coins you buy share one balance but are counted apart, so real payments can be added without changing the shop.
 // Today the list is kept on this phone. When there are accounts, give Wallet a `store` that talks to the server: the server must then award and spend
 // the coins itself and send the list back, because a phone can be made to say anything.
+import { ROSTER } from './roster.js';
 export const ITEMS = { // [TEST] prices are first guesses
   tarn: { name: 'Tarn', hero: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
   sable: { name: 'Sable', hero: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
@@ -32,6 +33,8 @@ export class Wallet {
   put(e) { if (this.has(e.id)) return false; this.log.push({ won: 0, bought: 0, at: this.now(), ...e }); this.save(); return true; }
   add(id, amount, kind, why) { if (!KINDS.includes(kind) || !Number.isInteger(amount) || amount <= 0) return false; return this.put({ id, why, kind, [kind === 'bought' ? 'bought' : 'won']: amount }); }
   count(item) { return this.log.reduce((t, e) => t + (e.item === item ? e.n : 0), 0); }
+  /* A boss you have beaten once is yours to play as, for good. */
+  unlock(boss) { return this.put({ id: 'boss-' + boss, why: 'Beat ' + ROSTER[boss].name, kind: 'prize', item: boss, n: 1 }); }
   owns(item) { return this.count(item) > 0; }
   get lives() { return this.count('life'); }
   can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }

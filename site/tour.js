@@ -1,16 +1,18 @@
 // World Tour: one player against eight nations. No drawing, sound or browser calls here, so a server can run the same rules later.
+import { ROSTER } from './roster.js';
 /* second: hearts for the others, when only the first has `lives`. pals: squadmates beside you. squads: rival squads. per: fighters in each. lives: hearts for each rival. */
 export const HEARTS = 3, SQUADMATE = 'normal';
 export const STOPS = [ // [TEST] every number here is a first guess, to be tuned with real players
   { place: 'brazil', own: true, home: 'br', win: 80, note: 'Break the three golden suns above the drums, then beat the champion on the peak.', tip: 'press Jump just as you land on a drum to bounce higher and hit twice as hard.' }, // a stop with its own arena: place names the country, home is its flag
   { place: 'mexico', own: true, home: 'mx', win: 85, note: 'Break the three piñatas, carry each key to its lock, then beat the champion by the bell.', tip: 'block when a rival is close. Get knocked down and you drop the key.' },
-  { place: 'nigeria', own: true, home: 'ng', win: 90, note: 'Switch on the three speakers, watch out for the buses, then beat the champion on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
+  { place: 'nigeria', own: true, home: 'ng', win: 90, note: 'Switch on the three speakers, watch out for the buses, then beat Zuma on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
   { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat the champion on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
-  { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief three times: in the neon alleys, on the night train and on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
+  { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief in the neon alleys and on the night train, then beat Oyama on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
   { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat the champion beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
-  { place: 'tower', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, note: 'Two squads at once, and a dragon.' },
+  { place: 'tower', home: 'is', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, champion: { boss: 'freya', lives: 2, level: 'normal' }, note: 'Two squads at once, a dragon, and Freya Storm.' },
   { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },
 ];
+for (const id in ROSTER) STOPS.find(s => s.place === ROSTER[id].place).boss = id; // who waits at the end
 /* An arena of its own is fetched when it is needed (packs.js). This hands its rules to the stop. */
 export function arrive(place, R) { for (const s of STOPS) if (s.place === place) { s.stage = R[place.toUpperCase()]; s.crew = R.lineup; s.stars = R.stars; } }
 export const LIFE_BONUS = 10, AGAIN = .5; // coins for each heart you have left; a stop you have already won pays half
@@ -22,7 +24,7 @@ export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || homeO
 /* The fighters for a stop, you first. */
 export function lineup(n, mine, flags) {
   const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });
-  for (let q = 0; q < (s.squads || 1); q++) for (let i = 0; i < s.per; i++) { const c = !i && s.champion; F.push({ team: q + 1, flag: flags[q ? STOPS.length : n], bot: c ? c.level : s.level, lives: c ? c.lives : i && s.second || s.lives, tough: c?.tough, zeal: c?.zeal, champion: !!c }); }
+  for (let q = 0; q < (s.squads || 1); q++) for (let i = 0; i < s.per; i++) { const c = !q && !i && s.champion; F.push({ team: q + 1, flag: flags[q ? STOPS.length : n], bot: c ? c.level : s.level, lives: c ? c.lives : i && s.second || s.lives, tough: c?.tough, zeal: c?.zeal, champion: !!c, boss: c?.boss }); if (c?.boss) F.at(-1).champion = false; }
   return F;
 }
 export const worldOf = n => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });

@@ -1,6 +1,6 @@
 // World Tour and the shop: the screens, and what is happening on this trip. The rules are in tour.js, the coins in wallet.js.
 import { STOPS, HEARTS, LIFE_BONUS, rivals, settle, homeOf, lineup, worldOf, reward } from './tour.js';
-import { ITEMS, Wallet } from './wallet.js'; import { url } from './packs.js'; import { made } from './maker.js';
+import { ITEMS, Wallet } from './wallet.js'; import { url } from './packs.js'; import { made } from './maker.js'; import { ROSTER, isBoss } from './roster.js';
 const NATIONS = 'us ng gh jm br jp fr de gb za ke ca mx ar es it pt in kr eg ma sn cm tr se nl au cn'.split(' '), PLACE = { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire', brazil: 'Carnival Peak', nigeria: 'Speaker City', mexico: 'Lantern Town', egypt: 'Pharaoh\'s Crown', japan: 'Neon Rooftops', england: 'The Great Clock' }; // well-known flags, so a rival is easy to tell
 const PACKS = [[300, 'Handful'], [1000, 'Pouch'], [2500, 'Chest'], [6000, 'Vault']]; // [TEST] sizes only. Prices come with payments
 const $ = id => document.getElementById(id), COIN = '<svg class="coin" aria-hidden="true"><use href="#i-coin"/></svg>', HEART = '<svg class="hrt" aria-hidden="true"><use href="#i-heart"/></svg>', count = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -19,9 +19,11 @@ export class Career {
     this.purse();
   }
   /* What the hero on the first screen and in the shop wears, and what you wear in a fight. */
-  dress(look = this.g.pick.look) { return this.wallet.dress(made(look) ? 'me' : look); }
+  dress(look = this.g.pick.look) { return isBoss(look) ? { cape: false, fit: '' } : this.wallet.dress(made(look) ? 'me' : look); } // bosses keep their own clothes
+  /* Who tries clothes on in the shop: a boss keeps their own, so your character does. */
+  get doll() { const p = this.g.pick; return isBoss(p.look) ? p.mine : p.look; }
   /* Who stands on the first screen and in the shop: your character, or the hero you are looking at. */
-  wears() { return this.tryOn && ITEMS[this.item].hero ? this.item : this.g.pick.look; }
+  wears() { return this.tryOn && ITEMS[this.item].hero ? this.item : this.tryOn === null ? this.g.pick.look : this.doll; }
   shown() { const d = this.dress(this.wears()), I = ITEMS[this.item]; return this.tryOn ? { cape: d.cape || this.item === 'cape', fit: I.fit ? this.item : d.fit } : d; }
   purse() { const n = this.wallet.coins.toLocaleString('en'); document.querySelectorAll('.bal').forEach(b => b.textContent = n); $('purse').setAttribute('aria-label', n + ' coins. Open the shop'); const t = this.wallet.tour; $('tourW').textContent = t ? t.done.every(Boolean) ? 'You are the champion' : `Stop ${t.at + 1} of 8: ${this.g.FLAGS[t.flags[t.at]][0]}` : 'Beat 8 nations, win coins'; }
   /* ---------- the tour ---------- */
@@ -33,12 +35,12 @@ export class Career {
   drawMap() {
     const g = this.g, t = this.wallet.tour, n = this.stop, s = STOPS[n], won = t.done.every(Boolean), r = reward(n, HEARTS, t.done[n]);
     $('stops').replaceChildren(...STOPS.map((q, k) => { const b = document.createElement('button'), i = document.createElement('i'), open = k <= t.at; b.dataset.n = k; b.disabled = !open; b.className = 'stop' + (k === n ? ' on' : '') + (t.done[k] ? ' done' : ''); g.sprite(i, t.flags[k]); const p = document.createElement('small'), m = document.createElement('b'); m.textContent = k === 7 ? 'Final' : k + 1; p.textContent = g.FLAGS[t.flags[k]][0]; b.append(m, i, p); b.setAttribute('aria-label', `Stop ${k + 1}, ${p.textContent}${t.done[k] ? ', won' : open ? '' : ', locked'}`); return b; }));
-    $('tourT').textContent = n === 7 ? 'The final' : 'Stop ' + (n + 1); $('tourR').textContent = 'You face ' + g.FLAGS[t.flags[n]][0] + (s.squads === 2 ? ' and ' + g.FLAGS[t.flags[8]][0] : ''); $('tourP').textContent = PLACE[s.place]; $('tourN').textContent = s.note;
+    $('tourT').textContent = n === 7 ? 'The final' : 'Stop ' + (n + 1); $('tourR').textContent = 'You face ' + g.FLAGS[t.flags[n]][0] + (s.squads === 2 ? ' and ' + g.FLAGS[t.flags[8]][0] : ''); $('tourP').textContent = PLACE[s.place]; $('tourN').textContent = s.note + (s.boss && !this.wallet.owns(s.boss) ? ` Win to play as ${ROSTER[s.boss].name}.` : '');
     $('tourC').innerHTML = `${COIN}<b>${r.win}</b> for a win, <b>${reward(n, 1, t.done[n]).bonus}</b> more for each heart left`; $('tourGo').textContent = t.done[n] ? 'Fight again' : 'Fight'; $('tourNew').hidden = !won;
   }
   newTour() { this.fresh(); this.drawMap(); this.purse(); }
   fight() { this.go(this.stop); }
-  go(n) { const g = this.g, t = this.wallet.tour; this.stop = n; t.tries++; this.wallet.save(); this.trip = { n, id: `tour-${t.id}-${n}-${t.tries}`, before: t.done[n], used: false }; const s = STOPS[n]; g.wait([g.place(s.place), g.fight()], { t: 'You face ' + g.FLAGS[t.flags[n]][0], s: s.note, flag: t.flags[n] }, () => { g.goTo(s.place); g.start(lineup(n, g.pick.flag, t.flags), worldOf(n)); }); }
+  go(n) { const g = this.g, t = this.wallet.tour; this.stop = n; t.tries++; this.wallet.save(); this.trip = { n, id: `tour-${t.id}-${n}-${t.tries}`, before: t.done[n], used: false }; const s = STOPS[n]; g.wait([g.place(s.place), g.boss(n), g.flag(t.flags[n]), g.fight()], { t: 'You face ' + g.FLAGS[t.flags[n]][0], s: s.note, flag: t.flags[n] }, () => { g.goTo(s.place); const crew = lineup(n, g.pick.flag, t.flags); if (isBoss(g.pick.look)) crew[0].boss = g.pick.look; g.start(crew, worldOf(n)); }); }
   again() { this.go(this.trip.n); }
   map() { this.openMap(); }
   home() { this.g.goHome(); }
@@ -51,8 +53,8 @@ export class Career {
   carry() { const w = this.wallet; if (this.trip.used || !w.lives && !w.buy('life') || !w.useLife()) return; this.trip.used = true; this.purse(); this.g.carryOn(); }
   /* ---------- the result ---------- */
   won(hearts, world) {
-    const T = this.trip, w = this.wallet, t = w.tour, r = reward(T.n, hearts, T.before), last = T.n === 7; w.add(T.id, r.total, 'won', `World Tour stop ${T.n + 1}`); t.done[T.n] = true; if (T.n === t.at && t.at < 7) t.at++; if (last) w.put({ id: 'champion', why: 'Won the World Tour', kind: 'prize' }); w.save(); this.purse(); this.stop = t.at; const all = t.done.every(Boolean);
-    $('wonT').textContent = last && !T.before ? 'World champion!' : `${this.g.FLAGS[t.flags[T.n]][0]} beaten!`; $('wonS').textContent = last ? w.gift ? 'You won the World Tour. Pick a hero to keep, free.' : 'You won the World Tour.' : `Next: ${this.g.FLAGS[t.flags[t.at]][0]}, ${PLACE[STOPS[t.at].place]}`; $('wonS').hidden = all && !last;
+    const T = this.trip, w = this.wallet, t = w.tour, r = reward(T.n, hearts, T.before), last = T.n === 7; w.add(T.id, r.total, 'won', `World Tour stop ${T.n + 1}`); t.done[T.n] = true; if (T.n === t.at && t.at < 7) t.at++; if (last) w.put({ id: 'champion', why: 'Won the World Tour', kind: 'prize' }); const boss = STOPS[T.n].boss, met = boss && w.unlock(boss); w.save(); this.purse(); this.stop = t.at; const all = t.done.every(Boolean);
+    $('wonT').textContent = last && !T.before ? 'World champion!' : STOPS[T.n].boss ? `${ROSTER[STOPS[T.n].boss].name} beaten!` : 'You win!'; $('wonS').textContent = last ? w.gift ? 'You won the World Tour. Pick a hero to keep, free.' : 'You won the World Tour.' : `Next: ${this.g.FLAGS[t.flags[t.at]][0]}, ${PLACE[STOPS[t.at].place]}`; $('wonS').hidden = all && !last || met; $('wonB').hidden = !met; if (met) { $('wonB').lastChild.textContent = `You can now play as ${ROSTER[boss].name}`; this.g.face($('wonB').firstChild, boss); }
     $('wonC').innerHTML = `<div><span>Win</span><b>${COIN}${r.win}</b></div><div><span>${hearts ? HEART.repeat(hearts) : 'No hearts'} left</span><b>${COIN}${r.bonus}</b></div><div class="sum"><span>You earned</span><b>${COIN}${r.total}</b></div>`; $('wonNext').textContent = last && w.gift ? 'Pick a hero' : all ? 'Tour map' : 'Next stop'; $('wonMap').hidden = all && !(last && w.gift); { const q = world?.quest, S = q && STOPS[T.n].stars(world), B = $('wonX'); B.hidden = !q; if (q) B.innerHTML = ['Beat the champion', 'Keep every heart', `Hidden coins: ${q.coins.filter(c => c.got).length} of 3`].map((t, i) => `<span class="${S[i] ? '' : 'off'}"><svg aria-hidden="true"><use href="#i-star"/></svg>${t}</span>`).join('') + `<b>${q.t / 60 | 0}:${String(q.t % 60 | 0).padStart(2, '0')}</b>`; } this.g.snd('power'); $('wonNext').focus({ preventScroll: true });
     if (!w.saved) $('wonS').textContent = 'This browser is not saving, so coins last until you close the page.';
   }
@@ -63,15 +65,15 @@ export class Career {
   async choose(v) { this.item = v; this.tryOn = v !== 'life'; this.sure = 0; if (ITEMS[v].fit || ITEMS[v].hero) this.turn = 0; if (v === 'cape') this.turn = 2.95; this.drawShop(); await this.show(); }
   async show() { const v = this.item, P = this.g.packsFor(this.wears(), this.shown().fit); try { $('wearing').textContent = this.g.have(P) ? '' : 'Getting it ready…'; await this.g.need(P); if (v !== this.item) return; } catch { $('wearing').textContent = 'That did not load. Check your connection and tap it again.'; return; } $('wearing').textContent = ''; this.g.newStar(); this.drawShop(); }
   drawShop() {
-    const w = this.wallet, g = this.g, on = this.dress(), wears = v => v === 'cape' ? on.cape : ITEMS[v].hero ? g.pick.look === v : on.fit === v, box = $('goods');
+    const w = this.wallet, g = this.g, on = this.dress(this.doll), wears = v => v === 'cape' ? on.cape : ITEMS[v].hero ? g.pick.look === v : on.fit === v, box = $('goods');
     if (!box.children.length) box.innerHTML = Object.entries(ITEMS).map(([k, I]) => `<button class="good" data-v="${k}"><span class="pic">${I.hero ? '<canvas width="144" height="144"></canvas>' : I.fit ? `<img alt="" src="${picture(k)}">` : k === 'life' ? HEART : '<i></i>'}</span><b>${I.name}</b><em></em></button>`).join('');
     for (const b of $('aisle').children) { const on = b.dataset.v === aisle(this.item); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     for (const b of box.children) { const cv = b.querySelector('canvas'); if (cv) g.have('face-' + b.dataset.v) ? g.face(cv, b.dataset.v) : g.need(['face-' + b.dataset.v]).then(() => g.face(cv, b.dataset.v), () => {}); b.hidden = aisle(b.dataset.v) !== aisle(this.item); const v = b.dataset.v, own = v !== 'life' && w.owns(v); b.classList.toggle('on', v === this.item); b.setAttribute('aria-pressed', v === this.item); b.lastChild.innerHTML = own ? wears(v) ? ITEMS[v].hero ? 'Playing' : 'Wearing' : 'Yours' : w.price(v) ? COIN + w.price(v) : 'Free'; b.classList.toggle('own', own); const f = b.querySelector('i'); if (f) g.sprite(f, g.pick.flag); }
     const v = this.item, I = ITEMS[v], can = w.can(v), B = $('buy'); $('aboutN').innerHTML = I.name + (I.fit ? '<small>Fits every character</small>' : I.hero && w.gift ? '<small>Your prize: pick one, free</small>' : ''); $('about').textContent = I.about + (v === 'life' && w.lives ? ` You have ${w.lives}.` : ''); B.className = 'go' + (this.sure ? ' sure' : ''); B.disabled = can === 'short'; B.innerHTML = can === 'owned' ? I.hero ? wears(v) ? 'Playing' : 'Play as ' + I.name : wears(v) ? 'Take off' : 'Wear' : can === 'short' ? `${COIN}${w.price(v) - w.coins} more needed` : this.sure ? w.price(v) ? 'Tap again to buy' : 'Tap again to keep' : w.price(v) ? `Buy ${COIN}${w.price(v)}` : 'Keep ' + I.name; if (I.hero && can === 'owned' && wears(v)) B.disabled = true;
-    const mine = [...$('fitH').children].filter(b => { b.classList.toggle('on', b.dataset.v === (made(g.pick.look) ? 'me' : g.pick.look)); return !(b.hidden = b.dataset.v !== 'me' && !w.owns(b.dataset.v)); }); $('fitH').hidden = !!I.hero || mine.length < 2; // who to try it on: your own character and the heroes you own
+    const mine = [...$('fitH').children].filter(b => { b.classList.toggle('on', b.dataset.v === (made(this.doll) ? 'me' : this.doll)); return !(b.hidden = b.dataset.v !== 'me' && !w.owns(b.dataset.v)); }); $('fitH').hidden = !!I.hero || mine.length < 2; // who to try it on: your own character and the heroes you own
   }
   act() {
-    const w = this.wallet, g = this.g, v = this.item, I = ITEMS[v], look = made(g.pick.look) ? 'me' : g.pick.look, d = this.dress(), can = w.can(v);
+    const w = this.wallet, g = this.g, v = this.item, I = ITEMS[v], look = made(this.doll) ? 'me' : this.doll, d = this.dress(this.doll), can = w.can(v);
     if (can === 'owned') { if (I.hero) { g.pick.look = v; g.heroPicked(); g.snd('tap'); return this.show(); } const off = v === 'cape' ? d.cape : d.fit === v; w.put_on(v, look, !off); this.tryOn = !off; this.g.snd('tap'); return this.show(); }
     if (can !== 'ok') return; if (!this.sure) { const n = this.sure = Date.now(); setTimeout(() => { if (this.sure === n) { this.sure = 0; this.drawShop(); } }, 3500); return this.drawShop(); }
     this.sure = 0; if (!w.buy(v)) return; if (I.hero) { g.pick.look = v; g.heroPicked(); } else if (v !== 'life') w.put_on(v, look); this.g.snd('power'); this.purse(); this.show();
