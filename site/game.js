@@ -480,13 +480,15 @@ const nth = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'), 
 /* ---------- the winners celebrate ---------- */
 const CHEER = 5.4, BITS = 150, confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(.11, .17), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), BITS), bits = []; confetti.frustumCulled = confetti.visible = false; scene.add(confetti);
 const squadFlag = t => world.f.find(f => f.team === t && f.flag !== 'bot')?.flag || 'bot', squadName = t => squadFlag(t) === 'bot' ? 'Bot squad' : FLAGS[squadFlag(t)][0];
+/* Who won, in words: you, the boss you beat, or the winning squad's best fighter. Never a country. */
+const best = t => world.f.filter(f => f.team === t).sort((a, b) => b.kos * 40 + b.dealt - a.kos * 40 - a.dealt), wonSay = () => { const t = world.winner, boss = !t && career.trip && world.f.find(f => f.id && f.boss); return boss ? HERO[boss.boss].name + ' beaten!' : t ? HERO[best(t)[0].look].name + ' wins!' : 'You win!'; };
 /* Brings the whole winning squad back, best scorer in front, for the pictures only: the result is already settled. */
 function celebrate() {
-  const flag = squadFlag(world.winner), team = world.f.filter(f => f.team === world.winner).sort((a, b) => b.kos * 40 + b.dealt - a.kos * 40 - a.dealt), n = team.length; clearInput(); fx.clear(); floats = []; shake = 0; cheerT = .001; cheerY = world.isles[0].y || 0; cheerFrom = atan2(-.62, -.70); acc = 0; eye = 0;
+  const flag = squadFlag(world.winner), team = best(world.winner), n = team.length; clearInput(); fx.clear(); floats = []; shake = 0; cheerT = .001; cheerY = world.isles[0].y || 0; cheerFrom = atan2(-.62, -.70); acc = 0; eye = 0;
   const s = sin(cheerFrom), c = cos(cheerFrom), spots = n < 2 ? [[0, 0]] : n === 2 ? [[-.95, 0], [.95, 0]] : [[0, .7], [-1.4, -.5], [1.4, -.5]];
   world.items.length = 0; world.f.forEach((f, i) => { const k = team.indexOf(f); if (k < 0 || k > 2) { f.st = 'dead'; f.lives = 0; return; } const [r, d] = spots[k], x = c * r + s * d, z = -s * r + c * d; Object.assign(f, { st: 'free', move: null, x, y: cheerY, z, vx: 0, vy: 0, vz: 0, yaw: cheerFrom, grounded: true, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, inv: 0, wind: false, air: 0, glide: 0, set: '' }); Object.assign(M[i], { px: x, py: cheerY, pz: z, x, y: cheerY, z, yaw: cheerFrom, hold: 0, catch: 0, sleep: 1 }); });
   const [, a, b] = FLAGS[flag], col = [a, b, '#ffd21f', '#ffffff'].map(q => new THREE.Color(q)); bits.length = 0; for (let i = 0; i < BITS; i++) { bits.push({ x: (random() - .5) * 9, y: 3 + random() * 9, z: (random() - .5) * 5, v: 1.1 + random() * .9, r: random() * 6, w: 2 + random() * 4 }); confetti.setColorAt(i, col[i % 4]); } confetti.instanceColor.needsUpdate = true; confetti.visible = true;
-  const fl = $('cheerF'); fl.hidden = flag === 'bot'; if (flag !== 'bot') sprite(fl, flag); $('cheerT').textContent = squadName(world.winner) + (world.winner ? ' wins' : ' wins!'); $('cheerN').textContent = team.map(f => f.id ? HERO[f.look].name : 'You').join(', '); show('cheer'); music.play('victory'); snd('crowd', world.winner ? 1 : 1.6);
+  const fl = $('cheerF'); fl.hidden = flag === 'bot'; if (flag !== 'bot') sprite(fl, flag); $('cheerT').textContent = wonSay(); $('cheerN').textContent = n > 1 ? team.map(f => f.id ? HERO[f.look].name : 'You').join(', ') : ''; show('cheer'); music.play('victory'); snd('crowd', world.winner ? 1 : 1.6);
 }
 let rocket = 0;
 function cheerTick(dt) {
@@ -499,7 +501,7 @@ const blankO = new THREE.Object3D(); $('cheer').addEventListener('pointerup', ()
 function finish() {
   if (trial?.over) return trial.over(); if (career.trip) { clearInput(); show('end'); return career.won(world.f[0].lives, world); } if (STAGE) { clearInput(); const w = world; cheerT = 0; setup(false); show('view'); music.play(''); return tower.result(w); }
   const me = world.f[0], win = world.winner === 0, place = world.places.indexOf(0) + 1; clearInput(); show('end'); if (room) { lobby.finish(room); nextT = ROOM.next + .99; }
-  const flagOf = squadFlag, name = squadName; $('endP').textContent = place ? nth(place) : ''; $('endP').className = place === 1 ? 'first' : ''; $('endT').textContent = win ? name(0) + ' wins!' : name(world.winner) + ' wins';
+  const flagOf = squadFlag, name = squadName; $('endP').textContent = place ? nth(place) : ''; $('endP').className = place === 1 ? 'first' : ''; $('endT').textContent = wonSay();
   $('endY').textContent = `You: ${me.kos} ${me.kos === 1 ? 'KO' : 'KOs'}, ${round(me.dealt)} damage, ${me.falls} ${me.falls === 1 ? 'fall' : 'falls'}`;
   const t = $('endS'); t.innerHTML = '<tr><th></th><th>Squad</th><th>KOs</th><th>Damage</th></tr>'; world.places.forEach((team, i) => { const r = t.insertRow(), q = world.f.filter(f => f.team === team); if (!team) r.className = 'you'; r.insertCell().textContent = i + 1; const c = r.insertCell(), fl = document.createElement('i'); if (flagOf(team) !== 'bot') sprite(fl, flagOf(team)); c.append(fl, name(team) + (team ? '' : ' (you)')); r.insertCell().textContent = sum(q, 'kos'); r.insertCell().textContent = round(sum(q, 'dealt')); });
 }
