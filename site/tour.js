@@ -4,7 +4,7 @@ export const HEARTS = 3, SQUADMATE = 'normal';
 export const STOPS = [ // [TEST] every number here is a first guess, to be tuned with real players
   { place: 'brazil', own: true, home: 'br', win: 80, note: 'Break the three golden suns above the drums, then beat the champion on the peak.', tip: 'press Jump just as you land on a drum to bounce higher and hit twice as hard.' }, // a stop with its own arena: place names the country, home is its flag
   { place: 'nigeria', own: true, home: 'ng', win: 85, note: 'Switch on the three speakers, watch out for the buses, then beat the champion on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
-  { place: 'day', per: 3, lives: 1, pals: 1, level: 'easy', hazards: true, win: 90, note: 'Three rivals. A squadmate joins you.' },
+  { place: 'mexico', own: true, home: 'mx', win: 90, note: 'Break the three piñatas, carry each key to its lock, then beat the champion by the bell.', tip: 'block when a rival is close. Get knocked down and you drop the key.' },
   { place: 'night', per: 3, lives: 2, pals: 2, level: 'easy', hazards: true, win: 90, note: 'Squad against squad.' },
   { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 100, note: 'A full squad that blocks and dodges.' },
   { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 110, champion: { lives: 3, level: 'hard' }, note: 'Their captain has three hearts.' },
