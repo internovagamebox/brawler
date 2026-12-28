@@ -7,7 +7,7 @@ export const STOPS = [ // [TEST] every number here is a first guess, to be tuned
   { place: 'nigeria', own: true, home: 'ng', win: 90, note: 'Switch on the three speakers, watch out for the buses, then beat the champion on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
   { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat the champion on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
   { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief three times: in the neon alleys, on the night train and on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
-  { place: 'night', per: 3, lives: 2, pals: 2, level: 'normal', hazards: true, win: 110, champion: { lives: 3, level: 'hard' }, note: 'Their captain has three hearts.' },
+  { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat the champion beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
   { place: 'tower', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, note: 'Two squads at once, and a dragon.' },
   { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },
 ];
@@ -17,7 +17,8 @@ export const LIFE_BONUS = 10, AGAIN = .5; // coins for each heart you have left;
 /* Eight rival nations, never your own. Stop 7 has two squads, so a ninth joins it. */
 export function rivals(all, mine, rng = Math.random) { const q = all.filter(f => f !== mine); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return settle(q, mine).slice(0, STOPS.length + 1); }
 /* A stop with its own arena is always against that country, unless it is yours: then it is a home game against someone else. Tours saved before the arena existed are put right too. */
-export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || s.home === mine || q[n] === s.home) return; const at = q.indexOf(s.home); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
+export const homeOf = (home, mine) => home === mine || home === 'en' && mine === 'gb'; // England has its own flag, and is the home game for players who picked the UK's
+export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || homeOf(s.home, mine) || q[n] === s.home) return; let at = q.indexOf(s.home); if (at < 0 && s.home === 'en') at = q.indexOf('gb'); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
 /* The fighters for a stop, you first. */
 export function lineup(n, mine, flags) {
   const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });

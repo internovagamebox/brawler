@@ -64,7 +64,9 @@ export const MEXICO = {
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(7, 1), N = at(w, 'nook');
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.plaza, pins: PIN.hits.map((left, n) => ({ n, left, t: n, x: 0, y: 0, z: 0, hit: 0 })), key: null, foot: { x: 0, y: 0, z: -58 }, drops: 0, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOWN.y), c('nook', N.x, N.z, N.y)],
-      bull: { st: 'off', t: 0, x: 0, y: 0, z: 0, a: 0, hit: new Set() }, bullT: 1.6, pots: [], potT: 1.4, potN: 0, founts: ['l2', 'l4'].map((k, i) => ({ k, st: 'rest', t: i * 1.8, hit: new Set() })), pads: [] };
+      bull: { st: 'off', t: 0, x: 0, y: 0, z: 0, a: 0, hit: new Set() }, bullT: 1.6, pots: [], potT: 1.4, potN: 0, founts: ['l2', 'l4'].map((k, i) => ({ k, st: 'rest', t: i * 1.8, hit: new Set() })),
+      pads: [ // long throws across the open sky: from the hidden cove past the first stepping stone, and from the garden over the roofs, which lights up once you hold the second key
+        { x: at(w, 'cove').x + .9, y: -2, z: at(w, 'cove').z + 1.1, to: [at(w, 's1').x, at(w, 's1').y, at(w, 's1').z], need: 0 }, { x: 12.5, y: 11.8, z: 24.4, to: [at(w, 'h4').x, at(w, 'h4').y, at(w, 'h4').z], need: 9 }] };
     for (const g of q.pins) this.hang(w, g); q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [wx, wz] = cell(1, 7), [sx, sz] = cell(3, 3), G = at(w, 'garden'), C = at(w, 'court'); q.item('power', 'wings', wx, TOWN.y, wz); q.item('weapon', 'sword', sx, TOWN.y, sz); q.item('weapon', 'hammer', G.x - 4.5, G.y, G.z - 4); q.item('weapon', 'gun', C.x + 4.6, C.y, C.z + 2.6);
   },
@@ -100,6 +102,8 @@ export const MEXICO = {
       if (margin(here, p.x, p.z) > .7) q.foot = { x: p.x, y: p.y, z: p.z }; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check); if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    q.pads[1].need = q.n > 1 || q.n === 1 && q.key?.by === 0 ? 1 : 9;
+    for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.pinatas(w, q, p, ev); this.keys(w, q, p, ev); this.bulls(w, q, p, stood && here, ev); this.potfall(w, q, p, stood && here, ev); this.fountains(w, q, ev);
     /* off the clock yard or the tower is a fall, even with a roof below: nobody should have to walk the whole way again */
     const line = q.leg > 3 ? TOP - 5 : q.n > 1 && q.check === ISLE.court ? at(w, 'court').y - 8 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }

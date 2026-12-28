@@ -67,7 +67,9 @@ export const JAPAN = {
   name: 'japan', layout, blade: '', launch: BRAZIL.launch, arm: BRAZIL.arm,
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = cell(5, 3), N = at(w, 'nook');
-    const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.garden, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -1.6), c('maze', ox, oz, TOWN.y), c('nook', N.x, N.z, N.y)], pads: [],
+    const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.garden, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -1.6), c('maze', ox, oz, TOWN.y), c('nook', N.x, N.z, N.y)],
+      pads: [ // long throws across the open sky: from the hidden cove to the first roof, and off the shop roofs to the station once the thief has been caught there
+        { x: at(w, 'cove').x - .2, y: -1.6, z: at(w, 'cove').z + 1.4, to: [at(w, 'a1').x, at(w, 'a1').y, at(w, 'a1').z], need: 0 }, { x: cell(10, 2)[0], y: TOWN.y + TOWN.wall, z: cell(10, 2)[1], to: [at(w, 'station').x + 1, at(w, 'station').y, at(w, 'station').z], need: 1 }],
       run: { way: 0, i: 0, st: 'stand', t: 0, bang: 1 }, bangs: [], bangT: 5, ex: { st: 'off', t: 0, x: 0, dir: 1, hit: new Set() }, exT: 1.6, train: { st: 'none', x: TRAIN.from, t: 0, hit: new Set() }, liftT: 0 };
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [wx, wz] = cell(9, 4), [hx, hz] = cell(7, 5); q.item('power', 'wings', wx, TOWN.y, wz); q.item('weapon', 'hammer', hx, TOWN.y, hz); q.item('weapon', 'gun', at(w, 'b2').x + 3.4, 4.8, at(w, 'b2').z + 2); q.item('weapon', 'sword', at(w, 'r1').x - 3, 14.5, 5.6); q.item('power', 'quick', at(w, 'a1').x + 3.4, 1.6, at(w, 'a1').z - 1.6);
@@ -106,6 +108,7 @@ export const JAPAN = {
       if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; const c = w.f.at(-1); if (c.y < TOP - .5 || c.st === 'leap') { const T = at(w, 'top'); Object.assign(c, { x: T.x, y: TOP, z: T.z, st: 'free', flyT: 0, vx: 0, vz: 0, vy: 0, grounded: true }); } c.inv = .3; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', {}); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     if (q.leg < 4 && !w.over) this.thief(w, q, p, ev); this.bang(w, q, p, ev); this.express(w, q, p, ev);
     const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'r2' ? 12 : K === 'stop' || K === 'station' ? 5.4 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
     if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }

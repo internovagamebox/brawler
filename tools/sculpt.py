@@ -316,6 +316,27 @@ def marshal(h):  # Sky Marshal: a buttoned parade coat, gold shoulders, wide sas
     tall = lambda p, e=0: path(mir(p), [((.142, .12, -.02), .064), ((.138, .27, -.014), .078), ((.132, .40, -.004), .104), ((.126, .515, .012), .110)], .03) - e  # riding boots to the knee
     h.add('c1dark', lambda p: smax(tall(p), np.maximum(.13 - p[:, 1], p[:, 1] - .50 - .5 * np.clip(p[:, 2], -.05, .09)), .008), (-.27, .10, -.14), (.27, .58, .15), 800, ['shL', 'shR', 'ftL', 'ftR'], .0065); h.add('gold', lambda p: smax(tall(p, .009), slab(p, V(.12, .495, .0), V(0, 1, -.5), .012), .005), (-.27, .42, -.15), (.27, .58, .16), 320, ['shL', 'shR'], .006)
 
+def guard(h):  # a royal guard: a long red coat with gold buttons and shoulders, a white belt, and the tall black fur hat [England's rivals wear it]
+    F = h.fem; J_ = lambda p: smax(smax(torso(p, F, .024), .90 - p[:, 1], .01), p[:, 1] - 1.470, .012); h.add('c1', J_, LO, HI, 1300, TOR + ['neck'], .0065); body_pens(h, 'c1', J_, low=False)
+    s = sleeves(h, 'c1', .017, .97, 1100); arm_pens(h, 'c1', s, False)
+    U = V(.42, .908, 0); X_ = V(.908, -.42, 0); C_ = SH + .030 * X_ + .058 * U; R = np.array([X_, U, V(0, 0, 1)]).T
+    h.add('gold', lambda p: smax(ell((mir(p) - C_) @ R, V(0, 0, 0), (.092, .034, .080)), -((mir(p) - C_) @ U) - .008, .006), (-.38, 1.34, -.11), (.38, 1.54, .10), 420, ['uaL', 'uaR', 'chest'], .0055)
+    h.add('c2', lambda p: smax(ell((mir(p) - C_ - .012 * U) @ R, V(0, 0, 0), (.066, .034, .054)), -((mir(p) - C_) @ U) + .004, .006), (-.38, 1.34, -.11), (.38, 1.55, .10), 240, ['uaL', 'uaR', 'chest'], .0055)
+    def collar(p):
+        a = np.arctan2(p[:, 0], p[:, 2]); r = np.hypot(p[:, 0], p[:, 2] + .012); return smax(smax(np.abs(r - .080 - (p[:, 1] - 1.44) * .16) - .009, np.maximum(1.43 - p[:, 1], p[:, 1] - 1.525 - .02 * (1 - np.cos(a))), .006), .30 - np.abs(a), .02)
+    h.add('c1', collar, (-.14, 1.41, -.14), (.14, 1.60, .12), 500, ['chest', 'neck'], .0055)
+    for i, (x, z, o, w, d) in enumerate([(.085, -.115, (.3, 0, -1), .098, .60), (-.085, -.115, (-.3, 0, -1), .098, .60), (.155, .0, (1, 0, .15), .085, .42), (-.155, .0, (-1, 0, .15), .085, .42)]): tail(h, 'ct%d' % i, x, z, o, w, d)
+    bracer(h, .72, .97, 'c2', .026, 420); bracer(h, .69, .74, 'cream', .032, 220)
+    for y in (1.09, 1.16, 1.23, 1.30, 1.37):
+        z = zat(lambda p: torso(p, F, .024), .0, y); h.add('gold', lambda p, y=y, z=z: ell(p, V(0, y, z), (.0150, .0150, .010)), (-.04, y - .03, z - .03), (.04, y + .03, z + .03), 80, TOR, .0045, False)
+    h.add('cream', lambda p: np.maximum(smax(torso(p, F, .030), np.abs(p[:, 0]) - .007, .003), np.maximum(np.maximum(1.04 - p[:, 1], p[:, 1] - 1.42), .02 - p[:, 2])), LO, HI, 160, TOR, .005)
+    belt(h, 1.005, .034, 'cream', e=.036, tris=460); z = zat(lambda p: torso(p, F, .036), 0, 1.005); h.add('gold', lambda p, z=z: box(p, V(0, 1.005, z), (.036, .032, .012), .008), (-.06, .95, z - .03), (.06, 1.06, z + .03), 100, ['hips'], .005)
+    h.add('c1', lambda p: np.maximum(smax(leg(p, .006), np.abs(np.abs(p[:, 0]) - .235 + (.95 - p[:, 1]) * .02) - .030, .004), np.maximum(p[:, 1] - .92, .30 - p[:, 1])), (-.29, .28, -.1), (.29, .95, .1), 240, LEG, .006)
+    fur = lambda p: smax(ell(p, V(0, 1.865, -.022), (.168, .250, .182)) + .0045 * np.sin(p[:, 1] * 70 + 3 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 7)) * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 15 + p[:, 1] * 22), 1.690 - .26 * np.clip(-p[:, 2] + .02, 0, .3) - p[:, 1], .014)
+    h.add('strap', fur, (-.22, 1.58, -.25), (.22, 2.16, .20), 2200, ['head'], .0065)
+    for a in np.linspace(-2.6, 2.6, 9): h.ink('strap', fur, [(np.sin(a) * .15, 1.98, np.cos(a) * .16 - .02), (np.sin(a + .1) * .17, 1.90, np.cos(a + .1) * .18 - .02), (np.sin(a) * .17, 1.82, np.cos(a) * .18 - .02)], .0036, ['head'], False)
+    h.add('gold', lambda p: smax(smax(head(p, F) - .012, -(head(p, F) - .001), .003), np.abs(p[:, 2] - .035 - (1.70 - p[:, 1]) * .16) - .0085, .003), (-.16, 1.42, -.03), (.16, 1.70, .14), 420, ['head'], .0045)
+
 def silk(h):  # Silk Storm: a crossed wrap, wide sleeves, a big sash tied behind
     F = h.fem; w_ = lambda p: smax(smax(torso(p, F, .015), .93 - p[:, 1], .01), np.maximum(p[:, 1] - 1.478, -(np.abs(p[:, 0]) - (p[:, 1] - 1.375) * .55) * (p[:, 2] > 0) - 9 * (p[:, 2] <= 0)), .008); h.add('c1', w_, LO, HI, 1200, TOR + ['neck'], .0065); body_pens(h, 'c1', w_, low=False)
     h.add('skin', lambda p: smax(torso(p, F), 1.34 - p[:, 1], .01), (-.12, 1.32, -.02), (.12, 1.5, .14), 160, ['chest', 'neck'], .007)
@@ -414,7 +435,7 @@ def gi(h):  # a karate uniform: crossed jacket, wide trousers, a knotted belt, b
     for s in (1, -1): ch = h.chain('kb%d' % (s > 0), 'spine', [(s * .012, 1.02, .150), (s * .040, .92, .175), (s * .062, .80, .185)]); h.lock('c2', ch, [(s * .010, 1.03, .152), (s * .036, .93, .180), (s * .068, .76 + .03 * s, .190)], .024, .009, ('v', 0, 0, 1), 7, 6, lambda t: .95, raw=True)
     for i, (x, z, o, w, d) in enumerate([(.066, .110, (.2, 0, 1), .070, .20), (-.066, .110, (-.2, 0, 1), .070, .20), (.150, .0, (1, 0, 0), .084, .20), (-.150, .0, (-1, 0, 0), .084, .20), (.066, -.114, (.25, 0, -1), .076, .21), (-.066, -.114, (-.25, 0, -1), .076, .21)]): tail(h, 'st%d' % i, x, z, o, w, d, 'c1', 'c1dark', 1.0)
 
-FITS = dict(gi=gi, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
+FITS = dict(gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
 def fit(name):  # name: marshal_m or marshal_f
     n, s = name.split('_'); h = Hero(name, s == 'f'); n == 'gi' or common(h, face=False); FITS[n](h); return h
 

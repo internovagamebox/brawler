@@ -1,7 +1,7 @@
 // World Tour and the shop: the screens, and what is happening on this trip. The rules are in tour.js, the coins in wallet.js.
-import { STOPS, HEARTS, LIFE_BONUS, rivals, settle, lineup, worldOf, reward } from './tour.js';
+import { STOPS, HEARTS, LIFE_BONUS, rivals, settle, homeOf, lineup, worldOf, reward } from './tour.js';
 import { ITEMS, Wallet } from './wallet.js'; import { url } from './packs.js'; import { made } from './maker.js';
-const NATIONS = 'us ng gh jm br jp fr de gb za ke ca mx ar es it pt in kr eg ma sn cm tr se nl au cn'.split(' '), PLACE = { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire', brazil: 'Carnival Peak', nigeria: 'Speaker City', mexico: 'Lantern Town', egypt: 'Pharaoh\'s Crown', japan: 'Neon Rooftops' }; // well-known flags, so a rival is easy to tell
+const NATIONS = 'us ng gh jm br jp fr de gb za ke ca mx ar es it pt in kr eg ma sn cm tr se nl au cn'.split(' '), PLACE = { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire', brazil: 'Carnival Peak', nigeria: 'Speaker City', mexico: 'Lantern Town', egypt: 'Pharaoh\'s Crown', japan: 'Neon Rooftops', england: 'The Great Clock' }; // well-known flags, so a rival is easy to tell
 const PACKS = [[300, 'Handful'], [1000, 'Pouch'], [2500, 'Chest'], [6000, 'Vault']]; // [TEST] sizes only. Prices come with payments
 const $ = id => document.getElementById(id), COIN = '<svg class="coin" aria-hidden="true"><use href="#i-coin"/></svg>', HEART = '<svg class="hrt" aria-hidden="true"><use href="#i-heart"/></svg>', count = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 export class Career {
@@ -27,7 +27,7 @@ export class Career {
   /* ---------- the tour ---------- */
   fresh() { const g = this.g; this.wallet.tour = { id: Date.now().toString(36), flags: rivals(NATIONS, g.pick.flag), at: 0, done: STOPS.map(() => false), tries: 0 }; this.wallet.save(); this.stop = 0; }
   openMap() {
-    const g = this.g, w = this.wallet; this.trip = null; g.leave(); if (!w.tour) this.fresh(); const t = w.tour, i = t.flags.indexOf(g.pick.flag); if (i >= 0) { t.flags[i] = NATIONS.find(f => f !== g.pick.flag && !t.flags.includes(f)); } settle(t.flags, g.pick.flag); w.save(); // you changed country to one of your rivals
+    const g = this.g, w = this.wallet; this.trip = null; g.leave(); if (!w.tour) this.fresh(); const t = w.tour, i = t.flags.findIndex(f => homeOf(f, g.pick.flag)); if (i >= 0) { t.flags[i] = NATIONS.find(f => f !== g.pick.flag && !t.flags.includes(f)); } settle(t.flags, g.pick.flag); w.save(); // you changed country to one of your rivals
     this.stop = t.at; this.drawMap(); g.show('tour'); $('tourGo').focus({ preventScroll: true });
   }
   drawMap() {
