@@ -1,6 +1,6 @@
 // The bosses in the World Tour: where they wait, how they are unlocked, and that they stay out of online fights. node tests/champions.mjs
 import * as S from '../site/sim.js'; import { ROSTER, isBoss } from '../site/roster.js'; import { STOPS, arrive, lineup, worldOf, settle, rivals } from '../site/tour.js'; import { Wallet, ITEMS } from '../site/wallet.js'; import fs from 'fs';
-let bad = 0; const ok = (n, v, x = '') => { bad += !v; console.log((v ? 'ok   ' : 'FAIL ') + n, x); }; for (const k of ['nigeria', 'japan']) arrive(k, await import('../site/' + k + '.js'));
+let bad = 0; const ok = (n, v, x = '') => { bad += !v; console.log((v ? 'ok   ' : 'FAIL ') + n, x); }; for (const k of ['nigeria', 'japan', 'iceland']) arrive(k, await import('../site/' + k + '.js'));
 const all = 'us ng gh jm br jp fr de gb za ke ca mx'.split(' '), flags = rivals(all, 'us');
 ok('Nigeria, Japan and Iceland have a boss', STOPS.map(s => s.boss || '-').join() === '-,-,zuma,-,oyama,-,freya,-'); ok('stop 7 is Iceland', flags[6] === 'is' && new Set(flags).size === 9); ok('unless Iceland is yours', settle(rivals(all.concat('is'), 'is'), 'is')[6] !== 'is');
 for (const [n, id] of [[2, 'zuma'], [4, 'oyama'], [6, 'freya']]) {

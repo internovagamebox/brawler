@@ -9,7 +9,7 @@ export const STOPS = [ // [TEST] every number here is a first guess, to be tuned
   { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat the champion on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
   { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief in the neon alleys and on the night train, then beat Oyama on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
   { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat the champion beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
-  { place: 'tower', home: 'is', floor: 1, per: 3, lives: 1, squads: 2, pals: 2, level: 'normal', hazards: true, win: 130, champion: { boss: 'freya', lives: 2, level: 'normal' }, note: 'Two squads at once, a dragon, and Freya Storm.' },
+  { place: 'iceland', own: true, home: 'is', win: 130, note: 'Carry fire to the three beacons, over breaking ice and through the ice cave, then beat Freya Storm on the volcano.', tip: 'the ice breaks soon after you stand on it, so keep moving.' },
   { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },
 ];
 for (const id in ROSTER) STOPS.find(s => s.place === ROSTER[id].place).boss = id; // who waits at the end
