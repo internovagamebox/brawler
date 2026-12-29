@@ -20,7 +20,7 @@ export class Doorman {
   hello(conn, m, where) {
     const key = word(m.key, KEY, ''), flag = word(m.flag, /^[a-z]{2}$/, 'us'), L = this.lobby; if (!key) return this.close(conn, 'hello');
     const old = this.all.get(key); if (old) { this.drop(old); this.send(old.conn, JSON.stringify({ t: 'moved' })); this.close(old.conn, 'moved'); }
-    const p = { key, conn, flag, where, look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0, said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
+    const p = { key, conn, flag, where, look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0, prize: word(m.prize, /^[a-z]{1,12}$/, ''), said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
     const code = word(m.code, /^[A-Z0-9]{5}$/, ''); if (isMatch(code) && !L.rallies.has(code) && L.rallies.size < DOOR.rooms) L.rallies.set(code, L.t); // a friend's link still works after the doorman has been asleep
     p.note = L.enter(key, { flag, code }).note; this.tell(L.rooms.get(L.players.get(key).room));
   }
@@ -39,7 +39,7 @@ export class Doorman {
   async start(r) {
     r.booked = true; let code; do code = this.lobby.newCode(); while (this.taken.has(code)); this.taken.add(code);
     const list = r.squads.flatMap(q => q.players).map(k => this.all.get(k)).filter(Boolean), n = {}; for (const p of list) if (p.where) n[p.where] = (n[p.where] || 0) + 1;
-    const order = { place: r.id % 3, teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape }) => ({ key, look, fit, cape })) })) };
+    const order = { place: r.id % 3, teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape, prize }) => ({ key, look, fit, cape, prize })) })) };
     const near = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; // the fight runs where most of its players are
     let timer; const fine = await Promise.race([Promise.resolve().then(() => this.book(code, order, near)).then(() => true, () => false), new Promise(no => { timer = setTimeout(() => no(false), DOOR.book * 1000); })]); clearTimeout(timer);
     for (const p of list) { if (this.all.get(p.key) !== p) continue; const stay = this.lobby.players.get(p.key)?.stay || ''; this.drop(p); this.send(p.conn, JSON.stringify(fine ? { t: 'meet', code, stay } : { t: 'busy' })); this.close(p.conn, fine ? 'meet' : 'busy'); }
