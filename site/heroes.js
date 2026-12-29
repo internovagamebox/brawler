@@ -191,6 +191,7 @@ const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.len
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
 export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight'];
 for (const k of [...LOOKS, ...BOSSES]) pack(k, BOSSES.includes(k) ? 420 : 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
+export const GEAR = ['gun', 'katana', 'hammer', 'sword']; for (const k of GEAR) pack('gear-' + k, 50, again => fetchPart('parts/gear-' + k + '.js', again).then(arm)); // weapons anyone can hold
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
 for (const [h] of HAIRS) if (h !== 'none') pack('hair-' + h, 36, keep1('hair-' + h));
 /* Everything needed to draw this character in this outfit. */
@@ -224,12 +225,14 @@ function dressed(look, fit) {
   const mine = H.chains.filter(c => H.bones.find(b => b[0] === c[0])[1] === 'head'), own = new Set(mine.flat()), bones = [...B.bones, ...H.bones.filter(b => own.has(b[0]))], at = Object.fromEntries(bones.map((b, i) => [b[0], i])), map = H.bones.map(b => at[b[0]]);
   const kit = store[key] = build({ bones, chains: [...B.chains, ...mine], ...put(H, B, map, HATS.has(fit)), mid: put(H.mid || H, B.mid, map, HATS.has(fit)), low: put(H.low, B.low, map) }); if (H.skin) kit.skin = store[look].skin; return kit;
 }
+const FLAT = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); FLAT.needsUpdate = true; // no fine surface: without it the light on a weapon bends any way it likes
 const BLADES = {}; // weapons that came with a fighter's model
+function arm(d) { const b = open(d), w = new THREE.BufferGeometry(), t = new THREE.TextureLoader().load(d.skin), at = (k, n, s, by) => w.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(n, q => q / by), s)); t.flipY = false; t.anisotropy = 8; at('position', b.p, 3, 12000); at('normal', b.n, 3, 127); at('uv', b.uv16, 2, 65535); at('sa', new Uint8Array(b.p.length / 3 * 2).map((_, i) => i % 2 ? 1 : d.team ? 21 : 20), 2, 1); w.setIndex(new THREE.BufferAttribute(b.f, 1)); BLADES[d.kind] = { w, t }; }
 function build(d) {
   const make = d => { d = open(d); const g = new THREE.BufferGeometry(), at = (k, n, w, norm) => g.setAttribute(k, new THREE.BufferAttribute(n, w, norm)); at('position', Float32Array.from(d.p, q => q / 12000), 3); if (d.sn) at('sn', Float32Array.from(d.sn, q => q / 127), 3); if (d.uv16) at('uv', Float32Array.from(d.uv16, q => q / 65535), 2); if (d.n) { at('normal', Float32Array.from(d.n, q => q / 127), 3); at('sa', Float32Array.from(d.sa, (q, i) => i % 2 ? q / 255 : q), 2); if (d.uv) at('uv', Float32Array.from(d.uv, (q, i) => i % 2 && (q || d.uv[i - 1]) ? 1 - q / 255 : q / 255), 2); }
     at('skinIndex', d.bi, 4); at('skinWeight', d.bw, 4, true); g.setIndex(new THREE.BufferAttribute(d.f, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.5); return g; };
   const g = make(d); let skin = null; if (d.skin) { skin = new THREE.TextureLoader().load(d.skin); skin.flipY = false; skin.anisotropy = 8; if (d.bump) { skin.bump = new THREE.TextureLoader().load(d.bump); skin.bump.flipY = false; skin.bump.anisotropy = 4; } } // a model made outside carries its own painted picture
-  if (d.blade) { const b = open(d.blade), w = new THREE.BufferGeometry(), t = new THREE.TextureLoader().load(d.blade.skin), at = (k, n, s, by) => w.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(n, q => q / by), s)); t.flipY = false; t.anisotropy = 8; at('position', b.p, 3, 12000); at('normal', b.n, 3, 127); at('uv', b.uv16, 2, 65535); at('sa', new Uint8Array(b.p.length / 3 * 2).map((_, i) => i % 2 ? 1 : 20), 2, 1); w.setIndex(new THREE.BufferAttribute(b.f, 1)); BLADES[d.blade.kind] = { w, t }; }
+  if (d.blade) arm(d.blade);
   return { g, mid: d.mid ? make(d.mid) : g, lg: make(d.low), d, skin };
 }
 /* Where the flag patch sits: on the outside of the upper arm, just clear of whatever is worn there. */
@@ -295,7 +298,7 @@ export function weaponMesh(kind, c1 = '#3b6fd4', ninja = false) {
   if (kind === 'star') { p[3] = C('#c3cddf'); p[8] = C('#58c8ff'); p[4] = C('#c3cddf'); p[7] = C('#eef4fc'); p[9] = C('#58c8ff'); p[10] = C('#14151e'); }
   if (kind === 'spear') { p[3] = C('#12b3b8'); p[7] = C('#f3f6fb'); p[8] = C('#f7bd35'); p[10] = C('#20313d'); }
   if (kind === 'foil') { p[3] = C('#c8283f'); p[7] = C('#eef4fc'); p[8] = C('#e9ba4c'); p[10] = C('#1b1a22'); }
-  if (BLADES[kind]) { const { w, t } = BLADES[kind], m = new THREE.Mesh(w, toon(p, null, false)); m.material.uniforms.paint.value = 1; m.material.uniforms.skin.value = t; m.castShadow = true; g.add(m, new THREE.Mesh(inkCache['own-' + kind] ||= weld(w), inkMat(false, p))); g.mat = m.material; return g; }
+  if (BLADES[key]) { const { w, t } = BLADES[key], m = new THREE.Mesh(w, toon(p, null, false)); m.material.uniforms.paint.value = 1; m.material.uniforms.skin.value = t; m.material.uniforms.bump.value = FLAT; m.castShadow = true; g.add(m, new THREE.Mesh(inkCache['own-' + key] ||= weld(w), inkMat(false, p))); g.mat = m.material; if (kind === 'gun') { const b = new THREE.Mesh(new THREE.SphereGeometry(.054, 12, 9), new THREE.MeshBasicMaterial({ color: '#5df2ff' })); b.position.set(0, .070, .784); g.add(b); } return g; }
   const m = new THREE.Mesh(geo, toon(p, null, false)); m.castShadow = true; g.add(m, new THREE.Mesh(inkCache[key] ||= weld(geo), inkMat(false, p))); g.mat = m.material;
   if (kind === 'gun') { const pl = new THREE.MeshBasicMaterial({ color: '#5df2ff' }); for (const z of [.20, .32, .44]) { const q = new THREE.Mesh(box(.13, .05, .05), pl); q.position.set(0, .06, z); g.add(q); } const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), pl); b.position.set(0, .055, .79); g.add(b); }
   return g;

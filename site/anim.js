@@ -231,7 +231,7 @@ Object.assign(WIN, {
   sterling: La({ hp: [0, -.02, 0], hr: [0, .35, 0], sr: [-.02, .0, 0], hd: [-.05, -.35, 0], R: [-.46, 1.00, .20], W: [-.5, -.70, 0], L: [.30, 1.02, -.04], eL: [1, 0, -.6], FR: [-.12, 0, .08, 0, -.2], FL: [.12, 0, -.06, 0, .6] }),
 });
 /* Toes over the edge: the body tips out past the feet, arms windmill, one leg kicks back for balance, then it swings home and breathes out. Works for any side the drop is on. Returns how far to tip. */
-/* Nefra's spear is always in both hands [owner, Dec 29, 2026], except for the one-armed swing and when she has lost her balance. These are the carries for running, jumping, gliding and rolling: right hand, then where the spear points. */
+/* Nefra's spear is always in both hands [owner, Dec 29, 2026], even when she is hit or knocked down, except for the one-armed swing, teetering on an edge and climbing back up. These are the carries for running, jumping, gliding and rolling: right hand, then where the spear points. */
 const CARRY = { run: [-.32, .96, .12, .95, .42, 0], air: [-.32, 1.10, .20, 1.05, .48, 0], glide: [-.30, 1.92, .0, H, .0, 0], roll: [-.22, .80, .34, H, .0, 0] };
 function bothHands(T, how) { const q = CARRY[how]; if (q) { for (let i = 0; i < 3; i++) { T[15 + i] = q[i]; T[28 + i] = q[3 + i]; } T[32] = how === 'glide' ? 1 : .6; T[33] = -.8; T[34] = 0; T[35] = -1; T[36] = -.5; T[37] = -.3; } T[31] = 1; }
 const RQ = new THREE.Quaternion(), step01 = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -274,7 +274,12 @@ const LASER_UP = Lz({ hp: [0, -.22, 0], hr: [0, -.25, 0], sr: [-.12, -.05, 0], h
 const laser = f => f.blade === 'laser' && f.weapon === 'sword', endOf = (f, K) => K?.end || (laser(f) ? ['lPlunge', 3.0] : TEN_END[f.weapon]), FALLS = new Set(['smash', 'lPlunge', 'zQuake', 'fComet', 'oDrop', 'mStar', 'vAxe', 'tFall', 'nFall', 'yStar']); // finishes that come down from above
 const TWO = { sword: -.16, hammer: .34, gun: .34, none: 0 }, LIMIT_MOVES = ['jab', 'cross', 'kick', 'sweep', 'upper'], LIMIT_ARMED = ['slashR', 'slashL', 'rise', 'spinW', 'launch'];
 MOVES.skyrise = { ...MOVES.upper, leap: 0, turn: 2 * PI, air: 1 }; MOVES.skyriseW = { ...MOVES.launch, turn: 2 * PI, air: 1 }; // the breakout's second half: an uppercut that spins as it climbs
-export const moveFor = f => { const n = f.move?.anim; if (n === 'unleash') return HERO_U[f.look] || 'uTarn'; if (n === 'axe' && f.weapon !== 'none') return 'smash'; if (n === 'skyrise' && (f.weapon === 'sword' || f.weapon === 'hammer')) return 'skyriseW'; return f.set === 'air' ? { kick: 'airkickL', spinkick: 'airspin' }[n] || n : n; };
+/* Nefra's five hits in the air: her own cuts with the legs drawn up, the spear in both hands [owner, Dec 29, 2026]. Only the drawing: the hits are the shared ones. */
+for (const [k, from, FL, FR] of [['nAirJab', 'nJab', [.12, .30, .22, .5, 0], [-.12, .46, -.32, 1.2, 0]], ['nAirLow', 'nLow', [.14, .52, .20, .7, 0], [-.12, .34, -.30, 1.2, 0]], ['nAirTurn', 'nTurn', [.14, .46, .12, .9, 0], [-.14, .40, -.14, 1.1, 0]], ['nAirRise', 'nRise', [.12, .22, .10, .8, 0], [-.12, .50, -.18, 1.2, 0]]]) {
+  const legs = q => { const o = q.slice(); [...FL, ...FR].forEach((v, i) => { o[18 + i] = v; }); o[1] = max(o[1], -.06); return o; }, m = MOVES[from]; MOVES[k] = { ...m, air: 1, leap: 0, a: legs(m.a), s: m.s.map(legs) };
+}
+const NAIR = { airkick: 'nAirJab', kick: 'nAirLow', spinkick: 'nAirTurn', flip: 'nAirRise', smash: 'nFall' };
+export const moveFor = f => { const n = f.move?.anim; if (f.look === 'nefra' && f.weapon === 'none' && f.set === 'air' && NAIR[n]) return NAIR[n]; if (n === 'unleash') return HERO_U[f.look] || 'uTarn'; if (n === 'axe' && f.weapon !== 'none') return 'smash'; if (n === 'skyrise' && (f.weapon === 'sword' || f.weapon === 'hammer')) return 'skyriseW'; return f.set === 'air' ? { kick: 'airkickL', spinkick: 'airspin' }[n] || n : n; };
 export const tenMove = (f, K, n = f.step) => n >= K.hits.length ? endOf(f, K)[0] : K.hits[max(0, n)][0];
 export const limitMove = f => (f.weapon === 'sword' || f.weapon === 'hammer' ? LIMIT_ARMED : LIMIT_MOVES)[max(0, min(4, f.step - 1))];
 const snap = k => 1 - (1 - k) ** 2.4;
@@ -392,7 +397,7 @@ export class Rig {
     if (own === 'nefra') { this.span = .42;
       if (win > 1) { const q = WIN.nefra; for (const i of [15, 16, 17, 28, 29, 30]) T[i] = q[i]; T[31] = 1; } // she dances with it, too
       else if (win) T[31] = 1; else if (st === 'dodge') bothHands(T, 'roll'); else if (st === 'leap') bothHands(T, 'air'); else if (st === 'free' && !f.back && !edge && !f.wind) { if (f.glide) { bothHands(T, 'glide'); this.span = .60; } else if (!grounded) bothHands(T, 'air'); else if (moving) { bothHands(T, 'run'); T[16] += sin(this.run * 4 * PI) * .02; } }
-      else if (st === 'stun' && grounded && f.stun <= .8) bothHands(T, 'air'); else if (st === 'limit' && f.victim < 0) { T[31] = 1; if (f.t >= (rules.ten?.charge || 0)) bothHands(T, 'run'); else this.span = .60; } }
+      else if (st === 'attack' && !/^n[A-Z]/.test(moveFor(f))) bothHands(T, 'air'); else if (st === 'stun' || st === 'down' || st === 'lag') bothHands(T, 'air'); else if (st === 'limit' && f.victim < 0) { T[31] = 1; if (f.t >= (rules.ten?.charge || 0)) bothHands(T, 'run'); else this.span = .60; } }
     if (this.jets) { const n = st === 'limit' ? f.victim >= 0 && rules.ten ? tenMove(f, rules.ten.of(f)) : '' : moveFor(f), go = st === 'dodge' || (st === 'attack' || st === 'limit') && JETS.has(n) || win && this.lift > .05 ? 1 : f.glide ? .8 : !grounded && st !== 'stun' && st !== 'down' ? f.vy > 1 ? 1 : .35 : 0; this.jet = lerp(this.jet || 0, go, ease(14, dt)); for (const m of this.jets) { m.visible = this.jet > .06; m.scale.set(.7 + .5 * this.jet, this.jet * (1 + (calm ? 0 : .16 * sin(clock * 47))), .7 + .5 * this.jet); } }
     if (fast) { const e = ease(fast, dt); for (let i = 0; i < SIZE; i++) cur[i] += (T[i] - cur[i]) * e; } else cur.set(T);
     this.turn = turn || (abs(this.turn) > .01 ? this.turn * (1 - ease(30, dt)) : 0);

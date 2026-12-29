@@ -1,0 +1,28 @@
+// The mystery orb's slot [trial, owner Dec 29, 2026]: a small window under the life bar. Pictures slide past, slow down and click into place. Nothing blinks, and with reduced motion the prize simply appears.
+const tile = (id, a, b, art) => `<symbol id="o-${id}" viewBox="0 0 64 64"><rect width="64" height="64" fill="${b}"/><path d="M0 0h64v30Q32 42 0 30Z" fill="${a}"/>${art}</symbol>`;
+const ORDER = ['ask', 'fire', 'ice', 'bolt', 'shield', 'limit', 'surge', 'quick', 'repair', 'wings', 'rally', 'orb'];
+const pic = (id, k = 64, o = 0) => { const i = ORDER.indexOf(id); return `<svg x="${o}" y="${o}" width="${k}" height="${k}" viewBox="${i % 4 * 200} ${(i / 4 | 0) * 200} 200 200"><image class="powers" width="800" height="600"/></svg>`; }, bare = (id, from = id) => `<symbol id="i-${id}" viewBox="0 0 64 64">${pic(from)}</symbol>`; // each icon is a window on to the one sheet
+/* The sheet has arrived: every icon gets its picture. */
+let sheet = ''; export const pictures = (src = sheet) => { sheet = src; if (src) for (const i of document.querySelectorAll('image.powers')) i.setAttribute('href', src); };
+export const PRIZES = { fire: ['Fire', 'x3'], ice: ['Ice', 'x3'], bolt: ['Lightning', 'x3'], shield: ['Shield', ''], limit: ['Limit Break', ''] }, KINDS = Object.keys(PRIZES);
+const CSS = `#slot{position:absolute;left:calc(116px + var(--l));top:calc(16px + var(--t) + 96px*var(--z,1));display:flex;align-items:center;gap:9px;pointer-events:none;opacity:0;transition:opacity .22s}#slot.on{opacity:1}
+#slot .win{position:relative;width:66px;height:66px;border-radius:15px;padding:3px;background:linear-gradient(115deg,#d08585,#d3ab73,#d2c988,#8dbd9c,#86b0cb,#a892c6,#d08585) 0 0/300% 100%;box-shadow:0 0 0 1px #6a4c1cb3,0 3px 8px 1px #0b0a1690}#slot .reel{position:relative;width:100%;height:100%;overflow:hidden;border-radius:12px;background:#2a1748}#slot .reel svg{position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform}
+#slot .reel::after{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:inset 0 9px 9px -5px #0b0a1699,inset 0 -9px 9px -5px #0b0a1699,inset 0 0 0 1.5px #6a4c1c99}#slot b{font:400 23px/1 "Lilita One",Rubik,sans-serif;color:#fff;-webkit-text-stroke:3.5px #1d1a2c;paint-order:stroke fill;opacity:0;transform:translateX(-8px);transition:opacity .16s,transform .16s;white-space:nowrap}#slot b i{font-style:normal;color:#ffe14a;margin-left:6px}#slot.won b{opacity:1;transform:none}
+@media(prefers-reduced-motion:no-preference){#slot.on:not(.won) .win{animation:orbrain 2s linear infinite}@keyframes orbrain{to{background-position:150% 0}}#slot.won .win{background-position:40% 0;animation:orbwon .34s cubic-bezier(.2,1.7,.5,1)}@keyframes orbwon{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}}
+.tall #slot{top:calc(8px + var(--t) + 100px*var(--z,1) + 38px)}#pad #bA[data-el=fire]{background-color:#5a2a8ccc}#pad #bA[data-el=ice]{background-color:#1f8fe0cc}#pad #bA[data-el=bolt]{background-color:#7a3fe0cc}#pad #bA[data-el] svg{width:78%;height:78%;filter:drop-shadow(0 2px 2px #0b0a1699)}`;
+export class Slot {
+  constructor(host, calm) {
+    this.calm = calm; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const d = document.createElement('div'); d.innerHTML = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${tile('ask', '#a45cf0', '#6a2bc4', pic('ask', 54, 5))}${tile('fire', '#5a2f8f', '#35175f', pic('fire', 58, 3))}${tile('ice', '#3a86dd', '#1f4fa8', pic('ice', 58, 3))}${tile('bolt', '#7a4fe0', '#4a28a8', pic('bolt', 58, 3))}${tile('shield', '#ffe9a8', '#f5c95a', pic('shield', 56, 4))}${tile('limit', '#4b2a8c', '#2c1460', pic('limit', 62, 1))}${['fire', 'ice', 'bolt', 'surge', 'quick', 'wings'].map(k => bare(k)).join('')}${bare('plasma', 'shield')}</defs></svg>`; document.body.append(d.firstChild);
+    const e = this.el = document.createElement('div'); e.id = 'slot'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<div class="win"><div class="reel"></div></div><b></b>'; host.append(e); this.reel = e.querySelector('.reel'); this.kind = ''; this.rest = 0; pictures();
+  }
+  /* the pictures that will roll past, with the prize last */
+  load(kind) { const at = KINDS.indexOf(kind), n = this.calm ? 1 : 7, seq = ['ask']; for (let i = n - 1; i >= 0; i--) seq.push(KINDS[(at - i * 2 + 50) % 5]); this.reel.innerHTML = seq.map(k => `<svg><use href="#o-${k}"/></svg>`).join(''); this.cells = [...this.reel.children]; const [t, x] = PRIZES[kind]; this.el.querySelector('b').innerHTML = t + (x ? `<i>${x}</i>` : ''); this.el.classList.remove('won'); this.el.classList.add('on'); this.kind = kind; this.was = 0; this.done = false; }
+  /* left: seconds until it lands. Returns 1 each time a picture passes and 2 when it lands. */
+  tick(dt, kind, left, whole) {
+    if (kind) { if (this.kind !== kind || this.done) this.load(kind); const k = Math.min(1, 1 - left / whole), n = this.cells.length - 1; this.move(this.calm ? 0 : n * (1 - (1 - Math.min(1, k / .94)) ** 2.3)); const c = Math.round(this.at); if (c !== this.was) { this.was = c; return this.calm ? 0 : 1; } return 0; }
+    if (this.kind && !this.done) { this.done = true; this.move(this.cells.length - 1); this.el.classList.add('won'); this.rest = 1.15; return 2; }
+    if (this.rest > 0 && (this.rest -= dt) <= 0) { this.el.classList.remove('on'); this.kind = ''; } return 0;
+  }
+  move(at) { this.at = at; this.cells.forEach((c, i) => { const y = i - at; c.style.visibility = Math.abs(y) < 1 ? 'visible' : 'hidden'; c.style.transform = `translateY(${(y * 100).toFixed(1)}%)`; }); }
+  off() { this.kind = ''; this.rest = 0; this.done = false; this.el.classList.remove('on', 'won'); }
+}

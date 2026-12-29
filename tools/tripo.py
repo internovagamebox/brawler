@@ -24,7 +24,7 @@ NOTES['sable']=dict(tight=('st','br'),stiff={'head':[6,7,8,20,25,27,32,33,34,35,
 NOTES['rook']=dict(tint=([21],(.86,.77,.70)),tight='sc',stiff={'head':[8,9,21,22]},flesh=[21],hands=[11,12,13,14],holes=1,drop=[29,30],keep='sc',shift=0,heads=[8,9,21,22],fringe=[22],look=([21],.0365,1.66,.0185,'#e09a1c',0),
   team=[([2,3,4,5,26],'all',1),([8,9],'all',1),([0,1,17,27,28],'r',1),([21],'s',1),([7,25],'all',2)])
 hero,path,*opt=sys.argv[1:]; note=NOTES.get(hero,{}); out=f'site/parts/hero-{hero}.js'; import subprocess
-src=subprocess.run(['git','show','public:'+out],capture_output=True,text=True).stdout; d=json.loads(src[src.index('{'):].rstrip().rstrip(';'))[hero]
+src=subprocess.run(['git','show','a375cd2:'+out],capture_output=True,text=True).stdout; d=json.loads(src[src.index('{'):].rstrip().rstrip(';'))[hero]
 if 'pad' in note: d['bones'].append(['cp'+note['pad'],'chest',*next(b[2:] for b in d['bones'] if b[0]=='ua'+note['pad'])]) # a shoulder pad's own joint: it follows the arm's swing but not its twist
 D=lambda k,t,n:np.frombuffer(base64.b64decode(d[k]),t).reshape(-1,n)
 E=lambda a,t:base64.b64encode(np.asarray(a).astype(t).tobytes()).decode()
