@@ -1,9 +1,19 @@
 // Which arena each player goes to. No drawing and no browser calls, so the match server can run this file unchanged.
 // Times are in seconds. Numbers follow arena_match_flow.md and country_links_scoring.md.
-export const ROOM = { size: 24, squads: 8, squad: 3, sameCountry: 4, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8 };
+export const ROOM = { size: 24, squads: 8, squad: 3, sameCountry: 2, few: 4, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8 };
 
 const LETTERS = 'BCDFGHJKMNPQRSTVWXYZ23456789'; // no vowels, so no words; no lookalikes such as 0 and O
 export const readCode = text => { const t = String(text || '').trim(), m = t.match(/[?&]room=([^&#\s]+)/i); const c = (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
+
+export const HOSTS = ['us', 'ng', 'gh', 'jm', 'br', 'jp', 'fr', 'de']; // the pool computer teams' countries are drawn from
+/* Who fights for whom. teams: up to 8 of { flag, seats: [fighter or nothing, …] }. Computer fighters take the empty places in a country's team, and
+   countries nobody is playing for fill the empty teams. pool: the flags to draw those from. Two teams of one country become A and B. */
+export function fillTeams(teams, { pool, level, size = ROOM.squad, total = ROOM.squads, rng = Math.random }) {
+  const used = new Set(teams.flatMap(t => [t.flag, ...t.seats.map(s => s?.flag)]).filter(Boolean)), left = pool.filter(f => !used.has(f)), all = teams.map(t => ({ ...t }));
+  while (all.length < total) all.push({ flag: '', seats: [] }); for (const t of all) t.flag ||= left.splice(rng() * left.length | 0, 1)[0];
+  const n = f => all.filter(t => t.flag === f).length, seen = {};
+  return all.flatMap((t, team) => { const tag = n(t.flag) > 1 ? 'ABCDEFGH'[seen[t.flag] = (seen[t.flag] ?? -1) + 1] : ''; return Array.from({ length: Math.max(size, t.seats.length) }, (_, i) => ({ team, flag: t.flag, bot: level, ...(t.seats[i] || { cpu: 1 }), ...(tag ? { tag } : {}) })); });
+}
 
 export class Lobby {
   constructor({ rng = Math.random } = {}) { this.rng = rng; this.t = 0; this.rooms = new Map(); this.players = new Map(); this.rallies = new Map(); this.n = 0; }
@@ -16,14 +26,17 @@ export class Lobby {
   }
   count(r) { return r.squads.reduce((s, q) => s + q.players.length, 0); }
   open(r) { return r.phase === 'gathering' || r.phase === 'fighting' && this.t - r.startedAt < ROOM.late; }
-  /* The squad a flag would join: their own country's first, then an empty one, up to 4 squads for one country. */
-  seat(r, flag, friend) { // seats beside someone who sent an invite are kept for friends while the arena gathers
+  /* One team of 3 per country [owner, Dec 29, 2026], so you never fight your own flag. A second team, B, only when the arena has fewer than `few` countries,
+     or for friends who came with a link. `first`: only a place in the country's first team will do. */
+  seat(r, flag, friend, first) { // seats beside someone who sent an invite are kept for friends while the arena gathers
     const own = r.squads.find(q => q.flag === flag && (friend || !q.held || r.phase !== 'gathering') && q.players.length + q.out < ROOM.squad); if (own) return own;
-    return r.squads.filter(q => q.flag === flag).length < ROOM.sameCountry ? r.squads.find(q => !q.players.length && !q.out) : undefined;
+    const teams = r.squads.filter(q => q.flag === flag).length; if (teams && (first || teams >= ROOM.sameCountry || !friend && new Set(r.squads.map(q => q.flag).filter(Boolean)).size >= ROOM.few)) return;
+    return r.squads.find(q => !q.players.length && !q.out);
   }
   /* Gathering arenas before running ones, fullest first, so arenas fill up instead of spreading players thinly. */
   best(flag, ok = () => true, friend = false) {
-    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.count(b) - this.count(a) || a.id - b.id)[0];
+    const at = first => [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend, first)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.count(b) - this.count(a) || a.id - b.id)[0];
+    return at(true) || at(false);
   }
   /* One way in. room: chosen from the list. code: from a link or typed. Neither: the best open arena, or a new one. */
   enter(id, { flag, room, code, avoid } = {}) {

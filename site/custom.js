@@ -5,7 +5,7 @@ export const SEATS = 8, LENGTH = { short: 150, normal: 210, long: 300 }; // frie
 export const CHOICES = {
   map: ['Arena', { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire' }],
   rivals: ['Rivals', { none: 'Off', easy: 'Easy', normal: 'Normal', hard: 'Hard' }],
-  sides: ['Friends', { squads: 'In squads', solo: 'Solo' }],
+  sides: ['Friends', { squads: 'In teams', solo: 'Solo' }],
   time: ['Length', { short: 'Short', normal: 'Normal', long: 'Long' }],
   hearts: ['Hearts', { 1: '1', 3: '3', 5: '5' }],
   arms: ['Weapons', { on: 'On', off: 'Off' }],

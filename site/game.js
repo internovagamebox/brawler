@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { Lobby, ROOM, readCode } from './rooms.js'; import { Net, LINE } from './net.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, sides, canStart, worldRules } from './custom.js';
+import { Lobby, ROOM, readCode, fillTeams, HOSTS } from './rooms.js'; import { Net, LINE } from './net.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -41,8 +41,7 @@ const FLAGS = {
   us: ['USA', '#2a4b9b', '#d8343c'], ng: ['Nigeria', '#0a8a4f', '#ffffff'], gh: ['Ghana', '#d8292f', '#f8cf2c'], jm: ['Jamaica', '#168a45', '#f7cc1b'],
   br: ['Brazil', '#f6d31a', '#1b9a4a'], jp: ['Japan', '#f4f4f4', '#c8102e'], fr: ['France', '#2a4aa0', '#e5383f'], de: ['Germany', '#33363d', '#f6c81f'],
 };
-const HOSTS = Object.keys(FLAGS); // the eight nations flying flags around the island, and the pool rivals are drawn from
-FLAGS.bot = ['Bots', '#4f5785', '#eef1fa']; // bots never wear a country's flag
+FLAGS.bot = ['Bots', '#4f5785', '#eef1fa']; // only for practice dummies: in a Fight, computer fighters fight for a country [owner, Dec 29, 2026]
 FLAGS.en = ['England', '#ce1124', '#ffffff']; // its own flag, a red cross on white; players from there still pick the UK's
 LIST.forEach(([id, name, c1, c2], i) => { FLAGS[id] ||= [name, c1, c2]; FLAGS[id].at = i; });
 const guess = suggested(); if (!pick.chosen || !FLAGS[pick.flag]) { pick.chosen = false; pick.flag = guess || 'us'; }
@@ -75,8 +74,10 @@ const M = [], SPH = new THREE.SphereGeometry(1, 28, 20), CARD = new THREE.PlaneG
 const rigRules = { of: S.kitFor, atk: 1, every: S.LIMIT.every, dodgeTime: S.RULES.dodgeTime, down: S.RULES.down, rise: S.RULES.rise, heavy: HEAVY_ANIM, full: S.RULES.charge.full, max: Object.fromEntries(Object.keys(S.UNLEASH).map(k => [k, S.UNLEASH[k].anim])) };
 const ENERGY = { me: '#c8f03c', tarn: '#2ff0b8', sable: '#b684ff', rook: '#ffa12b', juno: '#ff5fae', zuma: '#ffd21f', freya: '#6fdcff', oyama: '#ff4a3a', orbit: '#6fa8ff', vento: '#38e07a', trueno: '#4fa0ff', nefra: '#ffc93c', sterling: '#54e0b0' }, ENERGY_C = Object.fromEntries(Object.entries(ENERGY).map(([k, c]) => [k, new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255))])); // each hero's colour when they charge
 const LASER = '#ff2f4f';
+/* The other team of your own country wears the flag's colours the other way round. */
+const colours = f => { const [, a, b] = FLAGS[f.flag], me = world?.f[0]; return f.tag && me && f.team !== me.team && f.flag === me.flag ? [b, a] : [a, b]; };
 function makeFighter(f, isMe) {
-  const [, c1, c2] = FLAGS[f.flag], rig = new Rig(f.look, c1, c2, flagImg[f.flag], f.boss || isBoss(f.look) ? { cape: false } : f.fit !== undefined || f.cape ? { cape: !!f.cape, fit: f.fit || '' } : isMe ? career.dress(f.look) : { cape: f.champion, fit: f.team && tower ? SHOWS[placeNow]?.wear : '' }); if (f.champ && !isMe) ({ gi: blackBelt, guard: captain, flight: commander })[rig.fit]?.(rig.mat.uniforms.pal.value); rig.blades = { laser: laserSword }; rig.plain = isBoss(f.look) && !f.boss; scene.add(rig.root, rig.capeMesh);
+  const [c1, c2] = colours(f), rig = new Rig(f.look, c1, c2, flagImg[f.flag], f.boss || isBoss(f.look) ? { cape: false } : f.fit !== undefined || f.cape ? { cape: !!f.cape, fit: f.fit || '' } : isMe ? career.dress(f.look) : { cape: f.champion, fit: f.team && tower ? SHOWS[placeNow]?.wear : '' }); if (f.champ && !isMe) ({ gi: blackBelt, guard: captain, flight: commander })[rig.fit]?.(rig.mat.uniforms.pal.value); rig.blades = { laser: laserSword }; rig.plain = isBoss(f.look) && !f.boss; scene.add(rig.root, rig.capeMesh);
   const ring = mesh(RING, new THREE.MeshBasicMaterial({ color: isMe ? '#ffffff' : '#ff3b30', transparent: true, opacity: isMe ? .95 : .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.renderOrder = 2;
   const bubble = mesh(SPH, bubbleMat('#35a4ff')), wall = mesh(SPH, bubbleMat(isMe ? '#4fd0ff' : '#ff6a5a')), aura = mesh(CARD, auraMat()), heat = mesh(CARD, auraMat()); aura.frustumCulled = heat.frustumCulled = false; wall.material.uniforms.front.value = 1; heat.material.uniforms.c.value.set(1, .22, .12); for (const o of [bubble, wall, aura, heat]) { o.renderOrder = 3; o.visible = false; }
   return { rig, root: rig.root, ring, bubble, wall, aura, heat, yaw: f.yaw, px: f.x, py: f.y, pz: f.z, x: f.x, y: f.y, z: f.z, hold: 0, catch: 0, flash: 0, smoke: 0, wallK: 0 };
@@ -101,7 +102,7 @@ function teeter(v, f, dt) {
 function blob(x, y, z) { const g = S.groundAt(world, x, z, y + .2); if (g === null || blobN >= FAR) return; const h = max(0, y - g); FM.compose(FP.set(x, g + .035, z), FQ.identity(), FS.setScalar(max(.4, 1 - h * .12))); crowdFig.blob.setMatrixAt(blobN++, FM); }
 function drawFar(v, f) {
   const run = f.grounded && hypot(f.vx, f.vz) > 2, air = !f.grounded, spin = f.st === 'stun' && air ? clock * 9 : 0; FE.set((run ? .3 : air ? .2 : 0) + spin, v.yaw, run ? sin(clock * 14 + f.id) * .10 : 0); FM.compose(FP.set(v.x, v.y + (run ? abs(sin(clock * 14 + f.id)) * .10 : 0), v.z), FQ.setFromEuler(FE), FS.setScalar(1));
-  for (const o of [crowdFig.top, crowdFig.rest, crowdFig.ink]) o.setMatrixAt(farN, FM); crowdFig.top.setColorAt(farN, FC.set(FLAGS[f.flag][1])); farN++;
+  for (const o of [crowdFig.top, crowdFig.rest, crowdFig.ink]) o.setMatrixAt(farN, FM); crowdFig.top.setColorAt(farN, FC.set(colours(f)[0])); farN++;
 }
 /* The nearest eight get the full model. */
 /* Where you would land from up high: a ring under you, gold over an island, red over the drop. */
@@ -440,7 +441,7 @@ const setup = (demo, crew, how) => { falling.stop(); document.body.classList.rem
   if (STAGE && tower && tower === shows[STAGE]) { const { R, home } = SHOWS[STAGE]; F.length = 0; F.push(...R.lineup(pick.flag, pick.flag === home || home === 'en' && pick.flag === 'gb' ? 'us' : home)); how = { stage: { ...R[STAGE.toUpperCase()], blade: tower.blade || '' }, drops: false, ...how }; }
   const alone = demo && !have(RIVALS); if (alone) F.length = 1; // the heroes in the background join once they have arrived
   world = S.createWorld({ fighters: F, tune: T, endless: demo || !how?.stage && (m === 'train' || m === 'tower'), map: tower ? 'tower' : 'arena', timeline: !!crew, orbs: m === 'train' || STAGE || LIMITS || how?.drops === false ? null : {}, ...how }); rigRules.ten = { ...S.TEN, of: S.tenOf }; eye = 0; said = 9; world.events.length = 0;
-  const cast = LOOKS.filter(l => l !== pick.look); world.f.forEach(f => { f.champion = !!F[f.id].champion; if (F[f.id].hero) { f.fit = F[f.id].fit; f.cape = F[f.id].cape; } f.look = F[f.id].hero || (f.boss ? f.boss : f.id ? f.team ? LOOKS[(f.id * 7 + f.team * 3) % 4] : cast[f.id - 1] || cast[0] : pick.look); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
+  const cast = LOOKS.filter(l => l !== pick.look); world.f.forEach(f => { f.champion = !!F[f.id].champion; f.tag = F[f.id].tag || ''; f.cpu = F[f.id].cpu; if (F[f.id].hero) { f.fit = F[f.id].fit; f.cape = F[f.id].cape; } f.look = F[f.id].hero || (f.boss ? f.boss : f.id ? f.team ? LOOKS[(f.id * 7 + f.team * 3) % 4] : cast[f.id - 1] || cast[0] : pick.look); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
   lockId = -1; lockHold = 0; floats = []; acc = 0; pitch = 0; const p = world.f[0]; camYaw = p.yaw; camP.set(p.x - sin(camYaw) * 9, p.y + 5, p.z - cos(camYaw) * 9);
   if (!demo) buildPanels();
 };
@@ -548,20 +549,21 @@ function enterRoom(r, note) {
 /* All 24 seats drop in, your squad first. Seats nobody took go to bots. */
 function drop() {
   const mine = room.squads.find(q => q.players.includes(ME)), squads = [mine, ...room.squads.filter(q => q !== mine)];
-  start(squads.flatMap((q, team) => { const who = team ? q.players : [ME, ...q.players.filter(p => p !== ME)]; return [0, 1, 2].map(i => ({ team, flag: who[i] ? q.flag : 'bot', bot: who[i] === ME ? null : pick.level })); }));
+  const crew = fillTeams(room.squads.map(q => ({ flag: q.flag, seats: (q === mine ? [ME, ...q.players.filter(p => p !== ME)] : q.players).map(p => ({ bot: p === ME ? null : pick.level })) })), { pool: HOSTS, level: pick.level, rng: random }); // A and B in the order the teams were made
+  start(squads.flatMap((q, team) => crew.filter(c => c.team === room.squads.indexOf(q)).map(c => ({ ...c, team }))));
 }
 const placeOf = r => r.rules ? r.rules.map : ['day', 'night', 'tower'][r.id % 3]; // arenas take turns, so staying on shows all three
 let beep = 9;
 function drawLobby() {
   const own = !!room.custom; $('squads').hidden = own; $('roomy').hidden = !own; $('lobby').classList.toggle('host', own); if (own) return drawCustom(); $('startB').hidden = true; $('wait').hidden = false;
   if (room.net) { const s = ceil(room.left || 0), two = room.squads[1].players.length, say = s ? `Starts in ${s}` : two ? 'Getting the arena ready' : 'Waiting for your friend. Send them the link.'; if (s && s !== beep && s < 4) snd('tick', 1, null, s === 1 ? 1.3 : 1); beep = s; $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = 1 + two; $('lobOf').textContent = ' of 2'; $('wait').firstChild.style.transform = `scaleX(${s ? s / 3 : two ? 1 : 0})`; if ($('lobS').textContent !== say) $('lobS').textContent = say; $('inviteB').hidden = two > 0; return drawSquads(); }
-  $('lobOf').textContent = ' of 24'; $('inviteB').hidden = false; const n = lobby.count(room), s = max(0, room.startsAt - lobby.t); if (s < 3 && ceil(s) !== beep && s > 0) snd('tick', 1, null, ceil(s) === 1 ? 1.3 : 1); beep = ceil(s); $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = n; $('wait').firstChild.style.transform = `scaleX(${s / ROOM.gather})`; const say = 'Starts in ' + ceil(s) + (ceil(s) === 1 ? ' second' : ' seconds') + ', or as soon as it fills. Bots take empty places.'; if ($('lobS').textContent !== say) $('lobS').textContent = say;
+  $('lobOf').textContent = ' of 24'; $('inviteB').hidden = false; const n = lobby.count(room), s = max(0, room.startsAt - lobby.t); if (s < 3 && ceil(s) !== beep && s > 0) snd('tick', 1, null, ceil(s) === 1 ? 1.3 : 1); beep = ceil(s); $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = n; $('wait').firstChild.style.transform = `scaleX(${s / ROOM.gather})`; const say = 'Starts in ' + ceil(s) + (ceil(s) === 1 ? ' second' : ' seconds') + ', or as soon as it fills. Computer fighters take empty places.'; if ($('lobS').textContent !== say) $('lobS').textContent = say;
   drawSquads();
 }
 function drawSquads() {
   const key = room.code + room.squads.map(q => q.flag + q.players.length).join(); if ($('squads').dataset.k === room.id + key) return; $('squads').dataset.k = room.id + key;
   $('squads').replaceChildren(...room.squads.map(q => { const d = document.createElement('div'), mine = q.players.includes(ME); d.className = 'sq' + (q.flag ? mine ? ' mine' : '' : ' none'); if (!q.flag) { d.textContent = 'Open'; return d; }
-    const i = document.createElement('i'), t = document.createElement('span'), p = document.createElement('div'); i.className = 'f'; sprite(i, q.flag); t.textContent = FLAGS[q.flag][0]; p.className = 'pips'; p.setAttribute('aria-label', q.players.length + ' of 3'); for (let k = 0; k < 3; k++) { const b = document.createElement('b'); b.className = q.players[k] === ME ? 'me' : q.players[k] ? 'on' : ''; p.append(b); } d.append(i, t, p); return d; }));
+    const i = document.createElement('i'), t = document.createElement('span'), p = document.createElement('div'); i.className = 'f'; sprite(i, q.flag); const twin = room.squads.filter(o => o.flag === q.flag); t.textContent = FLAGS[q.flag][0] + (twin.length > 1 ? ' ' + 'AB'[twin.indexOf(q)] : ''); p.className = 'pips'; p.setAttribute('aria-label', q.players.length + ' of 3'); for (let k = 0; k < 3; k++) { const b = document.createElement('b'); b.className = q.players[k] === ME ? 'me' : q.players[k] ? 'on' : ''; p.append(b); } d.append(i, t, p); return d; }));
 }
 function openRooms(on) { const was = !$('rooms').hidden; $('rooms').hidden = !on; if (!on && was && mode === 'menu') $('roomsB').focus({ preventScroll: true }); if (on) { $('code').value = ''; $('codeGo').disabled = true; $('closeR').focus({ preventScroll: true }); $('codeWhy').hidden = true; $('code').removeAttribute('aria-invalid'); $('list').replaceChildren(); drawRooms(); } }
 function drawRooms() {
@@ -602,7 +604,7 @@ function toast(t, s = 1.2, p = 1, cls = '') { if (cls !== 'count' && t !== 'Figh
 const nth = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'), sum = (a, k) => a.reduce((t, f) => t + f[k], 0);
 /* ---------- the winners celebrate ---------- */
 const CHEER = 5.4, BITS = 150, confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(.11, .17), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), BITS), bits = []; confetti.frustumCulled = confetti.visible = false; scene.add(confetti);
-const squadFlag = t => world.f.find(f => f.team === t && f.flag !== 'bot')?.flag || 'bot', squadName = t => squadFlag(t) === 'bot' ? 'Bot squad' : FLAGS[squadFlag(t)][0];
+const squadFlag = t => world.f.find(f => f.team === t && f.flag !== 'bot')?.flag || 'bot', squadName = t => { const l = world.f.filter(f => f.team === t), real = l.filter(f => !f.cpu), n = [...new Set((real.length ? real : l).map(f => f.flag).filter(f => f !== 'bot'))].map(f => FLAGS[f][0]).join(' & '), tag = l.find(f => f.tag)?.tag; return n ? n + (tag ? ' ' + tag : '') : 'Computer'; };
 /* Who won, in words: you, the boss you beat, or the winning squad's best fighter. Never a country. */
 const best = t => world.f.filter(f => f.team === t).sort((a, b) => b.kos * 40 + b.dealt - a.kos * 40 - a.dealt), wonSay = () => { const t = world.winner, boss = !t && career.trip && world.f.find(f => f.id && f.boss); return boss ? HERO[boss.boss].name + ' beaten!' : t ? HERO[best(t)[0].look].name + ' wins!' : 'You win!'; };
 /* Brings the whole winning squad back, best scorer in front, for the pictures only: the result is already settled. */
@@ -626,7 +628,8 @@ function finish() {
   const me = world.f[0], win = world.winner === 0, place = world.places.indexOf(0) + 1; clearInput(); show('end'); if (room) { if (!net) lobby.finish(room); nextT = ROOM.next + .99; }
   const flagOf = squadFlag, name = squadName; $('endP').textContent = place ? nth(place) : ''; $('endP').className = place === 1 ? 'first' : ''; $('endT').textContent = wonSay();
   $('endY').textContent = `You: ${me.kos} ${me.kos === 1 ? 'KO' : 'KOs'}, ${round(me.dealt)} damage, ${me.falls} ${me.falls === 1 ? 'fall' : 'falls'}`;
-  const t = $('endS'); t.innerHTML = '<tr><th></th><th>Squad</th><th>KOs</th><th>Damage</th></tr>'; world.places.forEach((team, i) => { const r = t.insertRow(), q = world.f.filter(f => f.team === team); if (!team) r.className = 'you'; r.insertCell().textContent = i + 1; const c = r.insertCell(), fl = document.createElement('i'); if (flagOf(team) !== 'bot') sprite(fl, flagOf(team)); c.append(fl, name(team)); if (!team) r.setAttribute('aria-label', name(team) + ', your squad'); r.insertCell().textContent = sum(q, 'kos'); r.insertCell().textContent = round(sum(q, 'dealt')); });
+  const lone = world.places.length > 1 && world.places.every(t => world.f.filter(f => f.team === t).length === 1), who = t => lone ? t ? HERO[world.f.find(f => f.team === t).look].name : 'You' : name(t); // everyone for themselves: a row is a person
+  const t = $('endS'); t.innerHTML = '<tr><th></th><th>' + (lone ? 'Player' : 'Country') + '</th><th>KOs</th><th>Damage</th></tr>'; world.places.forEach((team, i) => { const r = t.insertRow(), q = world.f.filter(f => f.team === team); if (!team) r.className = 'you'; r.insertCell().textContent = i + 1; const c = r.insertCell(), fl = document.createElement('i'); if (flagOf(team) !== 'bot') sprite(fl, flagOf(team)); c.append(fl, who(team)); if (q.length && q.every(f => f.cpu)) { const s = document.createElement('small'); s.textContent = 'Computer'; c.append(s); } if (!team) r.setAttribute('aria-label', who(team) + ', your ' + (lone ? 'row' : 'team')); r.insertCell().textContent = sum(q, 'kos'); r.insertCell().textContent = round(sum(q, 'dealt')); });
 }
 const NAMES = { sword: 'Sword', laser: 'Laser Sword', hammer: 'Hammer', gun: 'Plasma stun gun', shield: 'Plasma Shield', surge: 'Power Surge', quick: 'Quick Feet', repair: 'Repair', wings: 'Wings', rally: 'Rally' };
 const listOf = a => a.length > 2 ? 'The outer islands' : a.map(i => world.isles[i].name).join(' and ');
@@ -654,7 +657,7 @@ function matchEvent(e) {
   else if (e.type === 'fall') { const I = world.isles[e.isle], c = ['#cfc8bd', '#8b8494', '#ffffff']; for (let k = 0; k < 14; k++) { const a = k / 14 * 2 * PI, r = I.r ? I.r - 1 : 4; fx.puff(I.x + sin(a) * (I.hx ? 11 : r), I.y + .2, I.z + cos(a) * r, { n: 2, c, s: .7, sp: 4, up: 3, life: .9, grow: 1.2 }); } if (live) { const n = hypot(I.x - camP.x, I.y && I.y - camP.y, I.z - camP.z); snd('huge', n < 20 ? 1.4 : .7, null, .55); if (n < 20 && !calm) shake = max(shake, .5 * T.shake); } }
   else if (e.type === 'showdown') { if (live) { toast('Final Showdown', 2.4, 4, 'gold'); snd('fight', 1.2); music.play('final'); } }
   else if (e.type === 'sudden') { if (live) { toast('Sudden finish', 2, 3, 'warn'); snd('fight', 1, null, 1.15); } }
-  else if (e.type === 'squadOut') { if (live && e.left <= 4) toast(e.left + ' squads left', 1.4, 2); }
+  else if (e.type === 'squadOut') { if (live && e.left <= 4) toast(e.left + ' teams left', 1.4, 2); }
   else return false; return true;
 }
 /* The five moves [Dec 27, 2026]: each has its own start and its own hit, so it can be told apart from behind. */
@@ -721,7 +724,7 @@ function events() {
     if (e.type === 'fade') fx.puff(e.item.x, e.item.y + .7, e.item.z, { n: 6, c: ['#ffffff', '#fff1b8'], s: .16, sp: 2, up: 1, life: .4 });
     if (e.type === 'wings') { wingsUp(e, v); snd('leap', live && e.id === 0 ? 1.3 : .5, v, 1.2); snd('power', live && e.id === 0 ? .9 : .3, v, 1.25); if (live && e.id === 0) { toast('Your Wings saved you', 1.2, 1, 'small'); navigator.vibrate?.(40); } }
     if (e.type === 'pickup' && e.item.kind === 'repair') for (let k = 0; k < 3; k++) fx.spark(v.x, v.y + .4 + k * .6, v.z, { n: 7, c: ['#ffffff', POWER.repair], sp: 2.4, dir: 0, up: 2.6, w: .1, life: .7 });
-    if (e.type === 'pickup' && e.item.kind === 'rally') { fx.ring(v.x, v.y + .12, v.z, S.RULES.rally.near, POWER.rally, .5, true, 0, .05); for (const id of e.who) { const q = M[id]; fx.ring(q.x, q.y + .1, q.z, 1.4, POWER.rally, .4); fx.spark(q.x, q.y + .8, q.z, { n: 12, c: ['#ffffff', POWER.rally], sp: 5, dir: 0, up: 2.4, w: .09, life: .6 }); if (id === 0 && e.id && live) { snd('power', .8, q, 1.1); toast('Squad Rally', .9, 0, 'small'); } } }
+    if (e.type === 'pickup' && e.item.kind === 'rally') { fx.ring(v.x, v.y + .12, v.z, S.RULES.rally.near, POWER.rally, .5, true, 0, .05); for (const id of e.who) { const q = M[id]; fx.ring(q.x, q.y + .1, q.z, 1.4, POWER.rally, .4); fx.spark(q.x, q.y + .8, q.z, { n: 12, c: ['#ffffff', POWER.rally], sp: 5, dir: 0, up: 2.4, w: .09, life: .6 }); if (id === 0 && e.id && live) { snd('power', .8, q, 1.1); toast('Team Rally', .9, 0, 'small'); } } }
     if (e.type === 'pickup') { const c = POWER[e.item.kind] || '#ffe27a'; fx.ring(v.x, v.y + .1, v.z, 1.5, c, .35); fx.spark(v.x, v.y + 1, v.z, { n: 14, c: [c, '#ffffff'], sp: 7, dir: 0, up: 1.4, life: .4 }); { const own = live && e.id === 0 ? 1 : .35; snd(POWER[e.item.kind] ? 'power' : 'grab', own, v); } if (live && e.id === 0) toast(NAMES[e.item.kind], .9, 0, 'small'); }
     if (e.type === 'jump') { rig.squash = -.18; snd('jump', live && e.id === 0 ? 1 : .45, v); if (f.jumps) fx.puff(v.x, v.y + .1, v.z, { n: 6, c: DUST, s: .18, sp: 3.5, up: .5, life: .32 }); else fx.ring(v.x, v.y + .15, v.z, .95, '#dff3ff', .24); }
     if (e.type === 'leap') { snd('leap', live && e.id === 0 ? 1.1 : .6, v); fx.ring(v.x, v.y + .2, v.z, 1.5, '#6fd4ff', .32); fx.puff(v.x, v.y + .3, v.z, { n: 9, c: ['#ffffff', '#bfe9ff'], s: .26, sp: 3, up: -3, life: .45 }); fx.spark(v.x, v.y + .8, v.z, { n: 12, c: ['#6fd4ff', '#ffffff'], sp: 9, dir: 0, up: 2 }); rig.squash = -.26; }
@@ -888,7 +891,7 @@ function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = .06; drawPanel(pct, f);
   const left = max(0, ceil(world.clock.stop - world.t)), say = world.full ? floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : ''; if ($('time').dataset.t !== say) { $('time').dataset.t = say; $('time').replaceChildren(...[...say].map(c => { const i = document.createElement('i'); i.textContent = c; if (c === ':') i.className = 'c'; return i; })); $('time').classList.toggle('late', left <= 45); }
   $('left').textContent = world.f.filter(q => q.lives > 0 && (!career.trip || q.team)).length; $('kos').textContent = f.kos; $('clock').hidden = !!world.stage || !world.full && !tower && !career.trip; for (const d of $('mates').children) { const q = d.f; d.lastChild.textContent = q.lives ? round(q.dmg) + '%' : 'Out'; d.lastChild.style.color = q.lives ? heat(q.dmg) : '#c3c9d6'; d.classList.toggle('out', !q.lives); }
-  if (eye) { const q = world.f[eye]; $('watching').textContent = 'Watching ' + HERO[q.look].name + (q.team ? ', ' + FLAGS[q.flag][0] : ', your squad'); }
+  if (eye) { const q = world.f[eye]; $('watching').textContent = 'Watching ' + HERO[q.look].name + (q.team ? ', ' + FLAGS[q.flag][0] : ', your team'); }
   const full = f.gauge >= 100; $('bL').hidden = !(full && f.st !== 'limit'); $('pad').classList.toggle('off', !!eye);
   const elNow = orbIcon(f); if (($('bA').dataset.el || '') !== elNow) { if (elNow) $('bA').dataset.el = elNow; else delete $('bA').dataset.el; $('bA').dataset.w = ''; } const wNow = elNow || f.blade || (['oyama', 'orbit', 'nefra', 'sterling'].includes(f.boss) && f.weapon === 'none' ? 'sword' : f.weapon); if ($('bA').dataset.w !== wNow) { $('bA').dataset.w = wNow; $('bA').querySelector('use').setAttribute('href', '#i-' + wNow); $('bA').setAttribute('aria-label', elNow ? 'Throw ' + { fire: 'fire', ice: 'ice', bolt: 'lightning' }[elNow] : f.weapon === 'none' ? 'Attack' : 'Attack with ' + NAMES[wNow].toLowerCase()); } $('uses').hidden = f.weapon === 'none' && !elNow; $('uses').textContent = elNow ? f.shots : f.uses; $('uses').classList.toggle('low', !elNow && f.uses <= S.RULES.worn);
   const wing = f.air && !f.grounded && f.glideT > 0 ? 1 : 0; if (+$('bJ').dataset.air !== wing) { $('bJ').dataset.air = wing; $('bJ').classList.toggle('wing', !!wing); $('bJ').querySelector('use').setAttribute('href', wing ? '#i-glide' : '#i-jump'); $('bJ').setAttribute('aria-label', wing ? 'Hold to glide' : 'Jump'); }
