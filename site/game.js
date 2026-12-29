@@ -448,7 +448,7 @@ const setup = (demo, crew, how) => { falling.stop(); document.body.classList.rem
   if (!demo) buildPanels();
 };
 function start(crew, how) {
-  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); tip?.play(); audioOn(); endT = lostT = 0; clearInput(); setup(false, crew, how); show('play'); music.play(''); music.play('battle'); music.ahead('victory', ...(world.stage ? [] : ['final'])); const go = () => { toast('Fight!', .9, 1, world.stage ? 'low' : ''); snd('fight', 1); }, boss = !world.stage && !trial && world.f.find(f => f.id && f.boss), begin = () => { if (boss) meet(boss, go); else go(); };
+  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); tip?.play(); audioOn(); endT = lostT = 0; clearInput(); setup(false, crew, how); show('play'); music.play(''); music.play('battle'); if (world.stage && HUNT.on) music.treats(); music.ahead('victory', ...(world.stage ? [] : ['final'])); const go = () => { toast('Fight!', .9, 1, world.stage ? 'low' : ''); snd('fight', 1); }, boss = !world.stage && !trial && world.f.find(f => f.id && f.boss), begin = () => { if (boss) meet(boss, go); else go(); };
   if (!skyDrop || learn || trial) return begin(); const stage = world.stage; document.body.classList.add('falling'); // everyone comes down, but on a World Tour stage the rivals are already waiting at their posts
   falling.start(world, f => !stage || f.team === 0, () => { document.body.classList.remove('falling'); for (const k in press) press[k] = 0; atkDown = -1; const p = world.f[0]; camYaw = p.yaw; pitch = 0; begin(); }); }
 /* Where the fight's own camera stands behind you while you wait. */
