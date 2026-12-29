@@ -1,0 +1,4 @@
+// Used by slim.py: fewer triangles, the same shape. node tools/slim.mjs <in.bin> <out.bin> <points> <triangles> <wanted triangles>. Needs meshoptimizer on NODE_PATH.
+import { createRequire } from 'node:module'; import fs from 'node:fs';
+const { MeshoptSimplifier: M } = createRequire(import.meta.url)('meshoptimizer'); await M.ready; const [, , a, b, np, nt, want] = process.argv, B = fs.readFileSync(a), at = B.buffer.slice(B.byteOffset, B.byteOffset + B.length), n = +np, t = +nt;
+const p = new Float32Array(at, 0, n * 3), q = new Float32Array(at, n * 12, n * 6), f = new Uint32Array(at, n * 36, t * 3); const [r, e] = M.simplifyWithAttributes(f, p, 3, q, 6, [.25, .25, .25, .35, .35, .35], null, want * 3, .05, []); fs.writeFileSync(b, Buffer.from(r.buffer, r.byteOffset, r.byteLength)); console.log('kept', r.length / 3, 'error', e.toFixed(5));

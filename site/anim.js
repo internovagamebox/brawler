@@ -278,7 +278,7 @@ export const moveFor = f => { const n = f.move?.anim; if (n === 'unleash') retur
 export const tenMove = (f, K, n = f.step) => n >= K.hits.length ? endOf(f, K)[0] : K.hits[max(0, n)][0];
 export const limitMove = f => (f.weapon === 'sword' || f.weapon === 'hammer' ? LIMIT_ARMED : LIMIT_MOVES)[max(0, min(4, f.step - 1))];
 const snap = k => 1 - (1 - k) ** 2.4;
-function strikeAt(m, k, out) { const n = m.s.length, u = snap(clamp(k, 0, 1)) * n, i = min(n - 1, u | 0); return mixP(i ? m.s[i - 1] : m.a, m.s[i], u - i, out); }
+export function strikeAt(m, k, out) { const n = m.s.length, u = snap(clamp(k, 0, 1)) * n, i = min(n - 1, u | 0); return mixP(i ? m.s[i - 1] : m.a, m.s[i], u - i, out); }
 
 const OWN = { oyama: 'odachi', orbit: 'star', nefra: 'spear', sterling: 'foil' }; // a boss's own weapon: part of the body, so it never wears out and is never knocked away
 GUARD.oyama = Oy({ hp: [0, -.20, -.04], hr: [.05, -.2, 0], sr: [.18, 0, 0], R: [-.52, 1.18, .66], W: [1.35, .42, 0], two: 0, L: [.40, 1.40, .62], tL: [0, 1, -.3] }); // the blade across the body, the other hand behind it
@@ -299,6 +299,7 @@ export function swingPath(name, weapon, N = 44) {
   } return { pts: out, blade: by === 'W' || !!m.lead && by[0] === 'F' };
 }
 
+const DOWNW = new THREE.Vector3(0, -1, 0), rise01 = y => { const k = min(1, max(0, (y + .35) / .45)); return k * k * (3 - 2 * k); };
 export const bladed = n => MOVES[n]?.by === 'W'; // a move made with the blade
 
 /* ---------- solving the skeleton ---------- */
@@ -319,7 +320,7 @@ export class Rig {
     this.len = (a, b) => this.rest[a].distanceTo(this.rest[b]); this.arm = {}; for (const s of 'LR') this.arm[s] = { u: this.len('ua' + s, 'fa' + s), f: this.len('fa' + s, 'ha' + s) + .075, t: this.len('th' + s, 'sh' + s), c: this.len('sh' + s, 'ft' + s), d: V1.subVectors(this.rest['fa' + s], this.rest['ua' + s]).normalize().clone(), td: V1.subVectors(this.rest['sh' + s], this.rest['th' + s]).normalize().clone(), sd: V1.subVectors(this.rest['ft' + s], this.rest['sh' + s]).normalize().clone() };
     this.cur = Float32Array.from(STANCE.none); this.from = Float32Array.from(STANCE.none); this.tgt = new Float32Array(SIZE); this.key = ''; this.run = 0; this.turn = 0; this.flip = 0; this.lying = 0; this.ext = { L: 1, R: 1 }; this.squash = 0; this.kind = 'none'; this.hits = 0; this.yaw = 0; this.lean = 0; this.step = 0; this.blinkT = 2;
     this.gear = new THREE.Group(); this.body.add(this.gear); this.hand = { L: new THREE.Vector3(), R: new THREE.Vector3() }; this.foot = { L: new THREE.Vector3(), R: new THREE.Vector3() };
-    this.sim = h.chains.map(ns => ({ ns, soft: /^br/.test(ns[0]) ? look === 'orbit' ? .13 : .05 : /^ct|^st|^sa|^hb|^kb/.test(ns[0]) ? .10 : /^lo/.test(ns[0]) ? .16 : .035, legs: /^ct|^st|^sa|^sc|^kb/.test(ns[0]), pts: ns.map(n => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: 0 })), fresh: 1 })); for (const c of this.sim) c.ns.forEach((n, i) => { if (i) c.pts[i].l = this.len(c.ns[i - 1], n); });
+    this.sim = h.chains.map(ns => ({ ns, soft: /^br/.test(ns[0]) ? look === 'orbit' ? .13 : .05 : /^ct|^st|^sa|^hb|^kb/.test(ns[0]) ? .10 : /^lo/.test(ns[0]) ? .16 : .035, legs: /^ct|^st|^sa|^sc|^kb/.test(ns[0]), cape: look === 'freya' && /^s[ct]/.test(ns[0]), pts: ns.map(n => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: 0 })), fresh: 1 })); for (const c of this.sim) c.ns.forEach((n, i) => { if (i) c.pts[i].l = this.len(c.ns[i - 1], n); });
     this.makeCape(flagTex);
   }
   makeCape(tex) { // the flag, worn as a short cape: a small cloth of 5 by 5 points
@@ -403,12 +404,16 @@ export class Rig {
 
   setQ(n) { const p = this.par[n], b = this.bones[n]; if (p) b.quaternion.copy(this.q[p]).invert().multiply(this.q[n]); else b.quaternion.copy(this.q[n]); }
   place(n) { const p = this.par[n]; this.p[n].copy(this.rest[n]).sub(this.rest[p]).applyQuaternion(this.q[p]).add(this.p[p]); return this.p[n]; }
-  limb(a, b, end, l1, l2, d1, d2, bindPole, target, pole, out) { // two-bone reach
-    const s = this.p[a]; V1.subVectors(target, s); let d = V1.length() || .001; V1.divideScalar(d); d = min(d, (l1 + l2) * .995); d = max(d, abs(l1 - l2) + .02); out?.copy(s).addScaledVector(V1, d);
+  limb(a, b, end, l1, l2, d1, d2, bindPole, target, pole, out, fold = 0) { // two-bone reach. fold: never bends tighter than this, or the elbow pinches
+    const s = this.p[a]; V1.subVectors(target, s); let d = V1.length() || .001; V1.divideScalar(d); d = min(d, (l1 + l2) * .995); d = max(d, abs(l1 - l2) + .02, fold * (l1 + l2)); out?.copy(s).addScaledVector(V1, d);
     const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = sqrt(max(0, l1 * l1 - k * k)); V2.copy(pole).addScaledVector(V1, -pole.dot(V1)).normalize(); V3.copy(V1).multiplyScalar(k).addScaledVector(V2, h); // knee or elbow, from the root of the limb
     const mid = V3.clone(), dir1 = mid.clone().normalize(), dir2 = V1.clone().multiplyScalar(d).sub(mid).normalize(), pl = V2.clone();
     orient(this.q[a], d1, bindPole, dir1, pl); this.setQ(a); this.p[b].copy(s).add(mid); orient(this.q[b], d2, bindPole, dir2, pl); this.setQ(b); return dir2;
   }
+  /* An arm that would wring the shoulder like a cloth shares the twist with the elbow. The hand and forearm stay where they are. */
+  easeTwist(ua, fa, d) { V3.subVectors(this.p[fa], this.p[ua]).normalize().applyQuaternion(Q1.copy(this.q.chest).invert()); Q2.setFromUnitVectors(d, V3).premultiply(this.q.chest); const a = this.q[ua].angleTo(Q2); if (a > .6) { this.q[ua].slerp(Q2, (a - .6) / a * .65); this.setQ(ua); this.setQ(fa); } }
+  /* An elbow only folds forward: with the hand beside or behind the body it points back. */
+  elbow(pole, t, ua) { const fwd = V4.set(0, 0, 1).applyQuaternion(this.q.chest), d = V3.copy(t).sub(this.p[ua]).normalize(), k = clamp((.25 - d.dot(fwd)) / .4, 0, 1) * clamp((.75 - d.y) / .4, 0, 1); if (k) pole.normalize().addScaledVector(fwd, -k * (max(0, pole.dot(fwd)) + 1.1)); return pole; }
   solve() {
     const c = this.cur, q = this.q, p = this.p, hipB = this.bones.hips; p.hips.set(c[0], this.rest.hips.y + c[1], c[2]); euler(q.hips, c[3], c[4], c[5]); hipB.position.copy(p.hips); hipB.quaternion.copy(q.hips);
     euler(Q1, c[6] * .45, c[7] * .4, c[8] * .5); this.place('spine'); q.spine.copy(q.hips).multiply(Q1); this.setQ('spine'); euler(Q1, c[6] * .55, c[7] * .6, c[8] * .5); this.place('chest'); q.chest.copy(q.spine).multiply(Q1); this.setQ('chest');
@@ -418,13 +423,16 @@ export class Rig {
     for (const s of ['R', 'L']) {
       const A = this.arm[s], i = s === 'L' ? 12 : 15, ua = 'ua' + s, fa = 'fa' + s, ha = 'ha' + s, t = new THREE.Vector3(c[i], c[i + 1], c[i + 2]); this.place(ua); if (pole && s === 'R') t.lerp(pole.at, c[31]);
       if (s === 'L' && armed && c[31] > 0) { const g = this.hand.R.clone().addScaledVector(wd, pole ? pole.g : this.edge === 'odachi' ? -.25 : TWO[this.kind]); t.lerp(g, c[31]); }
-      const j = s === 'L' ? 32 : 35, x = this.ext[s], lead = s === 'R' && this.edge === 'laser' ? this.aimArm(A, x, t, ua) : null, dir = this.limb(ua, fa, ha, A.u * x, A.f * x, A.d, A.d, DOWN, t, lead || V5.set(c[j], c[j + 1], c[j + 2]).clone(), this.hand[s]); this.place(ha); for (const n of [fa, ha]) this.bones[n].position.copy(this.rest[n]).sub(this.rest[this.par[n]]).multiplyScalar(x); this.p[ha].sub(this.p[fa]).multiplyScalar(x).add(this.p[fa]); const th = s === 'L' ? 38 : 41;
+      const j = s === 'L' ? 32 : 35, x = this.ext[s], lead = s === 'R' && this.edge === 'laser' ? this.aimArm(A, x, t, ua) : null, dir = this.limb(ua, fa, ha, A.u * x, A.f * x, A.d, A.d, DOWN, t, lead || this.elbow(new THREE.Vector3(c[j], c[j + 1], c[j + 2]), t, ua), this.hand[s], .47); this.easeTwist(ua, fa, A.d); this.place(ha); for (const n of [fa, ha]) this.bones[n].position.copy(this.rest[n]).sub(this.rest[this.par[n]]).multiplyScalar(x); this.p[ha].sub(this.p[fa]).multiplyScalar(x).add(this.p[fa]); const th = s === 'L' ? 38 : 41;
       if (armed && s === 'R' && this.edge === 'laser') { const bar = V4.crossVectors(wd, gx).clone(), fwd = dir.clone().addScaledVector(bar, -dir.dot(bar)); if (fwd.lengthSq() < .02) fwd.copy(wd); fwd.normalize(); orient(q[ha], Z, A.d, bar, fwd.clone()); this.palm = fwd; } else if (armed && (s === 'R' || c[31] > .5)) { V5.copy(dir).addScaledVector(wd, -dir.dot(wd)); if (V5.lengthSq() < .02) V5.set(0, -1, 0); orient(q[ha], Z, A.d, wd, V5.normalize().clone()); } else orient(q[ha], A.d, Z, dir, V5.set(c[th], c[th + 1], c[th + 2]).clone()); this.setQ(ha);
     }
+    for (const s of 'LR') if (q['cp' + s]) { const cp = 'cp' + s; this.place(cp); V3.subVectors(p['fa' + s], p['ua' + s]).normalize().applyQuaternion(Q1.copy(q.chest).invert()); q[cp].copy(q.chest).multiply(Q1.identity().slerp(Q2.setFromUnitVectors(this.arm[s].d, V3), .7)); this.setQ(cp); } // a shoulder pad swings with the arm and never twists with it
     if (armed) { V3.crossVectors(wd, gx); M3.makeBasis(gx, V3, wd); this.gear.quaternion.setFromRotationMatrix(M3); this.gear.position.copy(this.hand.R); if (this.edge === 'laser') this.gear.position.addScaledVector(this.palm, .018); if (pole) this.gear.position.addScaledVector(wd, .24 * (1 - c[31])); this.wd = wd; } // with one hand she holds it nearer the end
     for (const s of ['L', 'R']) {
       const A = this.arm[s], i = s === 'L' ? 18 : 23, th = 'th' + s, sh = 'sh' + s, ft = 'ft' + s, g = s === 'L' ? 1 : -1, tw = c[i + 4], tp = c[i + 3]; this.place(th); const lift = max(0, tp) * .10; // heel rises as the toe points down
-      const t = new THREE.Vector3(c[i], c[i + 1] + .095 + lift, c[i + 2]); this.limb(th, sh, ft, A.t, A.c, A.td, A.sd, Z, t, V5.set(sin(tw) * .7 + g * .12 + sin(c[4]) * .3, .12, 1).clone(), this.foot[s]); this.place(ft); euler(q[ft], tp, tw, 0); this.setQ(ft);
+      const t = new THREE.Vector3(c[i], c[i + 1] + .095 + lift, c[i + 2]); const pole = new THREE.Vector3(sin(tw) * .7 + g * .12 + sin(c[4]) * .3, .12, 1), aim = t.clone().sub(p[th]).normalize(), up = rise01(aim.y);
+      if (up) pole.normalize().lerp(new THREE.Vector3(pole.x, 0, pole.z).normalize().applyQuaternion(Q2.setFromUnitVectors(DOWNW, aim)), up); // a leg that rises takes its knee with it: ahead when it hangs, up when it is level, back towards the body above that
+      this.limb(th, sh, ft, A.t, A.c, A.td, A.sd, Z, t, pole, this.foot[s]); this.place(ft); euler(q[ft], tp, tw, 0); if (up) q[ft].slerp(Q2.copy(q[sh]).multiply(Q1.setFromAxisAngle(X, .55)), up); this.setQ(ft); // and its foot: toes up, a little stretched, never folded over the shin
     }
   }
   /* Both hands on the spear, wherever a pose points it: the front hand slides along the shaft, and if it still can't reach, the whole spear comes nearer. */
@@ -449,10 +457,11 @@ export class Rig {
       V1.copy(P0).applyMatrix4(inv); if (legs) for (const s of ['L', 'R']) { const a = this.p['th' + s], b = this.p['sh' + s], ab = V2.subVectors(b, a), k = clamp(V3.subVectors(V1, a).dot(ab) / ab.lengthSq(), 0, 1), n = V3.copy(a).addScaledVector(ab, k), d = V1.distanceTo(n); if (d < fat) { if (d < .001) continue; V1.sub(n).multiplyScalar(fat / d).add(n); P0.copy(V1).applyMatrix4(m); } }
       V2.copy(V1).sub(this.p.chest).applyQuaternion(Q1.copy(this.q.chest).invert()); if (V2.y > -.25 && V2.y < .26 && abs(V2.x) < .2) { const lim = -.128 - (abs(V2.x) < .06 ? .008 : 0); if (V2.z > lim && V2.z < .08) { V2.z = lim; V1.copy(V2).applyQuaternion(this.q.chest).add(this.p.chest); P0.copy(V1).applyMatrix4(m); } } };
     for (const c of this.sim) {
-      const par = this.par[c.ns[0]], anchorQ = this.q[par]; this.place(c.ns[0]); c.pts[0].p.copy(this.p[c.ns[0]]).applyMatrix4(m); const want = V4.clone();
+      const par = this.par[c.ns[0]], anchorQ = this.q[par].clone(); if (c.cape) { V1.set(0, 0, 1).applyQuaternion(anchorQ); const k = clamp(V1.y / .15, 0, 1); if (k) anchorQ.slerp(Q1.setFromAxisAngle(Y, Math.atan2(V1.x, V1.z)), k); } /* leaning back, a cloak hangs straight down from the shoulders and clear of the legs */ this.place(c.ns[0]); c.pts[0].p.copy(this.p[c.ns[0]]).applyMatrix4(m); const want = V4.clone();
       for (let i = 1; i < c.ns.length; i++) { const a = c.pts[i], b = c.pts[i - 1]; want.copy(this.rest[c.ns[i]]).sub(this.rest[c.ns[0]]).applyQuaternion(anchorQ).add(this.p[c.ns[0]]).applyMatrix4(m);
         if (c.fresh || a.p.distanceToSquared(want) > 4) { a.p.copy(want); a.o.copy(want); } V1.subVectors(a.p, a.o).multiplyScalar(.93); a.o.copy(a.p); a.p.add(V1); a.p.y += g; a.p.x += wind * sin(clock * 4 + i + a.p.z) * .0006; a.p.lerp(want, 1 - (1 - c.soft) ** (dt * 60));
-        const l = a.l * this.sc; V1.subVectors(a.p, b.p).setLength(l); a.p.copy(b.p).add(V1); hit(a.p, c.legs); }
+        const l = a.l * this.sc; V1.subVectors(a.p, b.p); if (c.cape) { V1.setLength(l); V2.set(1, 0, 0).applyQuaternion(anchorQ).applyQuaternion(bq); const x = V1.dot(V2), m = l * (i === 1 ? .16 : .34); V1.addScaledVector(V2, clamp(x, -m, m) - x); const w = V2.copy(this.rest[c.ns[i]]).sub(this.rest[c.ns[i - 1]]).normalize().applyQuaternion(anchorQ).applyQuaternion(bq), up = V1.dot(w) / l, least = i === 1 ? .72 : .5; if (up < least) V1.addScaledVector(w, (least - up) * l * 1.3); } /* wide cloth swings back and forth, but folds over itself if thrown far to the side */ V1.setLength(l); a.p.copy(b.p).add(V1); hit(a.p, c.legs);
+        if (c.ns[0].startsWith('br')) { V1.subVectors(a.p, b.p).normalize(); if (i > 1) V2.subVectors(b.p, c.pts[i - 2].p); else V2.copy(this.rest[c.ns[1]]).sub(this.rest[c.ns[0]]).applyQuaternion(anchorQ).applyQuaternion(bq); V2.normalize(); const d = V1.dot(V2); if (d < .7) { V1.addScaledVector(V2, -d); if (V1.lengthSq() < 1e-6) V1.set(0, 1, 0).cross(V2); V1.setLength(.714).addScaledVector(V2, .7); a.p.copy(b.p).addScaledVector(V1, l); } } /* long hair curves, it never doubles back on itself */ }
       c.fresh = 0;
       for (let i = 0; i < c.ns.length; i++) { const n = c.ns[i], nx = c.ns[i + 1]; if (nx) { const r = V1.subVectors(this.rest[nx], this.rest[n]).normalize().clone(), d = V2.subVectors(c.pts[i + 1].p, c.pts[i].p).applyQuaternion(Q2.copy(bq).invert()).normalize().clone(); const cur = r.clone().applyQuaternion(anchorQ); this.q[n].setFromUnitVectors(cur, d).multiply(anchorQ); } else this.q[n].copy(this.q[c.ns[i - 1]]); this.setQ(n); this.p[n].copy(c.pts[i].p).applyMatrix4(inv); }
     }

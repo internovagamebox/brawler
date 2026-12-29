@@ -24,6 +24,7 @@ Object.assign(HERO, {
   nefra: { name: 'Nefra', skin: '#8f5a3a', hair: '#17131c', eye: '#2fe0d0', brow: '#120d12', fem: 1, face: 'sharp', size: 1.15, wear: ['#f7f1e2', '#10a7ad', '#0d4f5e', '#c98f2c', '#2a1c14', '#cfd8e6', '#f7bd35', '#fbf6ea', '#d8cdb4', '#d2402c'] },
   sterling: { name: 'Lady Sterling', skin: '#f6d2b8', hair: '#c4562a', eye: '#39c07a', brow: '#8a3a1c', fem: 1, face: 'sharp', size: 1.05, wear: ['#0e5340', '#b5223a', '#ece5d6', '#2b2430', '#141218', '#d5deea', '#e9ba4c', '#fdfaf2', '#0a3a2c', '#5e3524'] },
 });
+const PAINT = { zuma: { 5: '#6a3d2b', 7: '#c2c2ca', 8: '#e8b95a' }, oyama: { 5: '#33343c' }, orbit: { 5: '#1c1d22' }, freya: { 1: '#fbe7a2' }, sterling: { 1: '#d4582a' }, juno: { 0: '#7a4a32', 5: '#33333a' }, tarn: { 0: '#dcab8c', 5: '#2f2f35' }, sable: { 0: '#c98d62', 1: '#4b4163', 5: '#33333a' }, rook: { 0: '#94603f', 5: '#33333a' } }; // models from Tripo keep the game's own fists: these make them match
 export const sizeOf = look => HERO[look]?.size || 1;
 /* A character a player made joins the list under its code. `kin` is the name to look up moves and colours by. */
 export const kin = look => made(look) ? 'me' : look;
@@ -31,7 +32,10 @@ export function enlist(code) { if (HERO[code]) return true; const c = read(code)
 const shapeOf = look => HERO[look].shape || look;
 const SUN = new THREE.Vector3(.5, .78, .38).normalize();
 /* Hair that is a flame [owner, Dec 29, 2026: Severin]. One clock for all; the flame's colours belong to the hero: heart, body, edge, outline. */
-export const FIRE = { value: 0 }; const FIRE_MOVE = 'float up = clamp((position.y - 1.74) / .55, 0., 1.); if (fire > .5 && int(sa.x + .5) == 1) { float q = fireT * 5.2 - position.y * 13.; transformed += vec3(sin(q + position.x * 9.), 0., cos(q * .8 + position.z * 11.)) * up * .034; transformed.y += sin(fireT * 6.1 + position.x * 31. + position.z * 23.) * up * .038; }';
+export const FIRE = { value: 0 }; const FIRE_MOVE = `if (fire > .5 && int(sa.x + .5) == 1) { float up = clamp((position.y - 1.74) / .60, 0., 1.), h = up * (.75 + .35 * up), ph = position.x * 19. + position.z * 14., q = fireT * 10.5 - position.y * 13.; /* each tongue leaps and drops on its own beat, and a bend runs up through it, as a real flame's does */
+  float leap = sin(fireT * 9.3 + ph) * .50 + sin(fireT * 14.9 + ph * 1.7) * .30 + sin(fireT * 5.3 + ph * .6) * .35; transformed.y += h * (.030 + .115 * leap); transformed.x += h * (sin(q + ph * .35) * .060 + sin(fireT * 3.1) * .030); transformed.z += h * cos(q * .83 + ph * .5) * .050; }`;
+/* Where the flame has burnt away: holes that climb and break the tips into loose licks. The same sum for the flame and for its outline. */
+const BURNT = 'bool burnt(vec3 p){ float up = clamp((p.y - 1.84) / .50, 0., 1.); return up > 0. && n3(vec3(p.x * 17., p.y * 9. - fireT * 5.2, p.z * 17.)) * .72 + n3(vec3(p.x * 38., p.y * 20. - fireT * 9., p.z * 38.)) * .28 < .20 + up * .33 - (1. - smoothstep(0., .25, up)) * .3; }';
 export const AIR = { airC: { value: new THREE.Vector3(.62, .86, 1.) }, floorC: { value: new THREE.Vector3(.86, .74, .55) }, rich: { value: 1 } }; // the arena's light on the fighters, and whether the painted detail is on
 export const setAir = night => { AIR.airC.value.set(...(night ? [.66, .60, 1] : [.62, .86, 1])); AIR.floorC.value.set(...(night ? [.62, .36, .80] : [.86, .74, .55])); };
 const C = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }; // colours stay exactly as picked
@@ -51,16 +55,17 @@ void main(){
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT; uniform vec3 fireC[4];
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+${BURNT}
 void main(){
-  int s = int(vS + .5); vec3 c = pal[0]; for (int i = 1; i < 12; i++) if (i == s) c = pal[i];
+  int s = int(vS + .5); vec3 c = pal[0]; for (int i = 1; i < 12; i++) if (i == s) c = pal[i]; bool own = s >= 20; float made = 1.; if (own) { vec4 t = texture2D(skin, vUv2); c = t.rgb; made = t.a; if (s > 20) { vec3 k = mix(pal[2], pal[3], smoothstep(.4, .6, t.b / max(t.r + t.b, .01))); float v = max(t.r, t.b); k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .84); c = mix(c, k * v, max(smoothstep(.42, .64, (t.r - max(t.g, t.b * .5)) / max(t.r, .01)), smoothstep(.08, .34, (t.b - max(t.r, t.g)) / max(t.b, .01)))); } } // 21: painted cloth in the country's two colours, kept in the picture as pure red and pure blue
   vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
   float l = dot(n, sun) * .5 + .5, e = fwidth(l) * .8 + .004, a = smoothstep(.15, .95, vA); l = l * mix(.55, 1., a) + (a - 1.) * .12;
   bool pen = s == 6 && vA < .02;
-  bool skin = s == 0, hair = s == 1, metal = s == 7 || s == 8; float drawn = 0.;
-  if (skin && vUv2.x > .002 && vP.z > .028) { vec4 f = texture2D(face, (vUv2 + faceAt) * .5); drawn = f.a; c = mix(c, f.rgb, f.a); l = max(l, .30 + f.a * .3); }
+  bool flesh = s == 0, hair = s == 1, metal = s == 7 || s == 8; if (own) { metal = made < .765; flesh = !metal && made < .92; } float drawn = 0.;
+  if (s == 0 && vUv2.x > .002 && vP.z > .028) { vec4 f = texture2D(face, (vUv2 + faceAt) * .5); drawn = f.a; c = mix(c, f.rgb, f.a); l = max(l, .30 + f.a * .3); }
   bool full = rich > .5, cloth = s == 2 || s == 3 || s == 4 || s == 9 || s == 10, hide = s == 5 || s == 6 || s == 11; float px = fwidth(vP.y) + fwidth(vP.x) + fwidth(vP.z), near = 0., wash = .5;
   if (full) { near = smoothstep(.012, .003, px); wash = n3(vP * 7.) * .6 + n3(vP * 19.) * .4;
   if (drawn < .5) c *= .93 + .14 * wash;
@@ -68,10 +73,17 @@ void main(){
   if (hide) { float q = n3(vP * 46.); c = mix(c * .80, c * 1.35 + .025, smoothstep(.35, .8, q * .5 + wash * .5)); }
   if (hair) { float st = n3(vec3(vP.x * 70., vP.y * 9., vP.z * 70.)), s2 = n3(vec3(vP.x * 26., vP.y * 5., vP.z * 26.)); c = mix(c * vec3(.86, .87, .93), c * 1.20 + .02, smoothstep(.30, .62, st * .4 + s2 * .6)); c = mix(c, min(c * 1.5 + .05, 1.), smoothstep(1.62, 1.95, vP.y) * .45); }
   }
-  vec3 sh = skin ? c * vec3(.80, .64, .60) : c * vec3(.56, .54, .66) + vec3(.0, .002, .02), dk = skin ? sh * vec3(.90, .84, .86) : sh * .84;
+  if (!pen && !(hair && fire > .5)) { if (!own) { made = metal ? .68 : flesh || paint > .5 && s == 5 ? .84 : 1.; if (drawn < .5) { float gy = dot(c, vec3(.3, .59, .11)); c = mix(vec3(gy), c, flesh ? 1. : .80); c *= mix(vec3(.46, .42, .50), vec3(1.), a); if (metal) c = c * c * .55 + c * .32; else if (!flesh && !hair) c *= .90; } } // a painted model: its own colours and surface, with one soft drawn shadow over them and nothing else
+    vec3 dx = dFdx(vW), dy = dFdy(vW), t = texture2D(bump, vUv2).xyz * 2. - 1.; vec2 ux = dFdx(vUv2), uy = dFdy(vUv2); vec3 p1 = cross(dy, n), p0 = cross(n, dx), T = p1 * ux.x + p0 * uy.x, B = p1 * ux.y + p0 * uy.y; float d = max(dot(T, T), dot(B, B)); vec3 m = n; if (own && d > 0.) m = normalize((T * t.x - B * t.y) * inversesqrt(d) + n * t.z);
+    float q = dot(m, sun) * .5 + .5, lit = smoothstep(.36, .50, q), iron = 1. - smoothstep(.70, .82, made), sk = smoothstep(.76, .84, made) * (1. - smoothstep(.88, .97, made)), rm = 1. - max(dot(m, v), 0.);
+    vec3 o = c * mix(mix(own ? vec3(.92, .92, 1.08) : vec3(.66, .65, .80), own ? vec3(1.12, .94, .88) : vec3(.82, .68, .64), sk), own ? vec3(1.42, 1.39, 1.32) : vec3(1.13, 1.11, 1.06), max(lit, drawn * .8)) * (.90 + .16 * smoothstep(.5, .95, q)); if (!own) o *= mix(.70 + .42 * smoothstep(.12, .92, q), 1., drawn) * mix(1., .80 + .24 * smoothstep(-.6, .7, m.y), 1. - drawn);
+    o += airC * max(m.y, 0.) * .05 + floorC * max(-m.y, 0.) * .05; float sp = max(dot(m, normalize(sun + v)), 0.); o += vec3(1., .97, .9) * iron * (pow(sp, 40.) * .5 + pow(sp, 9.) * .14); o += (airC * .5 + c) * smoothstep(.55, .95, rm) * .22 * (.4 + .6 * lit) * (1. - drawn);
+    if (!own && metal) { vec3 r = reflect(-v, m); o = mix(o, mix(floorC * .5, airC * 1.15, smoothstep(-.25, .35, r.y)) * (c * 1.3 + .22), .45); } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
+    o = mix(o, glowC, glow * (.45 + .55 * rm)); o = mix(o, vec3(1.), flash); gl_FragColor = vec4(min(o, 1.), 1.); return; }
+  vec3 sh = flesh ? c * vec3(.80, .64, .60) : c * vec3(.56, .54, .66) + vec3(.0, .002, .02), dk = flesh ? sh * vec3(.90, .84, .86) : sh * .84;
   vec3 o = mix(sh, c, smoothstep(.40 - e, .40 + e, l)); o = mix(dk, o, smoothstep(.215 - e, .215 + e, l));
   o = mix(o, min(c * 1.10 + vec3(.05, .035, .0), 1.), smoothstep(.80 - e, .80 + e, l) * (1. - drawn) * .8); // a third, sunlit tone
-  o += c * (skin ? vec3(.20, .03, .0) : vec3(.14, .05, .02)) * smoothstep(.07, .0, abs(l - .405)) * .8; // warm glow where light meets shadow
+  o += c * (flesh ? vec3(.20, .03, .0) : vec3(.14, .05, .02)) * smoothstep(.07, .0, abs(l - .405)) * .8; // warm glow where light meets shadow
   o += airC * max(n.y, 0.) * .10 * (1. - step(.4, l) * .6) + floorC * max(-n.y, 0.) * .22;
   vec3 h = normalize(sun + v); float sp = dot(n, h);
   if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 5.5; o = mix(o, min(c * 1.45 + .13, 1.), smoothstep(.45, .55, band) * step(.42, l) * .38); }
@@ -80,24 +92,36 @@ void main(){
   
   float rim = 1. - max(dot(n, v), 0.); o = mix(o, min(o * 1.10 + vec3(.05, .05, .03), 1.), smoothstep(.72, .76, rim) * smoothstep(.1, .4, dot(n, sun)) * (1. - drawn));
   float edge = smoothstep(.60, .72, rim) * smoothstep(-.35, .25, dot(n, normalize(vec3(-sun.x, .35, -sun.z)))); o = mix(o, airC * 1.15 + c * .25, edge * .16 * (1. - drawn)); // light from the sky catching the far side
-  if (hair && fire > .5) { float up = clamp((vP.y - 1.70) / .58, 0., 1.), q = n3(vec3(vP.x * 15., vP.y * 8. - fireT * 2.6, vP.z * 15.)) * .7 + n3(vec3(vP.x * 34., vP.y * 17. - fireT * 4.4, vP.z * 34.)) * .3, k = max(dot(n, v), 0.) * .62 + q * .62 - up * .46, w = fwidth(k) + .015; o = mix(fireC[2], fireC[1], smoothstep(.40 - w, .40 + w, k)); o = mix(o, mix(fireC[1], fireC[0], .55), smoothstep(.60 - w, .60 + w, k)); o = mix(o, fireC[0], smoothstep(.78 - w, .78 + w, k)); }
+  if (hair && fire > .5) { if (burnt(vP)) discard; float up = clamp((vP.y - 1.70) / .58, 0., 1.), q = n3(vec3(vP.x * 15., vP.y * 8. - fireT * 5.4, vP.z * 15.)) * .7 + n3(vec3(vP.x * 34., vP.y * 17. - fireT * 9.2, vP.z * 34.)) * .3, k = max(dot(n, v), 0.) * .62 + q * .62 - up * .46, w = fwidth(k) + .015; o = mix(fireC[2], fireC[1], smoothstep(.40 - w, .40 + w, k)); o = mix(o, mix(fireC[1], fireC[0], .55), smoothstep(.60 - w, .60 + w, k)); o = mix(o, fireC[0], smoothstep(.78 - w, .78 + w, k)); }
   o = mix(o, glowC, glow * (.45 + .55 * rim)); o = mix(o, vec3(1.), flash); if (pen) o = mix(vec3(.045, .035, .055), glowC, glow * .5); gl_FragColor = vec4(o, 1.);
 }`;
 const INK_V = skinned => `
 #include <common>
 #include <skinning_pars_vertex>
-attribute vec2 sa; uniform float thick, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC;
+
+#ifndef THIN
+#define THIN .55
+#endif
+attribute vec2 sa; attribute vec3 sn; uniform float thick, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC, vP; varying float vF;
 void main(){
-  int s = int(sa.x + .5); vC = pal[s] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
+  vP = position; vF = fire > .5 && int(sa.x + .5) == 1 ? 1. : 0.; int s = int(sa.x + .5); vC = pal[s > 11 ? 11 : s] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
   ${skinned ? '#include <skinbase_vertex>' : ''}
-  vec3 objectNormal = normal; vec3 transformed = position; ${skinned ? FIRE_MOVE + ' if (fire > .5 && s == 1) vC = fireC[3];' : ''}
+  vec3 objectNormal = normal;
+  #ifdef SMOOTH
+  objectNormal = sn;
+  #endif
+  vec3 transformed = position; ${skinned ? FIRE_MOVE + ' if (fire > .5 && s == 1) vC = mix(fireC[3], fireC[2], .8);' : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
-  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * (.55 + .45 * sa.y) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
+  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * THIN * (.55 + .45 * sa.y) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
 }`;
-const INK_F = 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }';
+const INK_F = `varying vec3 vC, vP; varying float vF; uniform float fireT;
+float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+${BURNT}
+void main(){ if (vF > .5 && burnt(vP)) discard; gl_FragColor = vec4(vC, 1.); }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
 const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
-export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, faceAt: { value: new THREE.Vector2(0, 0) }, ...AIR, ...NOFIRE } });
+export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, ...AIR, ...NOFIRE } });
 export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, ...NOFIRE } });
 
 
@@ -175,11 +199,15 @@ export function packsFor(look, fit = '') {
   return ['head-' + c.build, c.hair !== 'none' && 'hair-' + c.hair, body(fit || 'starter')].filter(Boolean);
 }
 export const hasFit = (fit, look) => !!fit && !!raws[fit + (HERO[look].fem ? '_f' : '_m')];
-const T3 = { p: Int16Array, n: Int8Array, sa: Uint8Array, uv: Uint8Array, bi: Uint8Array, bw: Uint8Array, f: Uint16Array }, WIDE = { p: 3, n: 3, sa: 2, uv: 2, bi: 4, bw: 4 };
+const T3 = { p: Int16Array, n: Int8Array, sa: Uint8Array, uv: Uint8Array, bi: Uint8Array, bw: Uint8Array, f: Uint16Array, sn: Int8Array, uv16: Uint16Array }, WIDE = { p: 3, n: 3, sa: 2, uv: 2, bi: 4, bw: 4, sn: 3, uv16: 2 };
 const open = d => { const o = { head: d.head }; for (const k in T3) if (d[k]) o[k] = typeof d[k] === 'string' ? new T3[k](raw(d[k])) : d[k]; return o; };
 /* the head stretches of the hero, then the outfit's body, with the bones numbered again */
-function put(head, body, map) {
+const HATS = new Set(['guard', 'wool', 'flight']);
+function put(head, body, map, hat) {
   const H = open(head), B = open(body), o = {}, nv = H.head.reduce((a, r) => a + r[1] - r[0], 0), nf = H.head.reduce((a, r) => a + r[3] - r[2], 0);
+  if (H.uv16) { B.sn = B.n; B.uv16 = Uint16Array.from(B.uv, (q, i) => (i % 2 && (q || B.uv[i - 1]) ? 1 - q / 255 : q / 255) * 65535); } // a painted head on a sculpted outfit
+  if (H.head.length > 1 && H.uv16 && hat) H.head = H.head.slice(0, 1); // the fringe goes under the hat
+  if (head.out) { B.p = B.p.slice(); for (let i = 0; i < B.p.length; i += 3) { const y = B.p[i + 1] / 12000, z = B.p[i + 2] / 12000; if (y > 1.52 && z > 0) B.p[i + 2] += head.out * 12000 * Math.min(1, z / .06) * Math.min(1, (y - 1.52) / .03); } } // masks and straps sit on the face as it is
   for (const k in WIDE) if (H[k]) { const w = WIDE[k], a = o[k] = new T3[k](nv * w + B[k].length); let at = 0; for (const r of H.head) { const q = H[k].subarray(r[0] * w, r[1] * w); a.set(k === 'bi' ? q.map(b => map[b] ?? 0) : q, at); at += q.length; } a.set(B[k], at); }
   const f = o.f = new Uint16Array(nf * 3 + B.f.length); let at = 0, v = 0; for (const r of H.head) { for (let i = r[2] * 3; i < r[3] * 3; i++) f[at++] = H.f[i] - r[0] + v; v += r[1] - r[0]; } for (let i = 0; i < B.f.length; i++) f[at++] = B.f[i] + v; return o;
 }
@@ -194,19 +222,25 @@ const recent = []; const remember = key => { const i = recent.indexOf(key); if (
 function dressed(look, fit) {
   const mine_ = HERO[look].made, key = shapeOf(look) + '+' + fit; if (mine_ && store[key]) remember(key); if (store[key]) return store[key]; const H = rawOf(look), B = raws[fit + (HERO[look].fem ? '_f' : '_m')]; if (!B) return store[look]; if (mine_) remember(key);
   const mine = H.chains.filter(c => H.bones.find(b => b[0] === c[0])[1] === 'head'), own = new Set(mine.flat()), bones = [...B.bones, ...H.bones.filter(b => own.has(b[0]))], at = Object.fromEntries(bones.map((b, i) => [b[0], i])), map = H.bones.map(b => at[b[0]]);
-  return store[key] = build({ bones, chains: [...B.chains, ...mine], ...put(H, B, map), mid: put(H.mid, B.mid, map), low: put(H.low, B.low, map) });
+  const kit = store[key] = build({ bones, chains: [...B.chains, ...mine], ...put(H, B, map, HATS.has(fit)), mid: put(H.mid || H, B.mid, map, HATS.has(fit)), low: put(H.low, B.low, map) }); if (H.skin) kit.skin = store[look].skin; return kit;
 }
+const BLADES = {}; // weapons that came with a fighter's model
 function build(d) {
-  const make = d => { d = open(d); const g = new THREE.BufferGeometry(), at = (k, n, w, norm) => g.setAttribute(k, new THREE.BufferAttribute(n, w, norm)); at('position', Float32Array.from(d.p, q => q / 12000), 3); if (d.n) { at('normal', Float32Array.from(d.n, q => q / 127), 3); at('sa', Float32Array.from(d.sa, (q, i) => i % 2 ? q / 255 : q), 2); at('uv', Float32Array.from(d.uv, (q, i) => i % 2 && (q || d.uv[i - 1]) ? 1 - q / 255 : q / 255), 2); }
+  const make = d => { d = open(d); const g = new THREE.BufferGeometry(), at = (k, n, w, norm) => g.setAttribute(k, new THREE.BufferAttribute(n, w, norm)); at('position', Float32Array.from(d.p, q => q / 12000), 3); if (d.sn) at('sn', Float32Array.from(d.sn, q => q / 127), 3); if (d.uv16) at('uv', Float32Array.from(d.uv16, q => q / 65535), 2); if (d.n) { at('normal', Float32Array.from(d.n, q => q / 127), 3); at('sa', Float32Array.from(d.sa, (q, i) => i % 2 ? q / 255 : q), 2); if (d.uv) at('uv', Float32Array.from(d.uv, (q, i) => i % 2 && (q || d.uv[i - 1]) ? 1 - q / 255 : q / 255), 2); }
     at('skinIndex', d.bi, 4); at('skinWeight', d.bw, 4, true); g.setIndex(new THREE.BufferAttribute(d.f, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.5); return g; };
-  return { g: make(d), mid: make(d.mid), lg: make(d.low), d };
+  const g = make(d); let skin = null; if (d.skin) { skin = new THREE.TextureLoader().load(d.skin); skin.flipY = false; skin.anisotropy = 8; if (d.bump) { skin.bump = new THREE.TextureLoader().load(d.bump); skin.bump.flipY = false; skin.bump.anisotropy = 4; } } // a model made outside carries its own painted picture
+  if (d.blade) { const b = open(d.blade), w = new THREE.BufferGeometry(), t = new THREE.TextureLoader().load(d.blade.skin), at = (k, n, s, by) => w.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(n, q => q / by), s)); t.flipY = false; t.anisotropy = 8; at('position', b.p, 3, 12000); at('normal', b.n, 3, 127); at('uv', b.uv16, 2, 65535); at('sa', new Uint8Array(b.p.length / 3 * 2).map((_, i) => i % 2 ? 1 : 20), 2, 1); w.setIndex(new THREE.BufferAttribute(b.f, 1)); BLADES[d.blade.kind] = { w, t }; }
+  return { g, mid: d.mid ? make(d.mid) : g, lg: make(d.low), d, skin };
 }
 /* Where the flag patch sits: on the outside of the upper arm, just clear of whatever is worn there. */
 const DOWN = new THREE.Vector3(.70, -.714, 0), OUTW = new THREE.Vector3(.714, .70, 0), PATCH = { len: .062, turn: .62 };
 function patchOf(s, side, down) {
   const key = side + down; if (s.patch?.[key]) return s.patch[key]; const b = s.d.bones.find(q => q[0] === 'ua' + side), o = new THREE.Vector3(b[2], b[3], b[4]), P = s.g.attributes.position, m = side === 'L' ? 1 : -1, v = new THREE.Vector3(), nx = 6, ny = 3, near = [];
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(o); v.x *= m; const a = v.dot(DOWN), c = v.dot(OUTW); if (abs(a - down) < .07 && c > -.03) near.push([a, atan2(v.z, c), hypot(v.z, c)]); }
-  const p = [], uv = [], ix = []; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const a = down + (y / ny - .5) * PATCH.len, t = (x / nx - .5) * 2 * PATCH.turn; let r = .05; for (const q of near) if (abs(q[0] - a) < .022 && abs(q[1] - t) < .30) r = max(r, q[2] * Math.cos(q[1] - t)); r += .006;
+  const fine = !!s.g.attributes.uv16 || !!s.skin; if (fine) { near.length = 0; const I = s.g.index, A = new THREE.Vector3(), B = new THREE.Vector3(), C3 = new THREE.Vector3(), put3 = (q, i) => { q.fromBufferAttribute(P, i).sub(o); q.x *= m; }; // few, large triangles: measure along them, not only at their corners
+    for (let i = 0; i < I.count; i += 3) { put3(A, I.getX(i)); const a0 = A.dot(DOWN); if (abs(a0 - down) > .16 || A.dot(OUTW) < -.08) continue; put3(B, I.getX(i + 1)); put3(C3, I.getX(i + 2)); for (let j = 0; j <= 10; j++) for (let k = 0; k <= 10 - j; k++) { v.copy(A).multiplyScalar((10 - j - k) / 10).addScaledVector(B, j / 10).addScaledVector(C3, k / 10); const a = v.dot(DOWN), c = v.dot(OUTW); if (abs(a - down) < .05 && c > 0) near.push([a, atan2(v.z, c), hypot(v.z, c)]); } } }
+  const da = fine ? .010 : .022, dt = fine ? .16 : .30;
+  const p = [], uv = [], ix = []; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const a = down + (y / ny - .5) * PATCH.len, t = (x / nx - .5) * 2 * PATCH.turn; let r = fine ? .035 : .05; for (const q of near) if (abs(q[0] - a) < da && abs(q[1] - t) < dt) r = max(r, q[2] * Math.cos(q[1] - t)); r += .006;
     v.copy(DOWN).multiplyScalar(a).addScaledVector(OUTW, Math.cos(t) * r); p.push(v.x * m, v.y, Math.sin(t) * r); uv.push(m > 0 ? 1 - x / nx : x / nx, 1 - y / ny); if (x < nx && y < ny) { const i = y * (nx + 1) + x; ix.push(i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return (s.patch ||= {})[key] = g;
 }
@@ -216,10 +250,10 @@ export const clothMat = (t, u, placed) => new THREE.ShaderMaterial({ side: THREE
 export function makeHero(look, c1, c2, fit = '', flag = null) {
   if (!fit && HERO[look].made) fit = 'starter'; const kit = fit ? dressed(look, fit) : store[look], { g, mid, d, lg } = kit, by = {}, bones = [], rest = {};
   for (const [n, par, x, y, z] of d.bones) { const b = new THREE.Bone(); b.name = n; rest[n] = new THREE.Vector3(x, y, z); b.position.copy(rest[n]); if (par) { b.position.sub(rest[par]); by[par].add(b); } by[n] = b; bones.push(b); }
-  const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); if (HERO[look].fire) for (const m of [mat, inkM]) { m.uniforms.fire = { value: 1 }; m.uniforms.fireC = { value: HERO[look].fire.map(C) }; } body.add(by.hips, mesh); root.updateMatrixWorld(true);
+  const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); if (HERO[look].fire) for (const m of [mat, inkM]) { m.uniforms.fire = { value: 1 }; m.uniforms.fireC = { value: HERO[look].fire.map(C) }; } if (kit.skin) { mat.uniforms.paint.value = fit ? 0 : 1; for (const k in PAINT[look] || {}) if (!fit || k === '0') pal[k] = C(PAINT[look][k]); mat.uniforms.skin.value = kit.skin; mat.uniforms.bump.value = kit.skin.bump; inkM.defines = { SMOOTH: 1 }; } body.add(by.hips, mesh); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(bones); mesh.bind(sk, new THREE.Matrix4()); mesh.frustumCulled = false; const shade = new THREE.SkinnedMesh(lg, SHADE); shade.bind(sk, new THREE.Matrix4()); shade.castShadow = true; shade.frustumCulled = false; body.add(shade); shade.onBeforeShadow = () => lg.setDrawRange(0, Infinity); shade.onBeforeRender = () => lg.setDrawRange(0, 0); // seen by the sun, never by the camera
   const ink = new THREE.SkinnedMesh(g, inkM); ink.bind(sk, new THREE.Matrix4()); ink.frustumCulled = false; body.add(ink);
-  let patch = null; if (flag && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? .10 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
+  let patch = null; if (flag && !(kit.skin && HERO[look].wear) && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? (kit.skin && !fit ? .085 : .10) : look === 'sable' && !fit && kit.skin ? .085 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
   let back = null; if (fit === 'ninja' && mat) { back = new THREE.Group(); const p = palette(look, c1, c2, fit), geo = shapeCache.back ||= join(SHAPES.back()); back.add(new THREE.Mesh(geo, toon(p, null, false)), new THREE.Mesh(inkCache.back ||= weld(geo), inkMat(false, p))); back.position.set(.02, .10, -.178); back.rotation.set(0, 0, -.66); by.chest.add(back); }
   const far = on => { const q = on ? mid : g; if (patch) patch.visible = !on; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; };
   return { root, body, mesh, ink, far, inkM, mat, bones: by, rest, chains: d.chains, look, patch, back, fit };
@@ -261,6 +295,7 @@ export function weaponMesh(kind, c1 = '#3b6fd4', ninja = false) {
   if (kind === 'star') { p[3] = C('#c3cddf'); p[8] = C('#58c8ff'); p[4] = C('#c3cddf'); p[7] = C('#eef4fc'); p[9] = C('#58c8ff'); p[10] = C('#14151e'); }
   if (kind === 'spear') { p[3] = C('#12b3b8'); p[7] = C('#f3f6fb'); p[8] = C('#f7bd35'); p[10] = C('#20313d'); }
   if (kind === 'foil') { p[3] = C('#c8283f'); p[7] = C('#eef4fc'); p[8] = C('#e9ba4c'); p[10] = C('#1b1a22'); }
+  if (BLADES[kind]) { const { w, t } = BLADES[kind], m = new THREE.Mesh(w, toon(p, null, false)); m.material.uniforms.paint.value = 1; m.material.uniforms.skin.value = t; m.castShadow = true; g.add(m, new THREE.Mesh(inkCache['own-' + kind] ||= weld(w), inkMat(false, p))); g.mat = m.material; return g; }
   const m = new THREE.Mesh(geo, toon(p, null, false)); m.castShadow = true; g.add(m, new THREE.Mesh(inkCache[key] ||= weld(geo), inkMat(false, p))); g.mat = m.material;
   if (kind === 'gun') { const pl = new THREE.MeshBasicMaterial({ color: '#5df2ff' }); for (const z of [.20, .32, .44]) { const q = new THREE.Mesh(box(.13, .05, .05), pl); q.position.set(0, .06, z); g.add(q); } const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), pl); b.position.set(0, .055, .79); g.add(b); }
   return g;
