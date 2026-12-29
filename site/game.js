@@ -1,6 +1,7 @@
 // Drawing, camera, controls and sound. All fight rules live in sim.js.
 import * as THREE from 'three';
 import * as S from './sim.js';
+import * as MM from './minimap.js';
 import { url, part as fetchPart, pack, image, have, need, soon, hush } from './packs.js';
 import { HERO, LOOKS, BOSSES, sizeOf, kin, enlist, rgb, packsFor, hasFit, blackBelt, commander, captain, FIT_NAMES, weaponMesh, GEAR, AIR, setAir } from './heroes.js';
 import { drawnFace } from './portraits.js'; import { ROSTER, isBoss } from './roster.js'; import { NameCard } from './card.js';
@@ -783,11 +784,17 @@ function buildPanels() {
 }
 const layout = () => { $('hud').classList.toggle('nopad', !usePad); $('hud').classList.toggle('tall', H > W); $('hud').style.setProperty('--z', clamp((W - (H > W ? 28 : 236)) / 2 / 262, .6, 1.12).toFixed(3)); };
 /* Five islands from above: yellow is you, blue your squad, red a falling island. */
+const mapFace = (x, f, r) => stamp(x, f.look, f.flag, [-r, -r, r * 2, r * 2], true, 20, 38, 150);
+const mapFit = () => { if (world.fit) return world.fit; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const I of world.isles) { const x = I.hx || I.r, z = I.hz || I.r; a = min(a, I.x - x); b = max(b, I.x + x); c = min(c, I.z - z); d = max(d, I.z + z); } return world.fit = { k: min(1.7, 94 / max(b - a, d - c)), cx: (a + b) / 2, cz: (c + d) / 2 }; }; // the whole arena fills the plate; worked out once, so it never shifts as islands fall
 function drawMap() {
-  if (tower) return tower.map($('map'), world, eye, camYaw, clock);
-  const cv = $('map'), x = cv.getContext('2d'), k = 1.42; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 176, 176); x.translate(86, 88); x.scale(-k, -k); // up is the way the arena is seen from above behind Springs
-  world.isles.forEach(I => { if (I.state === 'gone') return; x.beginPath(); if (I.hx) x.rect(I.x - I.hx, I.z - I.hz, 2 * I.hx, 2 * I.hz); else { x.arc(I.x, I.z, I.r, 0, 7); if (I.hole) { x.moveTo(I.x + I.hole, I.z); x.arc(I.x, I.z, I.hole, 0, 7, true); } } const hot = I.state === 'warn'; x.lineWidth = 2; x.strokeStyle = '#1d1a2c'; x.stroke(); x.fillStyle = hot ? (calm || sin(clock * 9) > 0 ? '#ff3b30' : '#a3201a') : '#f4f1ea'; x.fill(); });
-  for (const f of world.f) if (f.st !== 'dead' && (f.team === 0 || f.id === eye)) { x.beginPath(); if (f.id === eye) { x.save(); x.translate(f.x, f.z); x.rotate(-camYaw); x.moveTo(0, 8); x.lineTo(6, -5); x.lineTo(0, -2); x.lineTo(-6, -5); x.closePath(); x.restore(); } else x.arc(f.x, f.z, 4, 0, 7); x.lineWidth = 1.4; x.strokeStyle = '#1d1a2c'; x.stroke(); x.fillStyle = f.id === eye ? '#ffd21f' : '#3da5ff'; x.fill(); }
+  if (tower) return tower.map($('map'), world, eye, camYaw, mapFace);
+  const x = MM.sheet($('map'), 112, 112), me = world.f[eye], { k, cx, cz } = mapFit(), X = a => 56 - (a - cx) * k, Y = b => 56 - (b - cz) * k, on = world.isles.find(I => me.st !== 'dead' && (I.hx ? abs(me.x - I.x) < I.hx + 1 && abs(me.z - I.z) < I.hz + 1 : hypot(me.x - I.x, me.z - I.z) < I.r + 1)); // up is the way the arena is seen from above behind Springs
+  const lines = new Set(); for (const p of [...world.pads].sort((a, b) => (world.isles[b.from] === on) - (world.isles[a.from] === on))) { const A = world.isles[p.from], B = world.isles[p.to], key = [p.from, p.to].sort().join(); if (lines.has(key) || !S.padOn(world, p)) continue; lines.add(key); MM.route(x, X(A.x), Y(A.z), X(B.x), Y(B.z), A === on); }
+  for (const I of world.isles) { if (I.state === 'gone') continue; x.beginPath(); if (I.hx) x.roundRect(X(I.x + I.hx), Y(I.z + I.hz), 2 * I.hx * k, 2 * I.hz * k, 2); else { x.arc(X(I.x), Y(I.z), I.r * k, 0, 7); if (I.hole) { x.moveTo(X(I.x) + I.hole * k, Y(I.z)); x.arc(X(I.x), Y(I.z), I.hole * k, 0, 7, true); } } const hot = I.state === 'warn'; MM.floor(x, I === on, hot, clock, calm); if (hot) MM.bang(x, X(I.x), Y(I.z)); }
+  for (const i of world.items) if (i.type === 'orb') MM.orb(x, X(i.x), Y(i.z));
+  for (const f of world.f) if (f.team === me.team && f !== me && f.st !== 'dead') MM.mate(x, X(f.x), Y(f.z), f, mapFace, 6);
+  for (const f of world.f) if (f.team !== me.team && f.st !== 'dead' && hypot(f.x - me.x, f.z - me.z) < 24) MM.foe(x, X(f.x), Y(f.z)); // only the rivals near you
+  if (me.st !== 'dead') MM.you(x, X(me.x), Y(me.z), -camYaw);
 }
 function proj(x, y, z) { V.set(x, y, z).project(cam); return { x: (V.x + 1) * W / 2, y: (1 - V.y) * H / 2, in: V.z < 1 }; }
 function overlay(dt) {
@@ -797,7 +804,7 @@ function overlay(dt) {
     const v = M[f.id], p = proj(v.x, v.y + 2.65 * (f.boss ? max(1.18, sizeOf(f.boss) * 2.2 - 1.42) : 1) + (f.boss === 'orbit' ? .55 : 0), v.z), gone = f.pit && v.y < -1.2, foe = !gone && S.isEnemy(me, f), on = !gone && p.in && p.x > 8 && p.x < W - 8 && p.y > -60 && p.y < H - 8, d = hypot(v.x - mv.x, v.z - mv.z), tint = foe ? '#ff4a3d' : '#3da5ff';
     if (d > 17 || !tower && abs(v.y - mv.y) > 9 || tower && (abs(v.y - mv.y) > 5 || !S.seen(world, me, f) || foe && S.walled(world, me, f))) continue;
     if (on) { // damage over the nearest rivals' heads; numbers never overlap, and squadmates get only a pointer
-      const lock = foe && f.id === lockId, k = clamp(9 / V.set(v.x, v.y, v.z).distanceTo(cam.position), lock ? .9 : .7, 1), px = lock ? clamp(p.x, 62, W - 62) : p.x, py = max((p.x < 200 ? 176 : p.x > W * .62 && W > H ? 74 : p.x > 310 && W > H ? 84 : 122) + (lock ? 16 : 0), p.y), q = lock ? 7 : 5.5, w = (lock ? 28 : 20) * k, h = (lock ? 32 : 20) * k, clear = foe && shown < 5 && !taken.some(([x, y, a, b]) => abs(x - px) < w + a && abs(y - py) < max(h, b)); v.pop = max(0, (v.pop || 0) - dt * 4); c2.save(); c2.translate(px, py); c2.scale(k, k);
+      const lock = foe && f.id === lockId, k = clamp(9 / V.set(v.x, v.y, v.z).distanceTo(cam.position), lock ? .9 : .7, 1), px = lock ? clamp(p.x, 62, W - 62) : p.x, py = max((p.x < 200 ? 176 : W > H && p.x > W - 206 && !tower?.stage ? 140 : p.x > W * .62 && W > H ? 74 : p.x > 310 && W > H ? 84 : 122) + (lock ? 16 : 0), p.y), q = lock ? 7 : 5.5, w = (lock ? 28 : 20) * k, h = (lock ? 32 : 20) * k, clear = foe && shown < 5 && !taken.some(([x, y, a, b]) => abs(x - px) < w + a && abs(y - py) < max(h, b)); v.pop = max(0, (v.pop || 0) - dt * 4); c2.save(); c2.translate(px, py); c2.scale(k, k);
       if (clear) { shown++; taken.push([px, py, w, h]); const s = round(f.dmg) + '%', pop = lock && !calm ? v.pop : 0; if (lock) foeBar(f); c2.save(); c2.translate(pop * (random() - .5) * 6, lock ? -16 : 0); c2.scale(1 + pop * .3, 1 + pop * .3); c2.textAlign = 'center'; c2.font = (lock ? 15 : 12) + 'px "Lilita One",Rubik,sans-serif'; c2.lineWidth = 2; c2.strokeStyle = '#1d1a2ccc'; c2.strokeText(s, 0, -2); c2.fillStyle = heat(f.dmg); c2.fillText(s, 0, -2); c2.restore(); }
       c2.fillStyle = lock ? '#ffd21f' : tint; c2.strokeStyle = '#1d1a2c'; c2.lineWidth = 1.2; c2.beginPath(); c2.moveTo(-q, 9); c2.lineTo(q, 9); c2.lineTo(0, 9 + q * 1.1); c2.closePath(); c2.stroke(); c2.fill(); c2.restore(); }
     else if (foe && !(LIMITS && view) && d < 12 && me.st !== 'dead') { // out of view: the rival's portrait in a bubble pointing their way, red when they attack
@@ -806,7 +813,7 @@ function overlay(dt) {
       c2.beginPath(); c2.arc(0, 0, r, 0, 7); c2.fillStyle = FLAGS[f.flag][1]; c2.fill(); c2.save(); c2.clip(); stamp(c2, f.look, f.flag, [-r, -r, r * 2, r * 2], true, 20, 38, 150); c2.restore(); c2.lineWidth = 3.6; c2.strokeStyle = '#1d1a2c'; c2.stroke(); c2.lineWidth = 2.2; c2.strokeStyle = hot ? '#ff3b30' : '#ffffff'; c2.stroke(); c2.restore(); }
   }
   wayOut(); { const g = tower?.guide?.(world); if (g && !eye && !(g.boss && hypot(g.x - world.f[0].x, g.z - world.f[0].z) < 13)) pointTo(g.x, g.y, g.z, '#ffd21f', .72); } speedLines(dt);
-  c2.textAlign = 'center'; for (let i = floats.length; i--;) { const q = floats[i]; q.t += dt; if (q.t > .6) { floats.splice(i, 1); continue; } const p = proj(q.x, q.y + q.t * 1.6, q.z); if (!p.in) continue; p.x += (q.dx || 0) * (.6 + q.t); const pop = 1 + max(0, .12 - q.t) * 4; c2.save(); c2.translate(p.x, p.y); c2.transform(pop, 0, -.2 * pop, pop, 0, 0); c2.globalAlpha = min(1, (.6 - q.t) * 5); c2.font = `${q.b ? 36 : 23}px "Lilita One",Rubik,sans-serif`; c2.lineWidth = q.b ? 4 : 3; c2.strokeStyle = '#1d1a2c'; c2.strokeText(q.s, 0, 0); c2.fillStyle = q.c; c2.fillText(q.s, 0, 0); c2.restore(); }
+  c2.textAlign = 'center'; for (let i = floats.length; i--;) { const q = floats[i]; q.t += dt; if (q.t > .6) { floats.splice(i, 1); continue; } const p = proj(q.x, q.y + q.t * 1.6, q.z); p.x += (q.dx || 0) * (.6 + q.t); if (!p.in || (W > H ? p.x > W - 196 && p.y < 150 : p.x < 134 && p.y < 245)) continue; /* never over the map */ const pop = 1 + max(0, .12 - q.t) * 4; c2.save(); c2.translate(p.x, p.y); c2.transform(pop, 0, -.2 * pop, pop, 0, 0); c2.globalAlpha = min(1, (.6 - q.t) * 5); c2.font = `${q.b ? 36 : 23}px "Lilita One",Rubik,sans-serif`; c2.lineWidth = q.b ? 4 : 3; c2.strokeStyle = '#1d1a2c'; c2.strokeText(q.s, 0, 0); c2.fillStyle = q.c; c2.fillText(q.s, 0, 0); c2.restore(); }
 }
 /* The rival you are fighting wears a small bar over their head: damage, and lives as dots. It is kept small on purpose, so the fighters stay the thing you look at [owner]. With a Limit Break ready the bar becomes one solid colour that steps through eight, as the player's own Limit bar does; with reduced motion it stays green. */
 const FB = 19; function slab(a, y, h, x1 = a) { c2.beginPath(); c2.moveTo(-a, y); c2.lineTo(x1, y); c2.lineTo(x1 - h * .45, y + h); c2.lineTo(-a, y + h); c2.closePath(); }

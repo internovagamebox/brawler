@@ -1,6 +1,7 @@
 // How Brazil looks and sounds: beach, coloured town, green peak, three drums under golden suns, cable car and carnival float. Sizes and rules come from brazil.js; this file only shows them.
 import * as THREE from 'three';
 import * as S from './sim.js';
+import * as MM from './minimap.js';
 import * as B from './brazil.js';
 import { circle, crag, merge, rays, toonMat, turf } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, floor } = Math, { DRUM, SUN, GUN, ROCK, TOWN, CELL, PEAK } = B;
@@ -92,10 +93,12 @@ export class Show {
   }
   chips() { return []; }
   /* Seen from above, you in the middle, the way you face at the top. The gold dot is where to go. */
-  map(cv, w, eye, yaw) {
-    const x = cv.getContext('2d'), me = w.f[eye], K = 2.1, c = -cos(yaw), s = sin(yaw), P = (a, b) => { const dx = a - me.x, dz = b - me.z; return [88 + (dx * c + dz * s) * K, 88 - (dx * sin(yaw) + dz * cos(yaw)) * K]; }; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 176, 176); x.save(); x.beginPath(); x.arc(88, 88, 86, 0, 7); x.clip(); x.fillStyle = '#1d3a5c66'; x.fillRect(0, 0, 176, 176); x.lineWidth = 2; x.strokeStyle = '#1d1a2c';
-    for (const I of [...w.isles].sort((a, b) => a.y - b.y)) { if (I.state === 'gone' || I.key === 'rock' || I.gun || I.bus !== undefined && I.y < -40) continue; const [a, b] = P(I.x, I.z); if (hypot(a - 88, b - 88) > 86 + 30) continue; x.fillStyle = this.hue(I); x.beginPath(); if (I.hx) { for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) x.lineTo(...P(I.x + q * I.hx, I.z + r * I.hz)); x.closePath(); } else x.arc(a, b, I.r * K, 0, 7); x.stroke(); x.fill(); }
-    for (const f of w.f) if (f.id && f.st !== 'dead' && abs(f.y - me.y) < 9) { const [a, b] = P(f.x, f.z); x.beginPath(); x.arc(a, b, 5, 0, 7); x.stroke(); x.fillStyle = f.team ? '#ff4a3d' : '#3da5ff'; x.fill(); } const T = this.stage.target(w); let [a, b] = P(T.x, T.z); const d = hypot(a - 88, b - 88); if (d > 76) { a = 88 + (a - 88) / d * 76; b = 88 + (b - 88) / d * 76; } x.beginPath(); x.arc(a, b, 7, 0, 7); x.stroke(); x.fillStyle = '#ffd21f'; x.fill(); x.beginPath(); x.moveTo(88, 78); x.lineTo(95, 96); x.lineTo(88, 92); x.lineTo(81, 96); x.closePath(); x.fillStyle = '#fff'; x.stroke(); x.fill(); x.restore(); x.beginPath(); x.arc(88, 88, 86, 0, 7); x.lineWidth = 3; x.strokeStyle = '#ffffffcc'; x.stroke();
+  map(cv, w, eye, yaw, face) { // you in the middle, ahead is up: a stage is a journey, too long to show whole
+    const x = MM.sheet(cv, 112, 112), me = w.f[eye], K = 1.34, c = -cos(yaw), s = sin(yaw), P = (a, b) => { const dx = a - me.x, dz = b - me.z; return [56 + (dx * c + dz * s) * K, 56 - (dx * sin(yaw) + dz * cos(yaw)) * K]; }, on = S.isleAt(w, me.x, me.z, me.y); x.save(); x.beginPath(); x.arc(56, 56, 55, 0, 7); x.clip();
+    for (const I of [...w.isles].sort((a, b) => a.y - b.y)) { if (I.state === 'gone' || I.key === 'rock' || I.gun || I.bus !== undefined && I.y < -40) continue; const [a, b] = P(I.x, I.z); if (hypot(a - 56, b - 56) > 80) continue; x.beginPath(); if (I.hx) { for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) x.lineTo(...P(I.x + q * I.hx, I.z + r * I.hz)); x.closePath(); } else x.arc(a, b, I.r * K, 0, 7); MM.floor(x, I === on, false, 0, true); }
+    for (const f of w.f) if (f !== me && f.st !== 'dead' && abs(f.y - me.y) < 9) { const [a, b] = P(f.x, f.z); if (f.team) MM.foe(x, a, b); else MM.mate(x, a, b, f, face, 6); }
+    const T = this.stage.target(w); let [a, b] = P(T.x, T.z); const d = hypot(a - 56, b - 56), k = d > 46 ? 46 / d : 1; a = 56 + (a - 56) * k; b = 56 + (b - 56) * k; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.2 : 7, q = i * PI / 5; x.lineTo(a + sin(q) * r, b - cos(q) * r); } x.closePath(); x.lineWidth = 3; x.strokeStyle = MM.INK; x.stroke(); x.fillStyle = '#ffd21f'; x.fill(); // the way on: a star, on the rim while it is far
+    MM.you(x, 56, 56, 0, 44); x.restore();
   }
 }
 const { BRAZIL } = B; let styled = 0;

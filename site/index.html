@@ -61,11 +61,11 @@ h1,h2,.big{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height
 .chip b{font-weight:400;font-size:20px;-webkit-text-stroke-width:0;text-shadow:0 1px 2px #0b0a16}.chip svg{width:19px;height:19px}.chip em,.chip em svg{display:block;width:24px;height:24px}.chip>i{width:15px;height:15px;border-radius:50%;border:2px solid #fff}
 .mate{padding:0 9px 0 3px}.mate canvas{position:static;width:23px;height:23px;border-radius:50%;border:1.25px solid #a9d8ff}.mate.out{opacity:.6}.mate b{font-size:17px}
 #mates{position:absolute;left:calc(10px + var(--l));top:calc(8px + var(--t) + 96px*var(--z,1));display:flex;gap:8px}
-#map{left:calc(8px + var(--l));top:calc(8px + var(--t) + 96px*var(--z,1) + 36px);right:auto;bottom:auto;width:96px;height:96px}
+#map{left:auto;right:calc(66px + var(--r));top:calc(8px + var(--t));bottom:auto;width:112px;height:112px;border-radius:14px;background:#17152ba6;box-shadow:inset 0 0 0 1.5px #ffffff73,0 2px 6px #0b0a1666}
 #gear{position:absolute;left:0;right:0;bottom:calc(12px + var(--b));display:flex;gap:8px;justify-content:center}
 #watching{position:absolute;left:0;right:0;bottom:calc(16px + var(--b));text-align:center;font-size:20px;-webkit-text-stroke:2.5px var(--line);paint-order:stroke fill}
 #tuneB{position:absolute;right:calc(10px + var(--r));top:calc(10px + var(--t));width:46px;height:44px;pointer-events:auto;padding:0;border-radius:12px;background:linear-gradient(#37324eb8,#1f1c30c4);border:1.25px solid var(--cream);box-shadow:0 2px 6px #0b0a1666;display:grid;place-items:center}#tuneB svg{width:22px;height:22px}
-.tall #clock{left:auto;right:calc(64px + var(--r));transform:none}.tall #map{top:calc(8px + var(--t) + 100px*var(--z,1) + 38px)}.tall #gear,.tall #watching{bottom:calc(250px + var(--b))}
+.tall #clock{left:auto;right:calc(64px + var(--r));transform:none}.tall #map{left:calc(8px + var(--l));right:auto;top:calc(8px + var(--t) + 100px*var(--z,1) + 38px)}.tall #gear,.tall #watching{bottom:calc(250px + var(--b))}
 #fps{position:absolute;top:calc(58px + var(--t));right:calc(12px + var(--r));color:#fff;font-size:13px;text-shadow:0 1px 2px #000}
 #toast{position:absolute;top:30%;left:0;right:0;text-align:center;color:#fff;font-size:46px;-webkit-text-stroke-width:5px;filter:drop-shadow(0 3px 4px #0b0a1699);opacity:0;transform:scale(1.5);transition:opacity .15s,transform .15s cubic-bezier(.2,1.6,.5,1);padding:0 12px}
 #toast.on{opacity:1;transform:none}#toast.gold{color:#ffd21f;font-size:54px}#toast.warn{color:#ff6a55;font-size:38px}#toast.small{font-size:27px;-webkit-text-stroke-width:3.5px;top:27%}#toast.count{font-size:104px;-webkit-text-stroke-width:7px}
@@ -127,7 +127,7 @@ h1,h2,.big{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height
 <div id="hud" hidden>
   <div id="mine" class="fp"><div class="wing0"></div><div class="wing"></div><div class="bars"><div class="bar li"><span><span><i></i></span></span></div><svg class="lx" aria-hidden="true"><use href="#i-limit"/></svg><div class="bar dm"><span><span><i></i></span></span></div></div><div class="ring"></div><canvas class="face" width="256" height="256"></canvas><canvas class="face hurt" width="256" height="256"></canvas><div class="who"><canvas class="fl" width="48" height="32"></canvas><em></em></div><div class="num"><i></i><small></small></div><div class="lives"></div></div>
   <div id="clock"><div id="time" role="timer"></div><div class="chips"><span class="chip" title="Fighters left"><svg aria-hidden="true"><use href="#i-people"/></svg><b id="left"></b></span><span class="chip" title="Your KOs"><svg aria-hidden="true"><use href="#i-ko"/></svg><b id="kos"></b></span></div></div>
-  <div id="mates"></div><canvas id="map" width="176" height="176" aria-label="Map"></canvas>
+  <div id="mates"></div><canvas id="map" width="252" height="252" aria-label="Map"></canvas>
   <button id="tuneB" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path fill="#fff" d="M4 3h6v18H4zM14 3h6v18h-6z"/></svg></button>
   <div id="fps" hidden></div>
   <div id="say" class="sr" role="status"></div><div id="toast" class="big"></div>
