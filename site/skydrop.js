@@ -29,7 +29,7 @@ export class SkyDrop {
   /* The fighter as they should be drawn right now. */
   of(f, v) {
     const q = this.from.get(f.id); if (!q) return f; const g = this.face[f.id], h = this.high(f.id), d = h * q.s, down = this.t - q.late - DROP.fall, w = q.side * 3.4 * smooth(h / 16), a = this.me.yaw;
-    Object.defineProperties(g, Object.fromEntries(Object.entries({ x: f.x + sin(q.a) * d + cos(a) * w + sin(a) * abs(w) * 1.1, y: f.y + h, z: f.z + cos(q.a) * d - sin(a) * w + cos(a) * abs(w) * 1.1, grounded: h <= 0, vx: 0, vz: 0, vy: h > 0 ? -24 : 0, glide: 0, jumps: 1, inv: 0, st: 'free', plunge: h > 0 ? (h < 9 ? 2 : 1) : down < DROP.land * .75 ? 3 : 0 }).map(([k, value]) => [k, { value, writable: true, configurable: true }])));
+    Object.defineProperties(g, Object.fromEntries(Object.entries({ x: f.x + sin(q.a) * d + cos(a) * w + sin(a) * abs(w) * 1.1, y: f.y + h, z: f.z + cos(q.a) * d - sin(a) * w + cos(a) * abs(w) * 1.1, grounded: h <= 0, vx: 0, vz: 0, vy: h > 0 ? -24 : 0, glide: 0, jumps: 1, inv: 0, st: 'free', plunge: h > 0 ? (h < 17 ? 2 : 1) : down < DROP.land * .75 ? 3 : 0 }).map(([k, value]) => [k, { value, writable: true, configurable: true }])));
     Object.assign(v, { px: g.x, py: g.y, pz: g.z }); return g;
   }
   tick(dt) {
