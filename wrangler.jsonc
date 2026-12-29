@@ -1,0 +1,11 @@
+// Cloudflare reads this file to run the game with real players: the page itself, and one small server per arena.
+{
+  "name": "brawler",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist-online", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "ARENA", "class_name": "ArenaRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ArenaRoom"] }],
+  "build": { "command": "node tools/build.mjs dist-online online" },
+  "observability": { "enabled": true }
+}

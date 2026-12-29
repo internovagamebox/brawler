@@ -1,4 +1,4 @@
-// Builds the website: node tools/build.mjs [folder, dist unless named]. The code is joined and shrunk, arenas stay in files of their own, and every file is named after what is in it,
+// Builds the website: node tools/build.mjs [folder, dist unless named] [online: for the match server]. The code is joined and shrunk, arenas stay in files of their own, and every file is named after what is in it,
 // so a phone can keep it for good and an update only fetches what changed. Prints what the first visit downloads.
 import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { createHash } from 'crypto'; import { createRequire } from 'module'; const { build } = createRequire(import.meta.url)('esbuild');
 const OUT = process.argv[2] || 'dist', F = OUT + '/f', FILES = {}, once = (s, a, b) => { if (s.split(a).length !== 2) throw Error('changed: ' + a); return s.replace(a, () => b); };
@@ -11,4 +11,5 @@ const r = await build({ entryPoints: ['site/game.js'], bundle: true, splitting: 
 const O = r.metafile.outputs, entry = Object.keys(O).find(k => O[k].entryPoint === 'site/game.js'), first = [], walk = k => { if (first.includes(k)) return; first.push(k); for (const i of O[k].imports) if (i.kind === 'import-statement') walk(i.path); }; walk(entry); const rel = k => 'f/' + path.basename(k);
 let h = fs.readFileSync('site/index.html', 'utf8'); for (const f of ['lilita', 'rubik', 'rubik-bold']) h = once(h, `fonts/${f}.woff2`, 'f/' + FILES[`fonts/${f}.woff2`]);
 h = h.replace(/<script type="importmap">.*?<\/script>\n/, ''); h = once(h, '<script type="module" src="game.js"></script>', `<script type="module" src="${rel(entry)}"></script>`); h = once(h, '</title>', '</title>' + first.map(k => `<link rel="modulepreload" href="${rel(k)}">`).join(''));
+if (process.argv[3] === 'online') { h = once(h, '<html ', '<html data-online '); fs.writeFileSync(OUT + '/_headers', '/f/*\n  Cache-Control: public, max-age=31536000, immutable\n'); }
 fs.writeFileSync(OUT + '/index.html', h); const gz = f => zlib.gzipSync(fs.readFileSync(f)).length; console.log('code for the first screen', first.reduce((a, k) => a + gz(k), 0) / 1e3 | 0, 'KB,', first.length, 'files; page', gz(OUT + '/index.html') / 1e3 | 0, 'KB; everything', fs.readdirSync(F).reduce((a, f) => a + fs.statSync(F + '/' + f).size, 0) / 1e6 | 0, 'MB in', fs.readdirSync(F).length, 'files');

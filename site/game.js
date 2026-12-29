@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { Lobby, ROOM, readCode } from './rooms.js';
+import { Lobby, ROOM, readCode } from './rooms.js'; import { Net, LINE } from './net.js';
 import { LIGHT, laserSword } from './blade.js'; import { arrive, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -76,7 +76,7 @@ const rigRules = { of: S.kitFor, atk: 1, every: S.LIMIT.every, dodgeTime: S.RULE
 const ENERGY = { me: '#c8f03c', tarn: '#2ff0b8', sable: '#b684ff', rook: '#ffa12b', juno: '#ff5fae', zuma: '#ffd21f', freya: '#6fdcff', oyama: '#ff4a3a', orbit: '#6fa8ff', vento: '#38e07a', trueno: '#4fa0ff', nefra: '#ffc93c', sterling: '#54e0b0' }, ENERGY_C = Object.fromEntries(Object.entries(ENERGY).map(([k, c]) => [k, new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255))])); // each hero's colour when they charge
 const LASER = '#ff2f4f';
 function makeFighter(f, isMe) {
-  const [, c1, c2] = FLAGS[f.flag], rig = new Rig(f.look, c1, c2, flagImg[f.flag], f.boss || isBoss(f.look) ? { cape: false } : f.fit !== undefined ? { cape: false, fit: f.fit } : isMe ? career.dress(f.look) : { cape: f.champion, fit: tower && SHOWS[placeNow]?.wear }); if (f.champ && !isMe) ({ gi: blackBelt, guard: captain, flight: commander })[rig.fit]?.(rig.mat.uniforms.pal.value); rig.blades = { laser: laserSword }; rig.plain = isBoss(f.look) && !f.boss; scene.add(rig.root, rig.capeMesh);
+  const [, c1, c2] = FLAGS[f.flag], rig = new Rig(f.look, c1, c2, flagImg[f.flag], f.boss || isBoss(f.look) ? { cape: false } : f.fit !== undefined || f.cape ? { cape: !!f.cape, fit: f.fit || '' } : isMe ? career.dress(f.look) : { cape: f.champion, fit: tower && SHOWS[placeNow]?.wear }); if (f.champ && !isMe) ({ gi: blackBelt, guard: captain, flight: commander })[rig.fit]?.(rig.mat.uniforms.pal.value); rig.blades = { laser: laserSword }; rig.plain = isBoss(f.look) && !f.boss; scene.add(rig.root, rig.capeMesh);
   const ring = mesh(RING, new THREE.MeshBasicMaterial({ color: isMe ? '#ffffff' : '#ff3b30', transparent: true, opacity: isMe ? .95 : .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.renderOrder = 2;
   const bubble = mesh(SPH, bubbleMat('#35a4ff')), wall = mesh(SPH, bubbleMat(isMe ? '#4fd0ff' : '#ff6a5a')), aura = mesh(CARD, auraMat()), heat = mesh(CARD, auraMat()); aura.frustumCulled = heat.frustumCulled = false; wall.material.uniforms.front.value = 1; heat.material.uniforms.c.value.set(1, .22, .12); for (const o of [bubble, wall, aura, heat]) { o.renderOrder = 3; o.visible = false; }
   return { rig, root: rig.root, ring, bubble, wall, aura, heat, yaw: f.yaw, px: f.x, py: f.y, pz: f.z, x: f.x, y: f.y, z: f.z, hold: 0, catch: 0, flash: 0, smoke: 0, wallK: 0 };
@@ -392,7 +392,7 @@ function snd(name, vol, src, rate, wait) { // src: the fighter making it, or not
 
 /* ---------- input ---------- */
 const keys = {}, press = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0, moved: 0, rest: 0 }; let atkDown = -1, atkHeavy = false, guardOn = false, lockId = -1, pitch = 0, jumpHeld = false, glideTips = 0;
-const playing = () => mode === 'play', IDLE = ['menu', 'lobby', 'shop', 'tour', 'maker'], idle = () => IDLE.includes(mode), paused = () => mode === 'tune' || mode === 'lost';
+const playing = () => mode === 'play', IDLE = ['menu', 'lobby', 'shop', 'tour', 'maker'], idle = () => IDLE.includes(mode), paused = () => mode === 'tune' && !net?.playing || mode === 'lost';
 const atkPress = () => { if (atkDown < 0) { atkDown = 0; atkHeavy = false; } }, atkRelease = () => { if (atkDown >= 0 && !atkHeavy) press.light = 1; atkDown = -1; };
 const KEYS = { a: 'A', s: 'guard', d: 'swap', f: 'limit', ' ': 'jump' }, keyOf = e => KEYS[e.key.toLowerCase()]; // by the letter printed on the key, so other keyboard layouts match the labels
 addEventListener('keydown', e => { if (e.code === 'Escape' && mode === 'maker') return creator.shut(false); if (e.code === 'Escape' && (mode === 'shop' || mode === 'tour')) return career.escape(mode); if (e.code === 'Escape' && (playing() || mode === 'tune')) return mode === 'tune' ? closeTune() : openTune(); if (!playing()) return; keys[e.code] = 1; const k = keyOf(e); if (k || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat || !k) return; k === 'A' ? atkPress() : k === 'guard' ? guardOn = true : k === 'swap' ? swapTarget() : press[k] = 1; });
@@ -439,12 +439,12 @@ const setup = (demo, crew, how) => { if (demo) { const k = starKey(); if (!star 
   if (STAGE && tower && tower === shows[STAGE]) { const { R, home } = SHOWS[STAGE]; F.length = 0; F.push(...R.lineup(pick.flag, pick.flag === home || home === 'en' && pick.flag === 'gb' ? 'us' : home)); how = { stage: { ...R[STAGE.toUpperCase()], blade: tower.blade || '' }, drops: false, ...how }; }
   const alone = demo && !have(RIVALS); if (alone) F.length = 1; // the heroes in the background join once they have arrived
   world = S.createWorld({ fighters: F, tune: T, endless: demo || !how?.stage && (m === 'train' || m === 'tower'), map: tower ? 'tower' : 'arena', timeline: !!crew, orbs: m === 'train' || STAGE || LIMITS || how?.drops === false ? null : {}, ...how }); rigRules.ten = { ...S.TEN, of: S.tenOf }; eye = 0; said = 9; world.events.length = 0;
-  const cast = LOOKS.filter(l => l !== pick.look); world.f.forEach(f => { f.champion = !!F[f.id].champion; if (F[f.id].hero) f.fit = F[f.id].fit; f.look = F[f.id].hero || (f.boss ? f.boss : f.id ? f.team ? LOOKS[(f.id * 7 + f.team * 3) % 4] : cast[f.id - 1] || cast[0] : pick.look); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
+  const cast = LOOKS.filter(l => l !== pick.look); world.f.forEach(f => { f.champion = !!F[f.id].champion; if (F[f.id].hero) { f.fit = F[f.id].fit; f.cape = F[f.id].cape; } f.look = F[f.id].hero || (f.boss ? f.boss : f.id ? f.team ? LOOKS[(f.id * 7 + f.team * 3) % 4] : cast[f.id - 1] || cast[0] : pick.look); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
   lockId = -1; lockHold = 0; floats = []; acc = 0; pitch = 0; const p = world.f[0]; camYaw = p.yaw; camP.set(p.x - sin(camYaw) * 9, p.y + 5, p.z - cos(camYaw) * 9);
   if (!demo) buildPanels();
 };
 function start(crew, how) {
-  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); audioOn(); endT = lostT = 0; clearInput(); setup(false, crew, how); show('play'); if (!world.stage && !world.f.some(f => f.id && f.boss)) toast('Fight!', .9); snd('fight', 1); music.play(''); music.play('battle'); music.ahead('victory', ...(world.stage ? [] : ['final'])); if (!world.stage && !trial) meet(world.f.find(f => f.id && f.boss), () => { toast('Fight!', .9); snd('fight', 1); }); }
+  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); audioOn(); endT = lostT = nextT = 0; clearInput(); setup(false, crew, how); if (net?.playing) net.begin(world); show('play'); if (!world.stage && !world.f.some(f => f.id && f.boss)) toast('Fight!', .9); snd('fight', 1); music.play(''); music.play('battle'); music.ahead('victory', ...(world.stage ? [] : ['final'])); if (!world.stage && !trial) meet(world.f.find(f => f.id && f.boss), () => { toast('Fight!', .9); snd('fight', 1); }); }
 /* The boss's name card, just before that fight: everything holds still, then the fight goes on from the same moment. In Japan the thief makes way for Oyama here. */
 let meeting = null, card = null;
 function meet(f, then) {
@@ -479,7 +479,7 @@ function lookAhead() {
 }
 /* ---------- arenas ---------- */
 /* This page has no match server yet, so the lobby runs here and simulated players fill it. Online, the server runs the same rooms.js. */
-const ONLINE = false, ME = 'me', lobby = new Lobby({ rng: random }); let room = null, crowdT = 0, crowdN = 0, listT = 0, nextT = 0, link = readCode(location.search);
+const ONLINE = document.documentElement.dataset.online !== undefined, ME = 'me', lobby = new Lobby({ rng: random }); let room = null, net = null, crowdT = 0, crowdN = 0, listT = 0, nextT = 0, link = readCode(location.search);
 const crowd = new Map();
 function lobbyTick(dt) {
   lobby.tick(dt);
@@ -489,6 +489,21 @@ function lobbyTick(dt) {
 }
 for (let i = 0; i < 120; i++) lobbyTick(.5); // so the list already has arenas in it
 { const f = new URLSearchParams(location.search).get('flag'); if (link) { if (FLAGS[f]?.at >= 0) { pick.flag = f; pick.chosen = true; } $('invite').hidden = false; $('invite').textContent = 'You are invited to arena ' + link; } }
+/* ---------- two real players [owner, Dec 29, 2026] ----------
+   Only in the build made for the match server (tools/build.mjs … online). Each code is one arena on the server; both phones open it with the same link. */
+const seatKey = (() => { const make = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); try { return sessionStorage.seat ||= make(); } catch { return make(); } })(), knownLook = l => made(l) ? !!read(l) : typeof l === 'string' && Object.hasOwn(HERO, l);
+function goOnline(code) {
+  audioOn(); music.ahead('battle'); net?.close(); link = ''; $('invite').hidden = true; openRooms(false); $('lobNote').textContent = ''; const mine = new Net({ url: location.origin.replace(/^http/, 'ws') + '/arena/' + code, key: seatKey, hi: () => { const d = career.dress(); return { flag: pick.flag, look: pick.look, fit: d.fit || '', cape: d.cape ? 1 : 0 }; }, on: { room: r => mine === net && netRoom(r), go: crew => { if (mine !== net) return; for (const c of crew) { if (c.hero && !knownLook(c.hero)) { c.hero = LOOKS[0]; delete c.fit; } if (c.flag !== 'bot' && !FLAGS[c.flag]) c.flag = 'us'; if (made(c.hero)) enlist(c.hero); } start(crew, { tune: { ...S.DEFAULT_TUNE } }); }, lost: () => drawLine(), back: () => drawLine(), end: why => { if (mine !== net) return; goHome(); $('invite').hidden = false; $('invite').textContent = why === 'full' ? 'That arena already has two players.' : why === 'moved' ? 'This arena is open in another window.' : 'The connection was lost. Tap Fight a friend to start again.'; } } }); net = mine;
+  room = { id: 0, code, net: 1, phase: 'gathering', squads: [{ flag: pick.flag, players: [ME] }, { flag: '', players: [] }] }; if (mode !== 'lobby') { clearInput(); endT = 0; } show('lobby'); drawLobby(); music.play('menu');
+}
+function netRoom(r) {
+  const fresh = room.id !== r.n || room.net < 2; Object.assign(room, { id: r.n, net: 2, phase: r.phase === 'fight' ? 'fighting' : 'gathering', left: r.left, squads: [0, 1].map(i => { const p = i ? r.players.find(q => q.id !== r.you) : r.players.find(q => q.id === r.you); return { flag: p ? FLAGS[p.flag] ? p.flag : 'us' : '', players: p ? [i ? 'friend' : ME] : [], here: p?.here }; }) }); if (r.phase === 'fight') return;
+  const at = placeOf(room); if (fresh && have([placePack(at)])) { nextT = 0; goTo(at); setup(true); show('lobby'); }
+  const friend = r.players.find(q => q.id !== r.you), P = [placePack(at), fightPacks(), friend && knownLook(friend.look) ? packsFor(friend.look, friend.fit || '') : [], friend && FLAGS[friend.flag] ? flagPack(friend.flag) : []], n = net; if (friend && made(friend.look) && knownLook(friend.look)) enlist(friend.look);
+  need(P).then(() => { if (net !== n || room?.id !== r.n) return; if (placeNow !== at) { goTo(at); setup(true); if (mode === 'lobby') show('lobby'); } n.say({ t: 'ready', n: r.n }); }, () => { if (net === n) { $('lobNote').textContent = 'The arena did not load. Check your connection, then leave and come back.'; } });
+}
+/* A small counter of how long your moves take to reach the server and come back. */
+function drawLine() { const o = $('line'), on = net?.playing && mode === 'play'; o.hidden = !on; if (!on) return; const t = net.lostAt ? 'Reconnecting…' : round(net.lag) + ' ms'; if (o.textContent !== t) o.textContent = t; o.className = net.lostAt || net.lag > LINE.slow ? 'slow' : ''; }
 function goIn(how = {}) {
   audioOn(); music.ahead('battle'); const { room: r, note } = lobby.enter(ME, { flag: pick.flag, ...how }); enterRoom(r, note);
 }
@@ -505,8 +520,12 @@ function drop() {
 const placeOf = r => ['day', 'night', 'tower'][r.id % 3]; // arenas take turns, so staying on shows all three
 let beep = 9;
 function drawLobby() {
-  const n = lobby.count(room), s = max(0, room.startsAt - lobby.t); if (s < 3 && ceil(s) !== beep && s > 0) snd('tick', 1, null, ceil(s) === 1 ? 1.3 : 1); beep = ceil(s); $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = n; $('wait').firstChild.style.transform = `scaleX(${s / ROOM.gather})`; const say = 'Starts in ' + ceil(s) + (ceil(s) === 1 ? ' second' : ' seconds') + ', or as soon as it fills. Bots take empty places.'; if ($('lobS').textContent !== say) $('lobS').textContent = say;
-  const key = room.squads.map(q => q.flag + q.players.length).join(); if ($('squads').dataset.k === room.id + key) return; $('squads').dataset.k = room.id + key;
+  if (room.net) { const s = ceil(room.left || 0), two = room.squads[1].players.length, say = s ? `Starts in ${s}` : two ? 'Getting the arena ready' : 'Waiting for your friend. Send them the link.'; if (s && s !== beep && s < 4) snd('tick', 1, null, s === 1 ? 1.3 : 1); beep = s; $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = 1 + two; $('lobOf').textContent = ' of 2'; $('wait').firstChild.style.transform = `scaleX(${s ? s / 4 : two ? 1 : 0})`; if ($('lobS').textContent !== say) $('lobS').textContent = say; $('inviteB').hidden = two > 0; return drawSquads(); }
+  $('lobOf').textContent = ' of 24'; $('inviteB').hidden = false; const n = lobby.count(room), s = max(0, room.startsAt - lobby.t); if (s < 3 && ceil(s) !== beep && s > 0) snd('tick', 1, null, ceil(s) === 1 ? 1.3 : 1); beep = ceil(s); $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = n; $('wait').firstChild.style.transform = `scaleX(${s / ROOM.gather})`; const say = 'Starts in ' + ceil(s) + (ceil(s) === 1 ? ' second' : ' seconds') + ', or as soon as it fills. Bots take empty places.'; if ($('lobS').textContent !== say) $('lobS').textContent = say;
+  drawSquads();
+}
+function drawSquads() {
+  const key = room.code + room.squads.map(q => q.flag + q.players.length).join(); if ($('squads').dataset.k === room.id + key) return; $('squads').dataset.k = room.id + key;
   $('squads').replaceChildren(...room.squads.map(q => { const d = document.createElement('div'), mine = q.players.includes(ME); d.className = 'sq' + (q.flag ? mine ? ' mine' : '' : ' none'); if (!q.flag) { d.textContent = 'Open'; return d; }
     const i = document.createElement('i'), t = document.createElement('span'), p = document.createElement('div'); i.className = 'f'; sprite(i, q.flag); t.textContent = FLAGS[q.flag][0]; p.className = 'pips'; p.setAttribute('aria-label', q.players.length + ' of 3'); for (let k = 0; k < 3; k++) { const b = document.createElement('b'); b.className = q.players[k] === ME ? 'me' : q.players[k] ? 'on' : ''; p.append(b); } d.append(i, t, p); return d; }));
 }
@@ -519,11 +538,11 @@ function drawRooms() {
   $('noRooms').hidden = rows.length > 0;
 }
 async function invite() {
-  if (!ONLINE) return $('lobNote').textContent = 'Friends can join by link once the game is online. This arena’s code would be ' + room.code + '.';
-  const url = location.origin + location.pathname + '?room=' + lobby.share(ME) + '&flag=' + pick.flag, text = FLAGS[pick.flag][0] + ' needs fighters. Join my arena.';
+  if (!room.net) return $('lobNote').textContent = 'Friends can join by link once the game is online. This arena’s code would be ' + room.code + '.';
+  const url = location.origin + location.pathname + '?room=' + room.code, text = 'Fight me in my arena.';
   try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); $('lobNote').textContent = 'Link copied.'; } } catch (e) { if (e.name !== 'AbortError') $('lobNote').textContent = url; }
 }
-function goNext(out) { const { room: r, note } = lobby.next(ME, pick.flag, out); nextT = 0; enterRoom(r, note); }
+function goNext(out) { if (net) { nextT = 0; net.say({ t: 'again' }); clearInput(); goTo(placeNow); setup(true); show('lobby'); return drawLobby(); } const { room: r, note } = lobby.next(ME, pick.flag, out); nextT = 0; enterRoom(r, note); }
 /* How to play is a short lesson in the arena, not a page to read */
 const LESSON = [...LOOKS.flatMap((k, i) => i === (7 + 3) % 4 ? [k, 'face-' + k] : []), ...GEAR.map(k => 'gear-' + k)]; // the one rival it uses
 function startLesson(first) {
@@ -538,7 +557,7 @@ async function startMoves() {
   learn = new Practice(lessonSet({ start: 0, weapon: 'none', outro: 'Now use them in a match.', finished: () => { clearInput(); pick.pro = true; save(); markLessons(); }, quit: () => { quit(); goHome(); }, spar: () => { quit(); goIn({}); } }));
 }
 const markLessons = () => { $('howB').classList.toggle('new', !pick.learned); $('moreB').classList.toggle('new', pick.learned && !pick.pro); };
-function goHome() { if (meeting) { meeting = null; card.shut(); } career.trip = null; career.tryOn = null; if (trial?.over) return trial.home(); if (STAGE) { clearInput(); setup(false); show('view'); music.play(''); return tower.home(); } if (SPIRE) { clearInput(); setup(false); show('view'); music.play(''); return tower.open(true); } if (trial) return trial.home(); learn?.close?.(); learn = null; lobby.leave(ME); room = null; endT = nextT = 0; clearInput(); goTo('day'); setup(true); show('menu'); music.play('menu'); }
+function goHome() { if (meeting) { meeting = null; card.shut(); } career.trip = null; career.tryOn = null; if (trial?.over) return trial.home(); if (STAGE) { clearInput(); setup(false); show('view'); music.play(''); return tower.home(); } if (SPIRE) { clearInput(); setup(false); show('view'); music.play(''); return tower.open(true); } if (trial) return trial.home(); learn?.close?.(); learn = null; net?.close(); net = null; drawLine(); lobby.leave(ME); room = null; endT = nextT = 0; clearInput(); goTo('day'); setup(true); show('menu'); music.play('menu'); }
 function show(m) { mode = m; hush(m === 'play' && LAZY); if (window.ready && LAZY) lookAhead(); for (const k in shows) shows[k].box.style.visibility = m === 'play' || m === 'tune' ? '' : 'hidden'; $('menu').hidden = m !== 'menu'; $('hud').hidden = IDLE.includes(m) || m === 'end' || m === 'cheer' || m === 'view'; $('cheer').hidden = m !== 'cheer'; $('end').hidden = m !== 'end' || !!career.trip; $('won').hidden = m !== 'end' || !career.trip; $('shop').hidden = m !== 'shop'; $('maker').hidden = m !== 'maker'; $('tour').hidden = m !== 'tour'; $('lost').hidden = m !== 'lost'; $('trySome').hidden = !!career.trip; $('lobby').hidden = m !== 'lobby'; $('tune').hidden = m !== 'tune'; $('pad').hidden = m !== 'play'; if (m === 'play') layout(); }
 if (!document.documentElement.dataset.view) music.play('menu'); // the home menu's own theme: browsers allow sound from the first tap or key, and it plays on through the waiting room
 addEventListener('keydown', () => audioOn(), { once: true });
@@ -570,7 +589,7 @@ function cheerTick(dt) {
 const blankO = new THREE.Object3D(); $('cheer').addEventListener('pointerup', () => { if (mode === 'cheer' && cheerT > .8) finish(); }); addEventListener('keydown', e => { if (mode === 'cheer' && cheerT > .8 && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); finish(); } });
 function finish() {
   if (trial?.over) return trial.over(); if (career.trip) { clearInput(); show('end'); return career.won(world.f[0].lives, world); } if (STAGE) { clearInput(); const w = world; cheerT = 0; setup(false); show('view'); music.play(''); return tower.result(w); }
-  const me = world.f[0], win = world.winner === 0, place = world.places.indexOf(0) + 1; clearInput(); show('end'); if (room) { lobby.finish(room); nextT = ROOM.next + .99; }
+  const me = world.f[0], win = world.winner === 0, place = world.places.indexOf(0) + 1; clearInput(); show('end'); if (room) { if (!net) lobby.finish(room); nextT = ROOM.next + .99; }
   const flagOf = squadFlag, name = squadName; $('endP').textContent = place ? nth(place) : ''; $('endP').className = place === 1 ? 'first' : ''; $('endT').textContent = wonSay();
   $('endY').textContent = `You: ${me.kos} ${me.kos === 1 ? 'KO' : 'KOs'}, ${round(me.dealt)} damage, ${me.falls} ${me.falls === 1 ? 'fall' : 'falls'}`;
   const t = $('endS'); t.innerHTML = '<tr><th></th><th>Squad</th><th>KOs</th><th>Damage</th></tr>'; world.places.forEach((team, i) => { const r = t.insertRow(), q = world.f.filter(f => f.team === team); if (!team) r.className = 'you'; r.insertCell().textContent = i + 1; const c = r.insertCell(), fl = document.createElement('i'); if (flagOf(team) !== 'bot') sprite(fl, flagOf(team)); c.append(fl, name(team) + (team ? '' : ' (you)')); r.insertCell().textContent = sum(q, 'kos'); r.insertCell().textContent = round(sum(q, 'dealt')); });
@@ -856,18 +875,18 @@ export function frame(dt) {
   if (resizeNext) { resizeNext = false; resizeGL(); } // a new size wipes the picture, so it is always set just before drawing
   clock += dt; const inp = mode === 'play' ? readInput(dt) : { x: 0, y: 0 }; go = mode === 'play' ? course(dt, inp) : STAY;
   if (!crowded && (mode === 'menu' || mode === 'lobby') && have(RIVALS)) setup(true);
-  if (!paused()) { lobbyTick(dt); if (mode === 'lobby') { drawLobby(); if (room.phase !== 'gathering' && $('hold').hidden) drop(); } if (!$('rooms').hidden && (listT -= dt) < 0) { listT = .3; drawRooms(); } if (nextT > 0 && mode === 'end') { nextT -= dt; $('again').textContent = 'Next arena in ' + max(0, floor(nextT)); if (nextT <= 0) goNext(); } const outNow = room && mode === 'play' && !world.over && world.f[0].st === 'dead' && !world.f[0].lives; $('leaveNow').hidden = !outNow; $('watching').hidden = !(outNow && eye); }
+  if (!paused()) { if (!net) lobbyTick(dt); drawLine(); if (mode === 'lobby') { drawLobby(); if (!net && room.phase !== 'gathering' && $('hold').hidden) drop(); } if (!$('rooms').hidden && (listT -= dt) < 0) { listT = .3; drawRooms(); } if (nextT > 0 && mode === 'end') { nextT -= dt; $('again').textContent = 'Next arena in ' + max(0, floor(nextT)); if (nextT <= 0) goNext(); } const outNow = room && mode === 'play' && !world.over && world.f[0].st === 'dead' && !world.f[0].lives; $('leaveNow').hidden = !outNow || !!net; $('watching').hidden = !(outNow && eye); }
   if (!paused()) {
     acc = min(acc + dt, .1);
-    if (cheerT || meeting || mode === 'maker') acc = 0; // the stage is empty and still while a character is being made
+    const live = net?.playing && net.world === world && !cheerT && net; if (live) live.frame(dt); if (cheerT || meeting || mode === 'maker') acc = 0; // the stage is empty and still while a character is being made
     while (acc >= S.DT) {
       acc -= S.DT; world.f.forEach((f, i) => { M[i].px = f.x; M[i].py = f.y; M[i].pz = f.z; });
       const me = world.f[0]; me.wind = atkDown > .06 && me.st === 'free';
-      S.step(world, mode === 'play' ? { 0: { mx: go.mx, mz: go.mz, light: press.light, heavy: press.heavy, charge: atkDown >= 0 && atkHeavy ? 1 : 0, jump: press.jump, hold: jumpHeld || !!keys.Space, limit: press.limit, guard: guardOn, target: lockId }, 1: learn && !learn.end ? learn.rival() : {} } : view ? { 0: view.input(world), 1: view.rival?.() || {} } : {});
+      const step = live ? (w, i) => live.tick(i[0] || {}) : S.step; step(world, mode === 'play' ? { 0: { mx: go.mx, mz: go.mz, light: press.light, heavy: press.heavy, charge: atkDown >= 0 && atkHeavy ? 1 : 0, jump: press.jump, hold: jumpHeld || !!keys.Space, limit: press.limit, guard: guardOn, target: lockId }, 1: learn && !learn.end ? learn.rival() : {} } : view ? { 0: view.input(world), 1: view.rival?.() || {} } : {});
       press.light = press.heavy = press.jump = press.limit = 0;
       events();
     }
-    if (!cheerT) watch(); sortFighters(); world.f.forEach((f, i) => pose(M[i], f, dt, acc / S.DT)); crowdDone(); items(dt); shotsFx(dt); fx.tick(dt, cam); starTick(dt); if (mode === 'play') learn?.tick?.(dt); cheerT ? cheerTick(dt) : camera(dt, inp); trap.tick(world, clock, dt, camYaw, cam.position); perils?.tick(world, clock, dt, cam.position); tower?.tick(dt, clock, world, M, eye, cam); { const k = idle() || cheerT || world.f[0].st === 'dead' ? 0 : trap.alert(world, S.isleAt(world, M[eye].x, M[eye].z, M[eye].y), clock), o = k.toFixed(2); if (o !== alertK) { alertK = o; $('alert').style.opacity = o; } } stageTick(clock, calm, world, dt, idle() || cheerT ? 0 : M[eye].x, idle() || cheerT ? 0 : M[eye].z, tower ? idle() ? 16 : cheerT ? cheerY : M[eye].y : 0); trouble(dt); if (!idle() && !cheerT) hud(dt); if (endT > 0 && (endT -= dt) <= 0) celebrate(); if (lostT > 0 && (lostT -= dt) <= 0 && mode === 'play') { clearInput(); if (STAGE) finish(); else if (career.trip) career.lost(world); }
+    if (!cheerT) watch(); if (live) { live.ease(dt); live.shift(M, 1); } sortFighters(); world.f.forEach((f, i) => pose(M[i], f, dt, acc / S.DT)); if (live) live.shift(M, -1); crowdDone(); items(dt); shotsFx(dt); fx.tick(dt, cam); starTick(dt); if (mode === 'play') learn?.tick?.(dt); cheerT ? cheerTick(dt) : camera(dt, inp); trap.tick(world, clock, dt, camYaw, cam.position); perils?.tick(world, clock, dt, cam.position); tower?.tick(dt, clock, world, M, eye, cam); { const k = idle() || cheerT || world.f[0].st === 'dead' ? 0 : trap.alert(world, S.isleAt(world, M[eye].x, M[eye].z, M[eye].y), clock), o = k.toFixed(2); if (o !== alertK) { alertK = o; $('alert').style.opacity = o; } } stageTick(clock, calm, world, dt, idle() || cheerT ? 0 : M[eye].x, idle() || cheerT ? 0 : M[eye].z, tower ? idle() ? 16 : cheerT ? cheerY : M[eye].y : 0); trouble(dt); if (!idle() && !cheerT) hud(dt); if (endT > 0 && (endT -= dt) <= 0) celebrate(); if (lostT > 0 && (lostT -= dt) <= 0 && mode === 'play') { clearInput(); if (STAGE) finish(); else if (career.trip) career.lost(world); }
   }
   gl.render(scene, cam); overlay(paused() ? 0 : dt);
 }
@@ -895,7 +914,8 @@ addEventListener('keydown', e => { if (mode !== 'menu' || !$('atlas').hidden || 
 $('howB').onclick = () => startLesson(false); $('moreB').onclick = startMoves; markLessons();
 $('swap').addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b) return; const f = world.f[0]; if (b.dataset.v === 'limit') f.gauge = 100; else if (POWER[b.dataset.v]) S.power(world, f, b.dataset.v); else { f.weapon = b.dataset.v; f.uses = S.RULES.uses; } if (f.st === 'attack') f.st = 'free'; closeTune(); });
 // the first Fight opens the lesson, once [owner]. A friend's link goes straight in: their arena is about to start
-$('go').onclick = () => { if (link) return goIn({ code: link }); if (!pick.made) return openMaker(() => $('go').onclick()); if (pick.learned || pick.offered) return goIn({}); pick.offered = true; save(); startLesson(true); }; $('again').onclick = () => goNext(); $('leaveNow').onclick = () => goNext(true); $('toMenu').onclick = $('leaveL').onclick = goHome; $('quit').onclick = () => career.trip ? career.openMap() : goHome(); $('inviteB').onclick = invite; $('roomsB').onclick = () => openRooms(true); $('closeR').onclick = () => openRooms(false);
+if (ONLINE) $('roomsB').querySelector('span').innerHTML = 'Fight a friend<small>Two real players, one link</small>';
+$('go').onclick = () => { if (link) return ONLINE ? goOnline(link) : goIn({ code: link }); if (!pick.made) return openMaker(() => $('go').onclick()); if (pick.learned || pick.offered) return goIn({}); pick.offered = true; save(); startLesson(true); }; $('again').onclick = () => goNext(); $('leaveNow').onclick = () => goNext(true); $('toMenu').onclick = $('leaveL').onclick = goHome; $('quit').onclick = () => career.trip ? career.openMap() : goHome(); $('inviteB').onclick = invite; $('roomsB').onclick = () => ONLINE ? goOnline(lobby.newCode()) : openRooms(true); $('closeR').onclick = () => openRooms(false);
 $('list').onclick = e => { const b = e.target.closest('.room'); if (b) goIn({ room: +b.dataset.id }); };
 $('codeF').onsubmit = e => { e.preventDefault(); const c = readCode($('code').value); if (c) return goIn({ code: c }); $('code').setAttribute('aria-invalid', 'true'); $('codeWhy').hidden = false; $('codeWhy').textContent = 'Arena codes have 5 letters and numbers, like K7QPW.'; };
 const openTune = () => { clearInput(); $('copied').hidden = true; show('tune'); }, closeTune = () => show('play'); $('tuneB').onclick = openTune; $('resume').onclick = closeTune;
@@ -941,4 +961,4 @@ if (LIMITS) { // the ten-hit Limit Breaks: watch each one, then use it with the 
 }
 markHero(); window.ready = true; $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
-if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, get lock() { return lockId; }, drop, trap, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
+if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, goOnline, get net() { return net; }, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, get lock() { return lockId; }, drop, trap, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });

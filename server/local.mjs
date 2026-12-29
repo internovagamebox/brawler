@@ -1,0 +1,15 @@
+// The same arena on an ordinary computer: node server/local.mjs [folder with the game] [port]. Used by the tests, and it shows the game can move to another host.
+// DELAY and SHAKE (milliseconds) pretend the players are far away: every message waits that long, plus up to SHAKE more.
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { WebSocketServer } from 'ws'; import { Arena } from './arena.js';
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
+export function serve({ root, port = 0, delay = 0, shake = 0, seed }) {
+  const arenas = new Map(), dir = path.resolve(root), stats = { out: 0, in: 0, msgs: 0, worst: 0 }; let s = seed || 0; const rng = seed ? () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 : Math.random;
+  const web = http.createServer((q, r) => { const p = path.join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!p.startsWith(dir) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 }), slow = () => { let free = 0; return fn => { const at = Math.max(free, Date.now() + delay + Math.random() * shake); free = at; const w = at - Date.now(); w > 0 ? setTimeout(fn, w) : fn(); }; }; // in order, as a real connection is
+  web.on('upgrade', (q, sock, head) => { const code = q.url.match(/^\/arena\/([A-Z0-9]{5})$/)?.[1]; if (!code) return sock.destroy(); wss.handleUpgrade(q, sock, head, ws => {
+    let A = arenas.get(code); if (!A) { A = new Arena({ code, rng, send: (c, d) => { stats.out += d.length; stats.msgs++; c.down(() => c.send(d)); }, close: (c, why) => { c.down(() => c.close(1000, why)); A.gone(c); } }); A.since = Date.now(); arenas.set(code, A); }
+    ws.binaryType = 'arraybuffer'; ws.down = slow(); const up = slow(); ws.on('message', (d, bin) => { stats.in++; up(() => A.message(ws, bin ? d : Buffer.from(d).toString())); }); ws.on('close', () => up(() => A.gone(ws))); }); });
+  let was = performance.now(); const timer = setInterval(() => { const now = performance.now(), dt = (now - was) / 1000; was = now; for (const [c, A] of arenas) { const t = performance.now(); A.run(dt); stats.worst = Math.max(stats.worst, performance.now() - t); if (A.busy) A.since = Date.now(); else if (Date.now() - A.since > 25000) arenas.delete(c); } }, 8);
+  return new Promise(ok => web.listen(port, () => ok({ port: web.address().port, arenas, stats, stop() { clearInterval(timer); wss.clients.forEach(c => c.terminate()); web.close(); } })));
+}
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) { const s = await serve({ root: process.argv[2] || 'dist', port: +process.argv[3] || 8787, delay: +process.env.DELAY || 0, shake: +process.env.SHAKE || 0 }); console.log('http://localhost:' + s.port); }

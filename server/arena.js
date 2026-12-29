@@ -1,0 +1,92 @@
+// One arena: who is in it, the fight itself, and what each phone is told. It decides every hit; phones only send what the thumbs do.
+// Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
+import * as S from '../site/sim.js';
+import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
+export const RULE = { players: 2, count: 4, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, bot: 'normal' };
+/* players: real people in one arena. count: seconds before the fight. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. */
+const { min, max, ceil } = Math, LOOK = /^(@[a-z0-9-]{1,59}|[a-z]{2,12})$/, MAPS = ['arena', 'arena', 'tower'], CAST = ['tarn', 'sable', 'rook', 'juno'];
+const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
+
+export class Arena {
+  constructor({ code, send, close, rng = Math.random }) { Object.assign(this, { code, send, close, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
+  get here() { return [...this.all.values()].filter(p => p.conn); }
+  get busy() { return this.here.length > 0; }
+
+  /* ---------- who is here ---------- */
+  hello(conn, m) {
+    const key = word(m.key, /^[\w-]{8,40}$/, ''); if (!key) return this.close(conn, 'hello'); let p = this.all.get(key);
+    if (!p) { if (this.all.size >= RULE.players) { this.send(conn, JSON.stringify({ t: 'full' })); return this.close(conn, 'full'); } p = { key, id: this.all.size && [...this.all.values()].some(q => q.id === 0) ? 1 : 0 }; this.all.set(key, p); }
+    else if (p.conn && p.conn !== conn) { const old = p.conn; p.conn = null; this.send(old, JSON.stringify({ t: 'moved' })); this.close(old, 'moved'); }
+    Object.assign(p, { conn, flag: word(m.flag, /^[a-z]{2}$/, 'us'), look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0, ready: -1, again: false, queue: [], held: null, fresh: true, quiet: 0, seq: 0, said: 0 });
+    this.tell(); if (this.phase === 'fight' && p.seat !== undefined) this.send(conn, this.go(p)); return p;
+  }
+  find(conn) { for (const p of this.all.values()) if (p.conn === conn) return p; }
+  gone(conn) { const p = this.find(conn); if (!p) return; p.conn = null; p.quiet = 99; if (this.phase !== 'fight') { this.all.delete(p.key); if (this.phase === 'count') this.phase = 'wait'; } this.tell(); }
+  tell() { const s = JSON.stringify({ t: 'room', code: this.code, n: this.n, phase: this.phase, left: this.left || 0, players: [...this.all.values()].map(p => ({ id: p.id, flag: p.flag, look: p.look, fit: p.fit, here: !!p.conn })) }); for (const p of this.here) this.send(p.conn, s.slice(0, -1) + `,"you":${p.id}}`); }
+
+  message(conn, data) {
+    const p = this.find(conn);
+    if (typeof data === 'string') {
+      if (data.length > 600) return this.close(conn, 'size'); let m; try { m = JSON.parse(data); } catch { return this.close(conn, 'talk'); } if (!m || typeof m !== 'object') return this.close(conn, 'talk');
+      if (!p) return m.t === 'hi' ? void this.hello(conn, m) : this.close(conn, 'hello'); if (++p.said > RULE.talk) return this.close(conn, 'talk');
+      if (m.t === 'ready' && m.n === this.n) p.ready = this.n; if (m.t === 'again') p.again = true; if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); if (this.phase === 'fight') this.all.delete(p.key); } return;
+    }
+    if (!p || data.byteLength > 400 || ++p.said > RULE.talk) return this.close(conn, 'talk'); if (this.phase !== 'fight') return;
+    try { const q = new In(data); if (q.byte() !== 2) return; const first = q.count(), view = q.count(), n = min(30, q.count()); for (let i = 0; i < n; i++) { const g = readInput(q, this.w.f.length); if (first + i > p.last) { p.last = first + i; g.seq = first + i; g.view = view + i; p.queue.push(g); } } p.quiet = 0; } catch { this.close(conn, 'talk'); }
+  }
+
+  /* ---------- the fight ---------- */
+  begin() {
+    this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[(i * 7 + (i / 3 | 0) * 3) % 4], crew = [];
+    for (let t = 0; t < 8; t++) for (let k = 0; k < 3; k++) { const p = k ? null : P[t], i = crew.length; crew.push({ team: t, flag: p ? p.flag : 'bot', bot: p ? null : RULE.bot, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: 1 } : {}) }); if (p) p.seat = i; }
+    const w = this.w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1]) this.neighbours(w, 0, 1);
+    Object.assign(this, { crew, T: new Table(), pub: w.f.map(() => new Int32Array(PUBLIC.length)), known: new Map(), tick: 0, evs: [], past: [], lag: new Map() });
+    for (const p of P) Object.assign(p, { own: new Int32Array(OWN.length), queue: [], held: null, last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
+    w.seenAt = (f, e) => { const l = this.lag.get(f.id); return l ? this.past[(this.tick - l + RULE.back + 1) % (RULE.back + 1)]?.[e.id] || e : e; };
+    for (const p of this.here) this.send(p.conn, this.go(p));
+  }
+  /* Two friends start on the same island, on opposite sides, so they meet. */
+  neighbours(w, a, b) {
+    const of = t => w.f.filter(f => f.team === t), mid = t => of(t)[0], me = mid(a), d = t => Math.hypot(mid(t).x - me.x, mid(t).z - me.z, (mid(t).y - me.y) * 3); let best = b; for (let t = 0; t < 8; t++) if (t !== a && d(t) < d(best)) best = t; if (best === b) return;
+    of(b).forEach((f, i) => { const o = of(best)[i]; for (const k of ['x', 'y', 'z', 'yaw']) [f[k], o[k]] = [o[k], f[k]]; }); [w.home[b], w.home[best]] = [w.home[best], w.home[b]];
+  }
+  go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', you: p.seat, crew: this.crew }); }
+  /* The next thing this player's thumbs did. A late one repeats the last; when they pile up, two are joined so nobody falls behind. */
+  input(p) {
+    const Q = p.queue; p.low = min(p.low, Q.length); if (++p.lowT > 90) { if (p.low > 2 && Q.length > 1) this.join(Q); p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
+    if (Q.length) { p.held = Q.shift(); p.ack = p.held.seq; this.lag.set(p.seat, max(0, min(RULE.late, this.tick - p.held.view))); return p.held; }
+    return p.held ? { ...p.held, light: 0, heavy: 0, jump: 0, limit: 0 } : {};
+  }
+  join(Q) { const [a, b] = Q; for (const k of ['light', 'heavy', 'jump', 'limit']) b[k] |= a[k]; Q.shift(); }
+  step() {
+    const w = this.w, inp = {}; this.tick++;
+    for (const p of this.all.values()) { const f = w.f[p.seat]; if (!f) continue; p.quiet += S.DT; const away = !p.conn || p.quiet > RULE.cover; if (away !== !!f.bot) { f.bot = away ? RULE.bot : null; if (!away) p.queue.length = 0; } if (!away) inp[p.seat] = this.input(p); else { while (p.queue.length) p.ack = p.queue.shift().seq; this.lag.delete(p.seat); } }
+    S.step(w, inp); this.past[this.tick % (RULE.back + 1)] = w.f.map(f => ({ x: f.x, y: f.y, z: f.z })); if (w.events.length) { this.evs.push(...w.events.map(tidy)); w.events.length = 0; }
+    if (this.tick % SEND === 0) this.show();
+  }
+  show() {
+    const w = this.w, T = this.T, all = new Out(), changed = news(w, this.known), P = this.here.filter(p => p.seat !== undefined), mine = new Map(); let whole = null, tail = null;
+    w.f.forEach((f, i) => { pass(this.pub[i], PUBLIC, SEND); pack(all, f, PUBLIC, this.pub[i], w.t, T); });
+    for (const p of this.all.values()) if (p.own) { const o = new Out(); pass(p.own, OWN, SEND); pack(o, w.f[p.seat], OWN, p.own, w.t, T); mine.set(p, o); }
+    const words = T.list.slice(T.told); T.told = T.list.length; const text = JSON.stringify({ ...(words.length ? { s: words } : {}), ...(changed ? { w: changed } : {}), ...(this.evs.length ? { e: this.evs } : {}) }); this.evs = [];
+    for (const p of P) {
+      const o = new Out(); o.byte(1).byte(p.fresh ? 1 : 0).count(this.tick).count(p.ack);
+      if (p.fresh) { p.fresh = false; whole_(o, p.own); if (!whole) { whole = new Out(); for (const m of this.pub) whole_(whole, m); tail = JSON.stringify({ s: T.list.slice(1), w: news(w, null, true) }); } o.add(whole).text(tail); }
+      else o.add(mine.get(p)).add(all).text(text === '{}' ? '' : text);
+      this.send(p.conn, o.done());
+    }
+  }
+
+  /* Called often with the seconds that have gone by. */
+  run(dt) {
+    this.t += dt; if ((this.sec = (this.sec || 0) + dt) >= 1) { this.sec = 0; for (const p of this.all.values()) p.said = 0; }
+    const P = this.here;
+    if (this.phase === 'wait') { this.idle += dt; if (P.length === RULE.players && P.every(p => p.ready === this.n)) { this.phase = 'count'; this.left = RULE.count; this.idle = 0; this.tell(); } else if (this.idle > RULE.wait) for (const p of P) this.close(p.conn, 'idle'); }
+    else if (this.phase === 'count') { const was = ceil(this.left); this.left -= dt; if (this.left <= 0) this.begin(); else if (ceil(this.left) !== was) this.tell(); }
+    else if (this.phase === 'fight') {
+      this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) this.over = 1; }
+      if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again)) { // on to the next arena
+        for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; this.phase = 'wait'; this.idle = 0; this.tell(); } }
+    }
+  }
+}
