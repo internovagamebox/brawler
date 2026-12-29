@@ -311,14 +311,18 @@ def orbit():
     def bell(p): q = mir(p); r = np.hypot(q[:, 0] - .139, p[:, 2] + .115); t = np.clip((.215 - p[:, 1]) / .075, 0, 1); return np.maximum(np.abs(r - .026 - .026 * t ** .7) - .006, np.maximum(.138 - p[:, 1], p[:, 1] - .215))
     h.add('gold', bell, (-.23, .12, -.20), (.23, .23, -.05), 460, ['shL', 'shR'], .0045)
     for s, b in ((1, 'shL'), (-1, 'shR')): h.lock('c2', b, [(s * .200, .450, -.050), (s * .250, .345, -.080), (s * .272, .215, -.130)], .046, .008, ('v', s, .3, 0), 6, 6, lambda t: 1 - .70 * t ** 1.4, raw=True)
-    # hair: silver, swept straight back off the brow in one great wave, falling past the waist; a single loose strand
-    cap(h, .012, 1.722, 1.60, tris=800); L = h.lock; pr = lambda t: min(1, .70 + 1.6 * t) * (1 - t ** 3)
-    for i, (x, up) in enumerate([(-.066, .010), (-.042, .044), (-.015, .064), (.015, .070), (.042, .050), (.066, .014)]): L('hair', 'head', [(x * .84, 1.712 - abs(x) * .22, .088 - abs(x) * .42), (x * 1.16, 1.790 + up, .102 - abs(x) * .5), (x * 1.42, 1.815 + up, -.030), (x * 1.38, 1.735 + up * .5, -.130)], .034, .026, ('p', 0, 1.66, -.02), seg=10, prof=pr)
-    for s in (1, -1): L('hair', 'head', [(s * .072, 1.735, .050), (s * .114, 1.735, .010), (s * .112, 1.660, -.070), (s * .080, 1.580, -.135)], .032, .015, ('p', 0, 1.64, -.02), seg=8, prof=pr); L('hair', 'head', [(s * .074, 1.722, .050), (s * .112, 1.700, .040), (s * .104, 1.600, .026), (s * .098, 1.470, .030)], .015, .009, ('p', 0, 1.64, -.02), seg=8, prof=lambda t: 1 - t ** 2.2)
-    L('hair', 'head', [(.022, 1.762, .076), (.050, 1.800, .128), (.062, 1.720, .132), (.046, 1.632, .118)], .013, .008, ('p', 0, 1.66, -.02), seg=9, prof=lambda t: 1 - t ** 2.4)
-    bk = h.chain('br', 'head', [(0, 1.74, -.12), (0, 1.56, -.215), (0, 1.36, -.245), (0, 1.16, -.250), (0, .96, -.255), (0, .78, -.255)]); Q_ = lambda t: min(1, .60 + 1.6 * t) * (1 - t ** 3.2)
-    for i in range(11):
-        a = (i - 5) / 5; e = .74 + .055 * (i % 3) + .12 * abs(a); L('hair', bk, [(a * .070, 1.800 - .03 * a * a, -.060), (a * .125, 1.760, -.140 + .05 * a * a), (a * .150, 1.56, -.205 + .055 * a * a), (a * .150 + .012 * (-1) ** i, 1.28, -.245 + .045 * a * a), (a * .125, 1.02, -.250 + .035 * a * a), (a * .100 + .018 * (-1) ** i, e, -.245)], .036, .020, ('v', a * .9, .1, -1), seg=13, prof=Q_)
+    # hair: a flame, standing straight up [owner, Dec 29, 2026]. Tongues of fire in three rings, the inner ones tallest, each with a lick at its tip. The game moves and colours it (heroes.js, fire)
+    h.fire = 1; cap(h, .010, 1.712, 1.60, tris=700); L = h.lock; tongue = lambda t: (.50 + 1.5 * t if t < .28 else .92 * (1 - ((t - .28) / .72) ** 1.15)) + .015
+    # (how many, foot, belly, height, width, turned): the heart burns to one high point, the outer rings flare wide and break off in licks
+    for ring, (n, r0, r1, top, w, turn) in enumerate([(1, .0, .012, 2.24, .076, 0), (4, .040, .062, 2.13, .056, .5), (7, .072, .108, 2.00, .046, .0), (11, .094, .142, 1.90, .037, .5)]):
+        for i in range(n):
+            a = (i + turn) / n * 2 * np.pi; sx, cz = np.sin(a), np.cos(a); k = (i * 7 + ring * 3) % 5 / 4; y1 = top - (.15 if ring else 0) * k - (.03 if ring == 3 and cz > .4 else 0); y0 = 1.760 - .040 * ring - (.022 * ring * max(0, -cz)) + (.014 * ring * max(0, cz)); lick = (.030 + .020 * k) * (1 if i % 2 else -1); R0, R1, B = r0, r1, w
+            if ring == 3 and cz > .55: R0, R1, B, y0, y1, lick = .086, .101, .029, y0 + .012, y1 + .02, lick * .5  # over the brow they stand close, so the forehead stays clear
+            if ring == 2 and cz > .55: R1 = .092
+            m = y1 - y0
+            q = lambda t, r, o=0.: (sx * r + cz * o, y0 + m * t, -.014 + cz * r * 1.04 - sx * o - .07 * t * t)
+            L('hair', 'head', [q(0, R0), q(.20, R1, lick * .3), q(.44, R1 * 1.02, -lick * .4), q(.72, R1 * .80, lick * .7), q(1, R1 * (1.05 if ring == 3 else .72), lick * 2.0)], B, B * (.95 if ring < 2 else .62), ('p', 0, 1.72, -.02), seg=13, prof=tongue)
+    for s in (1, -1): L('hair', 'head', [(s * .090, 1.700, .036), (s * .112, 1.690, .030), (s * .118, 1.760, .016), (s * .134, 1.850, -.010)], .020, .012, ('p', 0, 1.66, -.02), seg=8, prof=tongue)  # a small one over each ear
     # a black cloth over the nose and mouth, wrapped round under the hair [owner, Dec 29, 2026]
     def veil(p): q = hp(p); x = np.abs(q[:, 0]); f = .0016 * np.sin(q[:, 1] * 150 + x * 60); return smax(smax(head(p, F) - .012 - f, ell(q, V(0, 1.60, -.01), (.2, .2, .2)), .004), np.maximum(q[:, 1] - 1.640 + .16 * np.clip(x - .012, 0, 1) - .10 * np.clip(x - .07, 0, 1), 1.520 - q[:, 1]) * HS, .005)
     h.add('cloth', veil, (-.15, 1.46, -.18), (.15, 1.74, .19), 1100, ['head', 'neck'], .0045)

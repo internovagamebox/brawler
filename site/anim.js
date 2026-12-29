@@ -1,7 +1,7 @@
 // Animation: poses are targets for the hips, spine, hands, feet and weapon; elbows and knees are solved each frame.
 // Attacks run on the fight rules' own clock (wind-up, strike, recovery), so what you see is when it hits.
 import * as THREE from 'three';
-import { kin, sizeOf, makeHero, weaponMesh, TIP, hasFit, clothMat, flagCloth } from './heroes.js';
+import { FIRE, kin, sizeOf, makeHero, weaponMesh, TIP, hasFit, clothMat, flagCloth } from './heroes.js';
 
 const { floor, sin, cos, min, max, abs, PI, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -475,6 +475,7 @@ export class Rig {
     if (!this.cue) this.cue = 1; const k = clamp((lead - f.t2) / lead, 0, 1); strikeAt(m, k, T); this.active = 1; if (last) this.lift = FALLS.has(end) ? high * (1 - k * k) : high; else if (m.leap) this.lift = m.leap * sin(PI * min(.62, k * .62)); set({ turn: (m.turn || 0) * snap(k) });
   }
   update(f, dt, o) {
+    if (this.look === 'orbit') FIRE.value = o.clock * (o.calm ? .35 : 1) % 1000;
     this.equip(f.weapon, f.blade); if (dt > 0) { this.rockTo = null; this.choose(f, dt, o.rules, o.clock, o.win, o.edge, o.calm); } this.solve();
     this.squash = lerp(this.squash, 0, ease(12, dt)); const s = this.squash; this.body.scale.set(1 + s * .45, 1 - s, 1 + s * .45); this.up = max(this.lift || 0, (this.up || 0) - 9 * dt); this.low2 = lerp(this.low2 || 0, this.sink || 0, dt > 0 ? ease(30, dt) : 0); this.root.position.set(o.x, o.y + this.up - this.low2, o.z); this.root.rotation.y = o.yaw;
     this.body.rotation.set(-this.flip, this.turn, this.roll || 0, 'YXZ'); V1.set(0, WAIST, 0).applyQuaternion(this.body.quaternion); this.body.position.set(-V1.x, WAIST - V1.y - this.lying * (WAIST - .15), -V1.z); if (dt > 0) { const r = this.rockTo, e = r ? ease(24, dt) : ease(16, dt); this.rock[0] += ((r ? r[0] : 0) - this.rock[0]) * e; this.rock[1] += ((r ? r[1] : 0) - this.rock[1]) * e; } const [ra, rb] = this.rock; if (abs(ra) + abs(rb) > .002) { RQ.setFromAxisAngle(V1.set(rb, 0, -ra).normalize(), hypot(ra, rb)); this.body.position.applyQuaternion(RQ); this.body.quaternion.premultiply(RQ); } this.slip[0] += ((this.rockTo?.[2] || 0) - this.slip[0]) * (dt > 0 ? ease(12, dt) : 0); this.slip[1] += ((this.rockTo?.[3] || 0) - this.slip[1]) * (dt > 0 ? ease(12, dt) : 0); this.body.position.x += this.slip[0]; this.body.position.z += this.slip[1]; this.root.updateMatrixWorld(true);

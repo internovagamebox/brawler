@@ -18,7 +18,7 @@ Object.assign(HERO, {
   zuma: { name: 'Zuma', skin: '#6b3f28', hair: '#191114', eye: '#ffb52e', brow: '#120b0c', face: 'sharp', size: 1.22, wear: ['#0f8f56', '#f3f0e4', '#24453a', '#3a2a24', '#15120f', '#6d7a92', '#f5b431', '#efe6d2', '#0a5a37', '#5a3422'] },
   freya: { name: 'Freya Storm', skin: '#f3cdb4', hair: '#f3e6b8', eye: '#37b6ff', brow: '#b99a58', fem: 1, face: 'sharp', size: 1.06, wear: ['#2f6fd6', '#c9293e', '#27365c', '#4a3a3c', '#1a1a22', '#9db3d0', '#f0bd48', '#fbfaf6', '#1d4796', '#6d4630'] },
   oyama: { name: 'Oyama', skin: '#d9a27a', hair: '#15131a', eye: '#ffd23a', brow: '#15131a', mask: 1, face: 'sharp', size: 1.30, wear: ['#3d3d58', '#6d34bd', '#34304a', '#2a2a3a', '#14141c', '#3a3d56', '#f0b83f', '#efe0ba', '#26263a', '#573624'] },
-  orbit: { name: 'Severin', skin: '#e2b08c', hair: '#e3e9f6', eye: '#4fdcff', brow: '#8f9bb8', mask: 1, face: 'sharp', size: 1.32, wear: ['#1d1e2a', '#343748', '#191a24', '#13141c', '#0c0d13', '#3b3f50', '#c3cddf', '#c3cddf', '#14151e', '#0f1017'] }, // all in black, silver at the edges [owner]
+  orbit: { name: 'Severin', skin: '#e2b08c', hair: '#5cc4ff', eye: '#4fdcff', brow: '#141a30', fire: ['#f2fbff', '#5cc4ff', '#2450e0', '#0b1250'], mask: 1, face: 'sharp', size: 1.32, wear: ['#1d1e2a', '#343748', '#191a24', '#13141c', '#0c0d13', '#3b3f50', '#c3cddf', '#c3cddf', '#14151e', '#0f1017'] }, // all in black, silver at the edges [owner]
   vento: { name: 'Vento', skin: '#b87a4e', hair: '#2a1914', eye: '#27d07a', brow: '#1f120e', face: 'sharp', size: 1.08, wear: ['#1f5be0', '#16a45c', '#f6f2e6', '#7a4a2c', '#1a1416', '#c8d2e0', '#ffc62e', '#f1e6cc', '#153f9e', '#5b3420'] },
   trueno: { name: 'El Trueno', skin: '#c78a60', hair: '#f0641c', eye: '#ffd83a', brow: '#17307a', face: 'sharp', size: 1.17, wear: ['#1c5cf0', '#ff9a2c', '#1b2354', '#20264a', '#12131f', '#d3dcec', '#ffcf2e', '#f6f1e4', '#123c9f', '#23203a'] },
   nefra: { name: 'Nefra', skin: '#8f5a3a', hair: '#17131c', eye: '#2fe0d0', brow: '#120d12', fem: 1, face: 'sharp', size: 1.15, wear: ['#f7f1e2', '#10a7ad', '#0d4f5e', '#c98f2c', '#2a1c14', '#cfd8e6', '#f7bd35', '#fbf6ea', '#d8cdb4', '#d2402c'] },
@@ -30,6 +30,8 @@ export const kin = look => made(look) ? 'me' : look;
 export function enlist(code) { if (HERO[code]) return true; const c = read(code); if (!c) return false; HERO[code] = looks(c); return true; }
 const shapeOf = look => HERO[look].shape || look;
 const SUN = new THREE.Vector3(.5, .78, .38).normalize();
+/* Hair that is a flame [owner, Dec 29, 2026: Severin]. One clock for all; the flame's colours belong to the hero: heart, body, edge, outline. */
+export const FIRE = { value: 0 }; const FIRE_MOVE = 'float up = clamp((position.y - 1.74) / .55, 0., 1.); if (fire > .5 && int(sa.x + .5) == 1) { float q = fireT * 5.2 - position.y * 13.; transformed += vec3(sin(q + position.x * 9.), 0., cos(q * .8 + position.z * 11.)) * up * .034; transformed.y += sin(fireT * 6.1 + position.x * 31. + position.z * 23.) * up * .038; }';
 export const AIR = { airC: { value: new THREE.Vector3(.62, .86, 1.) }, floorC: { value: new THREE.Vector3(.86, .74, .55) }, rich: { value: 1 } }; // the arena's light on the fighters, and whether the painted detail is on
 export const setAir = night => { AIR.airC.value.set(...(night ? [.66, .60, 1] : [.62, .86, 1])); AIR.floorC.value.set(...(night ? [.62, .36, .80] : [.86, .74, .55])); };
 const C = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }; // colours stay exactly as picked
@@ -40,16 +42,16 @@ const mixC = (a, b, k) => C(a).lerp(C(b), k);
 const VERT = skinned => `
 #include <common>
 #include <skinning_pars_vertex>
-attribute vec2 sa; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA;
+attribute vec2 sa; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform float fire, fireT;
 void main(){
   ${skinned ? '#include <skinbase_vertex>' : ''}
-  vec3 objectNormal = normal; vec3 transformed = position;
+  vec3 objectNormal = normal; vec3 transformed = position; ${skinned ? FIRE_MOVE : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
   vP = position; vS = sa.x; vA = sa.y; vUv2 = uv; vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich;
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 void main(){
@@ -78,23 +80,25 @@ void main(){
   
   float rim = 1. - max(dot(n, v), 0.); o = mix(o, min(o * 1.10 + vec3(.05, .05, .03), 1.), smoothstep(.72, .76, rim) * smoothstep(.1, .4, dot(n, sun)) * (1. - drawn));
   float edge = smoothstep(.60, .72, rim) * smoothstep(-.35, .25, dot(n, normalize(vec3(-sun.x, .35, -sun.z)))); o = mix(o, airC * 1.15 + c * .25, edge * .16 * (1. - drawn)); // light from the sky catching the far side
+  if (hair && fire > .5) { float up = clamp((vP.y - 1.70) / .58, 0., 1.), q = n3(vec3(vP.x * 15., vP.y * 8. - fireT * 2.6, vP.z * 15.)) * .7 + n3(vec3(vP.x * 34., vP.y * 17. - fireT * 4.4, vP.z * 34.)) * .3, k = max(dot(n, v), 0.) * .62 + q * .62 - up * .46, w = fwidth(k) + .015; o = mix(fireC[2], fireC[1], smoothstep(.40 - w, .40 + w, k)); o = mix(o, mix(fireC[1], fireC[0], .55), smoothstep(.60 - w, .60 + w, k)); o = mix(o, fireC[0], smoothstep(.78 - w, .78 + w, k)); }
   o = mix(o, glowC, glow * (.45 + .55 * rim)); o = mix(o, vec3(1.), flash); if (pen) o = mix(vec3(.045, .035, .055), glowC, glow * .5); gl_FragColor = vec4(o, 1.);
 }`;
 const INK_V = skinned => `
 #include <common>
 #include <skinning_pars_vertex>
-attribute vec2 sa; uniform float thick; uniform vec3 pal[12]; varying vec3 vC;
+attribute vec2 sa; uniform float thick, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC;
 void main(){
   int s = int(sa.x + .5); vC = pal[s] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
   ${skinned ? '#include <skinbase_vertex>' : ''}
-  vec3 objectNormal = normal; vec3 transformed = position;
+  vec3 objectNormal = normal; vec3 transformed = position; ${skinned ? FIRE_MOVE + ' if (fire > .5 && s == 1) vC = fireC[3];' : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
   vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * (.55 + .45 * sa.y) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
 }`;
 const INK_F = 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }';
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
-export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, faceAt: { value: new THREE.Vector2(0, 0) }, ...AIR } });
-export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 } } });
+const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
+export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, faceAt: { value: new THREE.Vector2(0, 0) }, ...AIR, ...NOFIRE } });
+export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, ...NOFIRE } });
 
 
 /* ---------- colours: every hero wears the player's country ---------- */
@@ -212,7 +216,7 @@ export const clothMat = (t, u, placed) => new THREE.ShaderMaterial({ side: THREE
 export function makeHero(look, c1, c2, fit = '', flag = null) {
   if (!fit && HERO[look].made) fit = 'starter'; const kit = fit ? dressed(look, fit) : store[look], { g, mid, d, lg } = kit, by = {}, bones = [], rest = {};
   for (const [n, par, x, y, z] of d.bones) { const b = new THREE.Bone(); b.name = n; rest[n] = new THREE.Vector3(x, y, z); b.position.copy(rest[n]); if (par) { b.position.sub(rest[par]); by[par].add(b); } by[n] = b; bones.push(b); }
-  const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(by.hips, mesh); root.updateMatrixWorld(true);
+  const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); if (HERO[look].fire) for (const m of [mat, inkM]) { m.uniforms.fire = { value: 1 }; m.uniforms.fireC = { value: HERO[look].fire.map(C) }; } body.add(by.hips, mesh); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(bones); mesh.bind(sk, new THREE.Matrix4()); mesh.frustumCulled = false; const shade = new THREE.SkinnedMesh(lg, SHADE); shade.bind(sk, new THREE.Matrix4()); shade.castShadow = true; shade.frustumCulled = false; body.add(shade); shade.onBeforeShadow = () => lg.setDrawRange(0, Infinity); shade.onBeforeRender = () => lg.setDrawRange(0, 0); // seen by the sun, never by the camera
   const ink = new THREE.SkinnedMesh(g, inkM); ink.bind(sk, new THREE.Matrix4()); ink.frustumCulled = false; body.add(ink);
   let patch = null; if (flag && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? .10 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }

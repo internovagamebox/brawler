@@ -176,7 +176,7 @@ class Hero:
         if DETAIL < .5: seg, sides = min(seg, 4 if DETAIL > .2 else 3), min(sides, 4)
         if FINE < 1: seg, sides = seg * 2, 12 if slot == 'hair' else 10
         b = loft(c, w, th, o, seg, sides, prof, twist, thru); s.parts.append(('loft', slot, b, bone, shade))
-        if slot == 'hair' and w > .044 and DETAIL > .5:  # one pen line along the lock
+        if slot == 'hair' and w > .044 and DETAIL > .5 and not getattr(s, 'fire', 0):  # one pen line along the lock
             v, _, nr, ts = b; r = np.arange(1, seg - 1) * sides; q = np.concatenate([np.stack([v[r + (1 if FINE == 1 else 2)] * (1 - k) + v[r + (2 if FINE == 1 else 3)] * k for k in ((.30, .36) if FINE == 1 else (.46, .53))], 1).reshape(-1, 3)]); m = np.repeat((nr[r + 1] + nr[r + 2]) / 2, 2, 0); m /= np.linalg.norm(m, axis=1, keepdims=True); q = q + m * .0012
             t = np.array([x for i in range(len(r) - 1) for x in ([i * 2, i * 2 + 1, i * 2 + 2], [i * 2 + 1, i * 2 + 3, i * 2 + 2])]); cr = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); t = t[:, ::-1] if np.einsum('ij,ij->i', cr, m[t[:, 0]]).sum() < 0 else t
             s.parts.append(('loft', 'sole', (q, t, m, np.repeat(ts[r], 2)), bone, 0.))
