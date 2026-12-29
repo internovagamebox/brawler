@@ -280,7 +280,7 @@ export function openVault(w, isle, at) { // six in ten open near somebody; never
 export const logTurn = q => q.t < LOG.rise || q.t > LOG.rise + LOG.spin ? 0 : LOG.turn[0] + (LOG.turn[1] - LOG.turn[0]) * (q.t - LOG.rise) / LOG.spin;
 function slips(w) {
   const q = w.slip; w.slipT -= DT;
-  if (!q) { if (w.slipT <= 0) w.slipT = w.phase < 3 && w.t < TIME.showdown - 12 && startSlip(w) ? between(w, SLIP.every) : 1; return; }
+  if (!q) { if (w.slipT <= 0) w.slipT = w.phase < 3 && w.t < w.clock.showdown - 12 && startSlip(w) ? between(w, SLIP.every) : 1; return; }
   const I = w.isles[q.isle]; q.t += DT; if (I.state === 'gone') { I.pit = null; w.slip = null; return; }
   if (q.kind === 'vault') {
     const V = VAULT; if (!q.on && q.t >= V.warn) { q.on = 1; I.pit = { x: q.x, z: q.z, h: q.h }; w.events.push({ type: 'vaultOpen', x: q.x, z: q.z }); }
@@ -316,7 +316,7 @@ function newLane(w, q) {
 }
 export const wyrmClock = q => { const c = WYRM.warn + WYRM.burn + WYRM.gap, t = q.t - WYRM.come; return t < 0 ? { n: -1, t } : { n: Math.floor(t / c), t: t % c }; };
 function perils(w) {
-  const r = w.roll, v = w.vent, q = w.wyrm, early = w.phase < 3 && w.t < TIME.showdown - 6;
+  const r = w.roll, v = w.vent, q = w.wyrm, early = w.phase < 3 && w.t < w.clock.showdown - 6;
   if (!r && (w.rollT -= DT) <= 0) { const k = early ? busyFloor(w, (I, k) => ROLL.path[k] && (k !== w.lastRoll || w.isles[2].state !== 'safe')) : -1; if (k >= 0) startRoll(w, k); w.rollT = k < 0 ? 1 : between(w, ROLL.every); }
   if (r) {
     const I = w.isles[r.isle], K = ROLL; r.t += DT; const go = r.t - K.warn; if (I.state === 'gone' || go > K.laps * 2 * PI * r.d / K.speed + K.off) { w.roll = null; }
@@ -355,7 +355,7 @@ function traps(w) {
   const s = w.storm, q = w.ram, S_ = STORM;
   if (!s && (w.stormT -= DT) <= 0) { // busier islands are likelier; never one that is falling, never the same twice running
     const pick = w.phase >= 3 ? [0] : w.isles.flatMap((I, k) => I.state === 'safe' && k !== w.lastStorm && w.ram?.isle !== k && w.slip?.isle !== k ? Array(1 + w.f.filter(f => f.st !== 'dead' && margin(I, f.x, f.z) > 0).length ** 2).fill(k) : []);
-    if (w.phase < 3 && w.t > TIME.showdown - 12 || w.phase > 3 || w.lastStand) w.stormT = 1; else if (pick.length) { if (w.phase === 3) w.lastStand = 1; startStorm(w, pick[Math.floor(w.rng() * pick.length)]); w.stormT = between(w, S_.every); }
+    if (w.phase < 3 && w.t > w.clock.showdown - 12 || w.phase > 3 || w.lastStand) w.stormT = 1; else if (pick.length) { if (w.phase === 3) w.lastStand = 1; startStorm(w, pick[Math.floor(w.rng() * pick.length)]); w.stormT = between(w, S_.every); }
   }
   if (s) {
     const I = w.isles[s.isle]; s.t += DT; if (I.state === 'gone') { w.storm = null; return; }
@@ -408,9 +408,9 @@ const bladeUp = (w, f) => { if (w.blade && f && !f.id && !f.boss) armUp(f, w.bla
 export function armUp(f, item) { f.weapon = item === 'laser' ? 'sword' : item; f.blade = item === 'laser' ? item : ''; f.uses = RULES.bought; }
 /* The champion of a World Tour stage: the last on the list who is not your squadmate. */
 export const champOf = w => w.f.findLast(f => !f.pal);
-export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null }) {
+export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null, arms = true, clock = null, near = null }) {
   if (stage) timeline = hazards = false; const full = map === 'arena', tall = map === 'tower' || !!stage, L = stage ? stage.layout() : tall ? spire() : full ? layout() : { isles: [Object.assign(ARENA, { state: 'safe' })], pads: [] };
-  const w = { moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
+  const w = { clock: clock ? { ...TIME, ...clock } : TIME, arms, near, moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
   if (stage) { w.stage = stage; w.posts = stage.posts || []; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
   if (tall && !stage && hazards && (w.full || tour)) { w.traps = 1; w.rollT = between(w, ROLL.first); w.ventT = between(w, VENT.first); w.wyrmT = between(w, WYRM.first); }
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
@@ -423,15 +423,17 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   });
   if (blade && !stage) { w.blade = blade; bladeUp(w, w.f[0]); }
   if (w.full && !tall && drops) { // the first weapons are already lying between the squads
-    for (let a = 1; a < 5; a++) for (const k of [-1, 1]) { const i = w.isles[a], q = i.hole ? 7 : 1.6; addItem(w, 'weapon', i.x + (i.hx ? 0 : q * k * (a % 2 ? 1 : 0)), i.z + (i.hx ? 1.6 * k : q * k * (a % 2 ? 0 : 1)), 0); }
-    for (const k of [-1, 1]) addItem(w, 'weapon', 2.2 * k, 0, 0); w.weaponT = RULES.weaponEvery; w.powerT = RULES.powerFirst - RULES.powerWarn;
+    if (arms) for (let a = 1; a < 5; a++) for (const k of [-1, 1]) { const i = w.isles[a], q = i.hole ? 7 : 1.6; addItem(w, 'weapon', i.x + (i.hx ? 0 : q * k * (a % 2 ? 1 : 0)), i.z + (i.hx ? 1.6 * k : q * k * (a % 2 ? 0 : 1)), 0); }
+    if (arms) for (const k of [-1, 1]) addItem(w, 'weapon', 2.2 * k, 0, 0); w.weaponT = RULES.weaponEvery; w.powerT = RULES.powerFirst - RULES.powerWarn;
   }
-  if (tall && drops && !stage) { for (const k of [0, 1, 2]) for (const s of [-1, 1]) { const a = k * 1.1 + (s > 0 ? PI : 0), d = k ? 5.4 : 3.5; addItem(w, 'weapon', sin(a) * d, cos(a) * d, 0, '', w.isles[k].y + .5); } w.weaponT = RULES.weaponEvery; w.powerT = w.full ? RULES.powerFirst - RULES.powerWarn : 6; }
+  if (tall && drops && !stage) { if (arms) for (const k of [0, 1, 2]) for (const s of [-1, 1]) { const a = k * 1.1 + (s > 0 ? PI : 0), d = k ? 5.4 : 3.5; addItem(w, 'weapon', sin(a) * d, cos(a) * d, 0, '', w.isles[k].y + .5); } w.weaponT = RULES.weaponEvery; w.powerT = w.full ? RULES.powerFirst - RULES.powerWarn : 6; }
   return w;
 }
+/* A room of friends: their squads start in pairs, two to an island, so they meet. */
+function meetUp(w, teams, spot) { [...w.near, ...teams.filter(t => !w.near.includes(t))].forEach((t, k) => w.home[t] = spot(k)); }
 /* Two squads on opposite sides of each outer island, never two from the same country. */
 function startSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = { a: k % 4 + 1, side: k < 4 ? 1 : -1 }); }
+  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = { a: k % 4 + 1, side: k < 4 ? 1 : -1 }); if (w.near) meetUp(w, teams, k => ({ a: (k >> 1) + 1, side: k % 2 ? -1 : 1 })); }
   const h = w.home[f.team], I = w.isles[h.a], n = all.slice(0, i).filter(c => c.team === f.team).length - 1, d = I.hx ? 9.5 : I.hole ? 7 : I.r - 3, ns = h.a % 2; // squads face each other across the middle
   const x = I.x + (I.hx ? d * h.side + (n ? .8 * h.side : 0) : ns ? d * h.side : n * 1.7), z = I.z + (I.hx ? n * 1.8 : ns ? n * 1.7 : d * h.side); place(f, x, 0, z); const g = groundAt(w, x, z); if (g) f.y = g; f.yaw = I.hole ? atan2(I.x + 7 * ns - x, I.z - z) : atan2(I.x - x, I.z - z);
 }
@@ -439,7 +441,7 @@ function startSpot(w, all, f, i) {
 /* The Spire: two squads on each big floor, one on the West and one on the Low Perch. Squads from one country start on different floors. */
 const PERCHES = [[0, .4], [1, 1], [2, 0], [3, 0], [0, .4 + PI], [1, 1 + PI], [2, PI], [5, 0]];
 function perchSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); }
+  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); if (w.near) meetUp(w, teams, k => PERCHES[(k >> 1) + (k % 2 ? 4 : 0)]); }
   const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => c.team === f.team).length, d = I.r > 5 ? I.r - 2.2 : 1.6, step = I.r > 5 ? .3 : .8, way = (t, m) => t + (m - 1) * step, clear = t => [0, 1, 2].every(m => w.pads.every(p => p.from !== k || hypot(I.x + sin(way(t, m)) * d - p.x, I.z + cos(way(t, m)) * d - p.z) > PAD.r + .2));
   let t = turn; for (let q = 1; q < 64 && !clear(t); q++) t = turn + (q % 2 ? 1 : -1) * ceil(q / 2) * .1; const b = way(t, n); /* nobody starts on a booster */ place(f, I.x + sin(b) * d, I.y, I.z + cos(b) * d); f.grounded = true; f.yaw = I.r > 5 ? b + PI + (I.core ? 1.3 : 0) : atan2(-I.x, -I.z);
 }
@@ -904,7 +906,7 @@ const open = w => w.stage ? w.stage.open(w) : w.isles.filter((i, k) => i.state =
 function dropItems(w) {
   const living = w.f.filter(f => f.lives > 0).length, safe = open(w); if (!safe.length) return;
   w.weaponT -= DT; w.powerT -= DT;
-  if (w.weaponT <= 0) { w.weaponT = RULES.weaponEvery; const load = i => { const n = w.items.filter(q => q.type === 'weapon' && !q.life && on(w, i, q)).length, here = w.f.filter(f => f.st !== 'dead' && on(w, i, f)).length; return n * 3 - here; }; for (let n = w.items.filter(i => i.type === 'weapon' && !i.life).length; n < ceil(living / 3); n++) { const i = safe.reduce((a, b) => load(b) < load(a) ? b : a), p = spotOn(w, i); addItem(w, 'weapon', p.x, p.z, .8, '', p.y + .5); } }
+  if (w.arms && w.weaponT <= 0) { w.weaponT = RULES.weaponEvery; const load = i => { const n = w.items.filter(q => q.type === 'weapon' && !q.life && on(w, i, q)).length, here = w.f.filter(f => f.st !== 'dead' && on(w, i, f)).length; return n * 3 - here; }; for (let n = w.items.filter(i => i.type === 'weapon' && !i.life).length; n < ceil(living / 3); n++) { const i = safe.reduce((a, b) => load(b) < load(a) ? b : a), p = spotOn(w, i); addItem(w, 'weapon', p.x, p.z, .8, '', p.y + .5); } }
   if (w.powerT <= 0) { w.powerT = RULES.powerEvery; if (w.phase < 3) for (const i of safe) if (!w.items.some(q => q.type === 'power' && on(w, i, q))) { const p = spotOn(w, i); addItem(w, 'power', p.x, p.z, RULES.powerWarn, pickPower(w), p.y + .5); } }
 }
 function ageItems(w) {
@@ -956,7 +958,7 @@ function comeBack(w, f) {
 /* ---------- the match clock: collapses, Final Showdown, sudden finish, hard stop ---------- */
 const living = w => w.f.filter(f => f.lives > 0).length;
 function timeline(w) {
-  const n = living(w), K = TIME, warn = list => { for (const k of list) { w.isles[k].state = 'warn'; w.isles[k].t = K.warn; } w.items = w.items.filter(i => !list.some(k => i.wait > 0 && on(w, w.isles[k], i))); w.events.push({ type: 'warn', isles: list }); };
+  const n = living(w), K = w.clock, warn = list => { for (const k of list) { w.isles[k].state = 'warn'; w.isles[k].t = K.warn; } w.items = w.items.filter(i => !list.some(k => i.wait > 0 && on(w, w.isles[k], i))); w.events.push({ type: 'warn', isles: list }); };
   for (const [k, i] of w.isles.entries()) if (i.state === 'warn' && (i.t -= DT) <= 0) { const hit = new Set([...w.items, ...w.f].filter(q => on(w, i, q))); i.state = 'gone'; w.items = w.items.filter(q => !hit.has(q)); for (const f of w.f) if (f.grounded && hit.has(f)) { f.grounded = false; f.sunk = w.t; } w.events.push({ type: 'fall', isle: k }); }
   if (w.phase === 1 && (w.t >= K.fall1 - K.warn || n <= K.count1)) { w.phase = 2; warn(w.tall ? [2, 5] : w.rng() < .5 ? [1, 3] : [2, 4]); }
   const outer = w.isles.slice(1), left = outer.filter(i => i.state === 'safe'), busy = outer.some(i => i.state === 'warn');

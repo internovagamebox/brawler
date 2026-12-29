@@ -12,6 +12,7 @@ export const ITEMS = { // [TEST] prices are first guesses
   hammer: { name: 'Hammer', arm: 1, price: 400, about: 'Slow and heavy, and sends rivals furthest. World Tour only: it wears out, and comes back when you lose a heart.' },
   gun: { name: 'Stun gun', arm: 1, price: 500, about: 'Fires a short laser that stops rivals in their tracks. World Tour only: it wears out, and comes back when you lose a heart.' },
   laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
+  pass: { name: 'All-access', pass: 1, price: 2000, about: 'Host rooms with your own rules for up to 8 friends. Flag cape included.' },
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
   ninja: { name: 'Night Blade', fit: 1, price: 600, about: 'Black ninja wraps and a sword on your back.' },
@@ -39,7 +40,7 @@ export class Wallet {
   count(item) { return this.log.reduce((t, e) => t + (e.item === item ? e.n : 0), 0); }
   /* A boss you have beaten once is yours to play as, for good. */
   unlock(boss) { return this.put({ id: 'boss-' + boss, why: 'Beat ' + ROSTER[boss].name, kind: 'prize', item: boss, n: 1 }); }
-  owns(item) { return this.count(item) > 0; }
+  owns(item) { return this.count(item) > 0 || item === 'cape' && this.count('pass') > 0; } // All-access includes the flag cape
   get lives() { return this.count('life'); }
   can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }
   /* Spends coins you won before coins you bought. */
