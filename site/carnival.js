@@ -1,7 +1,6 @@
 // How Brazil looks and sounds: beach, coloured town, green peak, three drums under golden suns, cable car and carnival float. Sizes and rules come from brazil.js; this file only shows them.
 import * as THREE from 'three';
 import * as S from './sim.js';
-import * as MM from './minimap.js';
 import * as B from './brazil.js';
 import { circle, crag, merge, rays, toonMat, turf } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, floor } = Math, { DRUM, SUN, GUN, ROCK, TOWN, CELL, PEAK } = B;
@@ -36,7 +35,7 @@ function house(x, z, y, h, c, sides, seed, roof) {
 const float = () => { const o = [[box(7.6, .5, 5.4), '#e83e8c', [0, -.27, 0]], [box(7.8, .16, 5.6), GOLD, [0, -.09, 0]], [box(7.3, .04, 5.1), '#ffe3ef', [0, 0, 0]], [box(6.6, .5, 4.4), '#7b4be0', [0, -.75, 0]]]; for (let i = 0; i < 14; i++) o.push([ball(.55, 1), PARTY[i % 5], [-3.2 + i % 7 * 1.07, -1.25 - i % 3 * .25, i < 7 ? 1.7 : -1.7]]); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) o.push([ball(.13, 1), i % 2 ? '#fff' : GOLD, [-3.6 + i * .9, -.3, s * 2.76]]);
   for (let i = 0; i < 13; i++) { const a = (i / 12 - .5) * 2.7; o.push([ball(1, 1), PARTY[i % 5], [-3.7, 1.2 + cos(a) * 2.7, sin(a) * 3.1], [a, 0, 0], [.12, 1.5, .34]], [ball(.2, 1), GOLD, [-3.6, 1.2 + cos(a) * 3.8, sin(a) * 4.3]]); } o.push([ball(1.2, 2), GOLD, [-3.75, .9, 0], [0, 0, 0], [.3, 1, 1]]);
   const X = 4.6; o.push([ball(1.35, 2), '#20242e', [X, .9, 0]], [ball(1.06, 2), '#ffffff', [X + .46, .55, 0]]); for (let i = 0; i < 9; i++) { const t = i / 8; o.push([ball(.62 * (1 - t * .55), 1), t > .82 ? '#20242e' : t > .45 ? '#ff8a2e' : '#ffb52e', [X + 1.2 + t * 2.3, 1.05 + .25 * sin(t * 2) - t * t * 1.3, 0]]); } for (const s of [-1, 1]) o.push([ball(.36, 1), '#3ec2ff', [X + .8, 1.35, s * .82]], [ball(.17, 1), '#14161c', [X + .95, 1.4, s * 1.08]]); return o; };
-const CSS = `.stagey[data-view] #clock .chips,.stagey[data-view] #time{display:none!important}.stagey #map{border-radius:50%}
+const CSS = `.stagey[data-view] #clock .chips,.stagey[data-view] #time{display:none!important}
 #quest{position:absolute;top:calc(8px + var(--t));left:61%;transform:translateX(-50%);display:grid;justify-items:center;gap:5px;pointer-events:none;font:700 13px/1.2 Rubik,system-ui,sans-serif;color:#fff}#quest[hidden]{display:none}#quest .row{display:flex;gap:10px;align-items:center;background:#1d1a2c8c;border-radius:20px;padding:4px 12px}#quest .row span{display:flex;gap:4px;align-items:center}#quest svg{width:20px;height:20px;overflow:visible}#quest .co svg{width:15px;height:15px}#quest .off{opacity:.38;filter:grayscale(1)}#qs{background:#fffffff2;color:#27313d;padding:5px 14px;border-radius:16px;font-size:13px;transition:opacity .4s;white-space:nowrap}#qs.out{opacity:0}
 #quest>*{white-space:nowrap;width:max-content;flex-wrap:nowrap}#quest.tall{left:60%;top:calc(118px + var(--t))}#quest.tall #qs{position:absolute;top:100px;left:50%;transform:translateX(-59%)}
 #br{--gold:linear-gradient(90deg,#ffc400,#ffdf2b 45%,#ffee7a);position:absolute;inset:0;z-index:6;overflow:auto;display:grid;align-content:center;justify-items:start;gap:12px;padding:calc(16px + var(--t)) calc(20px + var(--r)) calc(16px + var(--b)) calc(24px + var(--l));color:#27313d;pointer-events:none;touch-action:pan-y}#br[hidden]{display:none}#br>*{pointer-events:auto}#br h1{font-size:clamp(38px,7vw,68px);line-height:1;color:#fff;-webkit-text-stroke:6px #1d2b45;paint-order:stroke fill}
@@ -92,14 +91,6 @@ export class Show {
     if (e.type === 'champion') { if (live) { snd('fight', 1.2); snd('crowd', 1.2); music?.play('final'); } return true; } return e.type === 'checkpoint';
   }
   chips() { return []; }
-  /* Seen from above, you in the middle, the way you face at the top. The gold dot is where to go. */
-  map(cv, w, eye, yaw, face) { // you in the middle, ahead is up: a stage is a journey, too long to show whole
-    const x = MM.sheet(cv, 112, 112), me = w.f[eye], K = 1.34, c = -cos(yaw), s = sin(yaw), P = (a, b) => { const dx = a - me.x, dz = b - me.z; return [56 + (dx * c + dz * s) * K, 56 - (dx * sin(yaw) + dz * cos(yaw)) * K]; }, on = S.isleAt(w, me.x, me.z, me.y); x.save(); x.beginPath(); x.arc(56, 56, 55, 0, 7); x.clip();
-    for (const I of [...w.isles].sort((a, b) => a.y - b.y)) { if (I.state === 'gone' || I.key === 'rock' || I.gun || I.bus !== undefined && I.y < -40) continue; const [a, b] = P(I.x, I.z); if (hypot(a - 56, b - 56) > 80) continue; x.beginPath(); if (I.hx) { for (const [q, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) x.lineTo(...P(I.x + q * I.hx, I.z + r * I.hz)); x.closePath(); } else x.arc(a, b, I.r * K, 0, 7); MM.floor(x, I === on, false, 0, true); }
-    for (const f of w.f) if (f !== me && f.st !== 'dead' && abs(f.y - me.y) < 9) { const [a, b] = P(f.x, f.z); if (f.team) MM.foe(x, a, b); else MM.mate(x, a, b, f, face, 6); }
-    const T = this.stage.target(w); let [a, b] = P(T.x, T.z); const d = hypot(a - 56, b - 56), k = d > 46 ? 46 / d : 1; a = 56 + (a - 56) * k; b = 56 + (b - 56) * k; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.2 : 7, q = i * PI / 5; x.lineTo(a + sin(q) * r, b - cos(q) * r); } x.closePath(); x.lineWidth = 3; x.strokeStyle = MM.INK; x.stroke(); x.fillStyle = '#ffd21f'; x.fill(); // the way on: a star, on the rim while it is far
-    MM.you(x, 56, 56, 0, 44); x.restore();
-  }
 }
 const { BRAZIL } = B; let styled = 0;
 export class Carnival extends Show {

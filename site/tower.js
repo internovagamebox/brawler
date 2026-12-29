@@ -1,17 +1,16 @@
 // The Spire at sunset: a ruined stone tower with autumn ivy. Sizes and rules come from sim.js (map 'tower'); this file only draws them. Each floor is its own group, so it can fall.
 import * as THREE from 'three';
 import * as S from './sim.js';
-import * as MM from './minimap.js';
 import { circle, crag, floorTexture, merge, PINK, rays, toonMat, turf, VIOLET } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, ceil } = Math, H = S.SPIRE;
-/* each floor has its own colour, on the ground, on the core and on the little side view */
+/* each floor has its own colour, on the ground, on the core */
 const INK = ['#2f6fd0', '#1f9c70', '#c8503c', '#e2952c', '#7a4fc0', '#d0508c'], UP = '#f275b2', SKYC = '#a273f0', SIDE = '#37e6ff', ZIP = '#ffb020';
 const STONE = [['#d9cdbb', '#cdc0ad', '#e3d9c9', '#c2b5a3'], ['#cfcabf', '#c3beb4', '#d9d4c9', '#b8b4ac'], ['#c9bdb4', '#bdb1a8', '#d5cac1', '#b2a69e']], JOINT = '#857a80', WALL = ['#c9ab93', '#bc9d87', '#d6baa2', '#ad8f7d'], INNER = ['#8f7a80', '#85717a', '#998489', '#7a6771'], LEAF = [['#d08a2e', '#7c3b34'], ['#c8682f', '#6d3038'], ['#b99a35', '#5f4a30']];
 const YEL = new THREE.Color('#ffd21f'), RED = new THREE.Color('#ff2a1a'), WHITE = new THREE.Color('#ffffff'), HURT = new THREE.Color('#ff9c8c');
 const CSS = `#tw{--end:13px;--arrow:polygon(var(--end) 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,var(--end) 100%,0 50%);--gold:linear-gradient(90deg,#ffc400,#ffdf2b 45%,#ffee7a);position:absolute;inset:0;z-index:6;overflow:auto;display:grid;align-content:center;justify-items:start;gap:12px;padding:calc(16px + var(--t)) calc(20px + var(--r)) calc(16px + var(--b)) calc(20px + var(--l));color:#27313d;pointer-events:none;touch-action:pan-y}#tw[hidden]{display:none}
 #tw>*{pointer-events:auto}#tw h1{font-size:clamp(34px,6vw,58px);color:#fff;-webkit-text-stroke:5px #1d2b45;paint-order:stroke fill}#tw ul{list-style:none;padding:0;margin:0;display:grid;gap:6px;width:min(100%,400px);filter:drop-shadow(0 3px 5px #17304a40)}
 #tw li{display:grid;grid-template-columns:16px 1fr;gap:12px;align-items:center;background:linear-gradient(#fff,#f1f5f9);padding:9px 20px 9px 16px;font:500 14px/1.3 Rubik,system-ui,sans-serif;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%)}#tw li b{font-weight:700}#tw li i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
-[data-view=tower] #clock #time,[data-view=tower] #clock .chip:first-child{display:none!important}.spire #map{width:95px!important;height:112px!important}
+[data-view=tower] #clock #time,[data-view=tower] #clock .chip:first-child{display:none!important}
 @media(orientation:portrait){#tw{align-content:end}#tw h1{position:absolute;top:calc(20px + var(--t));left:0;right:0;text-align:center}}@media(max-height:460px){#tw{gap:7px}#tw h1{font-size:30px}#tw li{padding:5px 18px 5px 14px;font-size:13px}}`;
 const ROCK = ['#7d6670', '#9b8080', '#c09f8f', '#523f55'], S_R = S.spire().isles.map(I => I.r);
 /* Brick for the core, inside and out, on one picture: the top half is the sunny outside, the bottom half the shady inside. */
@@ -86,15 +85,4 @@ export class Tower {
     let k = 0; for (const f of w.f) if (f.st === 'zip' && k < 4) { const o = this.grips[k++], q = M[f.id]; o.visible = true; o.position.set(q.x, q.y + H.hang + .06, q.z); o.rotation.y = q.yaw; } for (; k < 4; k++) this.grips[k].visible = false;
   }
   chips(f) { return f.hid && f.hideT > .5 ? [[H.hide - f.hideT, 'Hidden', '#8fa3ff']] : f.glow ? [[1, 'Glowing', '#ffd21f']] : []; }
-  /* The tower from the side, turned the way you are looking: floors as bars, you in yellow, your squad blue, rivals you could see red. */
-  map(cv, w, eye, yaw, face) { // from the side, turning with the camera
-    const x = MM.sheet(cv, 118, 139), c = -cos(yaw), s = sin(yaw), k = 2.27, X = q => 59 + (q.x * c + q.z * s) * k, Y = y => 118 - y * 4.4, me = w.f[eye], on = me.st === 'dead' ? null : S.isleAt(w, me.x, me.z, me.y);
-    x.fillStyle = '#ffffff1f'; for (const I of w.isles) if (I.core && I.state !== 'gone') x.fillRect(59 - H.wall * k, Y(I.y + 8), H.wall * 2 * k, 8 * 4.4);
-    for (const p of this.pads) if (S.padOn(w, p)) { if (p.kind === 'zip') { x.strokeStyle = ZIP; x.lineWidth = 1.7; x.beginPath(); x.moveTo(X(p), Y(p.y + 2)); x.lineTo(X({ x: p.bx, z: p.bz }), Y(p.by + 2)); x.stroke(); } else if (w.isles[p.from] === on) { const B = w.isles[p.to]; MM.route(x, X(p), Y(p.y) - 3, B.core ? X(p) : X(B), Y(B.y) + (B.y > p.y ? 7 : -2), true); } }
-    for (const I of w.isles) { if (I.state === 'gone') continue; const hot = I.state === 'warn', cx = X(I), r = I.r * (I.r < 5 ? k : 2.67); x.beginPath(); x.roundRect(cx - r, Y(I.y), 2 * r, 5.4, 2); MM.floor(x, I === on, hot, this.t, this.calm); if (hot) MM.bang(x, cx, Y(I.y) + 3, 12); }
-    for (const i of w.items) if (i.type === 'orb') MM.orb(x, X(i), Y(i.y) - 5);
-    for (const f of w.f) if (f.team !== me.team && f.st !== 'dead' && f.y > -5 && S.seen(w, me, f)) MM.foe(x, X(f), Y(f.y) - 4);
-    for (const f of w.f) if (f.team === me.team && f !== me && f.st !== 'dead' && f.y > -5) MM.mate(x, X(f), Y(f.y) - 7, f, face, 6);
-    if (me.st !== 'dead' && me.y > -5) MM.you(x, X(me), Y(me.y) - 7, PI, 0, .85); // a pin pointing down at where you stand
-  }
 }
