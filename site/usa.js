@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, ceil } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    The buttons: seconds you must stand on each, and how near. A hit makes you wait a moment, and stepping off slowly loses it again. */
@@ -18,6 +19,9 @@ export const ARMS = { beat: 6.4, out: 4, warn: .8, move: .45 };
 /* The last fight. rise: seconds to reach space. lean: the rocket tips and everyone slides. light: how much weaker gravity is up there. Rocks fall once you are among the stars. */
 export const FLIGHT = { off: 2.4, rise: 48, fast: 2.6, lean: { first: 7, every: 8.5, warn: 1.3, hold: 1.7, push: 3.2, air: 2 }, light: .4, stars: .62 };
 export const ROCK = { every: 4.6, warn: 1.3, r: 1.7, hit: { dmg: 7, kb: 7, gr: .012, lift: 1.1 } };
+/* The old radio dish on Launch Pad One (treasures only). Every hit turns it one step; left facing the satellite for a moment, it calls down a capsule, which only lands once the crates are off its target.
+   at: the dish. to: the landing target. step: how far a hit turns it. from: how many steps round it starts. hold: seconds it must stay on the satellite. fall, hang: how the capsule comes down, and how high it waits. pile: hits to break the crates. */
+export const SIGNAL = { at: [4.6, -19.7], r: .7, high: 2.4, reach: 2.5, step: PI / 4, from: 5, hold: 1.2, to: [8.6, -22.6], tr: 1.05, pile: 3, wide: 1.05, tall: 1.6, fall: 4, hang: 6.4, high0: 48, land: 2.4, rest: .9, open: .7 };
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
 
 /* ---------- mission control: # is a wall, s blows steam, B is the button, g the way out ---------- */
@@ -75,8 +79,9 @@ export const USA = {
       buttons: [{ x: 10.4, y: 4.4, z: -18.6 }, { x: bx, y: ROOMS.y, z: bz }, { x: -17.4, y: GAN.y, z: GAN.z + .4 }].map(b => ({ ...b, k: 0, on: 0 })), hold: 0, dmg: 0, ride: { st: 'away', t: 0, n: 0 }, count: 0, wait: 0, fly: -1, high: 0, lean: { st: 'off', t: FLIGHT.lean.first, a: 0 }, rocks: [], rockT: 2, rockN: 0,
       pads: [ // long throws across the open sky: to the old satellite, on to the fuel yard, past the first walkways, and from the tower straight onto the rocket
         { x: 10, y: 0, z: -65.6, to: [S.x + 1, S.y, S.z], need: 0 }, { x: S.x + 1.2, y: S.y, z: S.z + 1.7, to: [-7.4, 1.6, -43], need: 0 }, { x: F.x + 2.4, y: F.y, z: F.z - 2, to: [a3.x, a3.y, a3.z], need: 2 }, { x: N.x + 1, y: N.y, z: N.z, to: [a3.x - .6, a3.y, a3.z], need: 0 }, { x: 8, y: GAN.y, z: GAN.z + 1, to: [1, TOP, 55], need: 3 }] };
+    q.shop = q.dish = null; if (HUNT.on) { const A = SIGNAL, y = at(w, 'pad').y; /* one palm and a small dish made room on the pad, and the lights stand on masts */ w.posts = [...POSTS.usa.filter(([a, b, c]) => b !== y || hypot(a - 3.71, c + 23.43) > .1 && hypot(a - 7.15, c + 25.92) > .1), [11.96, y, -23.88, .14, 6], [S.x + .6, S.y, S.z - 2.2, .14, 6], [17.4, 0, -69, .14, 6]]; q.dish = { x: A.at[0], y, z: A.at[1], aim: atan2(S.x - A.at[0], S.z - A.at[1]), n: A.from, hold: 0, ok: 0 }; q.shop = { x: A.to[0], y, z: A.to[1], face: PI, st: 'none', u: 0, h: A.high0, pile: A.pile, t: 0 }; q.coins = [q.coins[0], { ...c('capsule', A.to[0], A.to[1], y), shut: 1 }, q.coins[1]]; q.coins.forEach((c, i) => { c.key = SETS.us.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { Object.assign(q.shop, { st: 'land', h: 0, pile: 0, t: 9 }); q.dish.n = 0; q.dish.ok = 1; delete q.coins[1].shut; } }
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
-    const [wx, wz] = cell(1, 7), [px, pz] = cell(9, 2); q.item('weapon', 'hammer', wx, ROOMS.y, wz); q.item('power', 'wings', px, ROOMS.y, pz); q.item('weapon', 'gun', -10.4, 1.6, -40.4); q.item('weapon', 'sword', F.x - .4, F.y, F.z + 3); q.item('power', 'shield', 5, 4.4, -23.4); q.item('power', 'quick', -14.4, GAN.y, GAN.z + 1.2);
+    const [wx, wz] = cell(1, 7), [px, pz] = cell(9, 2); q.item('weapon', 'hammer', wx, ROOMS.y, wz); q.item('power', 'wings', px, ROOMS.y, pz); q.item('weapon', 'gun', -10.4, 1.6, -40.4); q.item('weapon', 'sword', F.x - .4, F.y, F.z + 3); q.item('power', 'shield', 5, 4.4, -23.4); q.item('power', 'quick', -14.4, GAN.y, GAN.z + 1.2); if (HUNT.on) q.item('power', 'shield', N.x - .9, N.y, N.z);
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'strip'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
@@ -115,12 +120,22 @@ export const USA = {
       const key = here.house || here.wall ? 'rooms' : here.key, i = P(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
       if (key === 'top' && q.n === 3 && q.leg < 4) this.liftOff(w, q, ev); if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.leg < 4 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;
-    if (q.leg < 4) { this.press(w, q, p, stood, ev); this.steam(w, q, p, ev); this.clock(w, q, ev); } else this.flight(w, q, p, ev);
+    if (q.shop && q.leg < 4) this.signal(w, q, p, ev); if (q.leg < 4) { this.press(w, q, p, stood, ev); this.steam(w, q, p, ev); this.clock(w, q, ev); } else this.flight(w, q, p, ev);
     /* off the tower or the rocket is a fall, even with something below: nobody should have to walk the whole way again */
     const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : q.n === 3 ? 23 : K === 'a3' || K === 'gan' ? 12.6 : K === 'base' ? 11 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
     if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+  },
+  /* The dish, the crates and the capsule. Nothing here can go wrong for good: the dish turns round and round, and the capsule waits overhead for as long as it takes. */
+  signal(w, q, p, ev) {
+    const A = SIGNAL, D = q.dish, s = q.shop, up = p.st !== 'dead', dist = o => hypot(o.x - p.x, o.z - p.z), faces = (o, r) => up && abs(p.y - o.y) < 1.8 && dist(o) < r && cos(p.yaw - atan2(o.x - p.x, o.z - p.z)) > .3; if (up) s.face = atan2(p.x - s.x, p.z - s.z);
+    if (!p.armed || !['attack', 'dive'].includes(p.st)) p.rang = 0; else if (!p.rang) { const big = p.kind === 'light' ? 0 : 1, k = s.pile && faces(s, A.wide + 1.5), d = faces(D, A.reach); if (k && !(d && dist(D) < dist(s))) { p.rang = 1; s.pile = max(0, s.pile - 1 - big); ev(s.pile ? 'pileHit' : 'pileBreak', { x: s.x, y: s.y + .8, z: s.z }); } else if (d) { p.rang = 1; if (!D.ok) { D.n = (D.n + 1) % 8; D.hold = 0; } ev('dishHit', { x: D.x, y: D.y + 1.4, z: D.z, off: min(D.n, 8 - D.n), ok: D.ok }); } }
+    if (!D.ok) { D.hold = D.n ? 0 : D.hold + DT; if (D.hold > A.hold) { D.ok = 1; s.st = 'come'; s.u = 0; ev('signal', { x: D.x, y: D.y + 1.6, z: D.z }); } }
+    const solid = (x, z, r, y, h) => { for (const f of w.f) if (f.st !== 'dead' && f.y < y + h && f.y > y - 1) { let a = f.x - x, b = f.z - z, l = hypot(a, b); if (l < .01) { a = 0; b = l = 1e-2; } const m = r + .35; if (l < m) { f.x = x + a / l * m; f.z = z + b / l * m; } } }; solid(D.x, D.z, A.r, D.y, A.high); if (s.pile) solid(s.x, s.z, A.wide, s.y, A.tall);
+    if (s.t) { s.t += DT; if (s.t > A.open) delete q.coins[1].shut; return; } if (s.st === 'none') return; s.u += DT; const go = st => { s.st = st; s.u = 0; };
+    if (s.st === 'come') { const k = 1 - min(1, s.u / A.fall); s.h = A.hang + (A.high0 - A.hang) * k * k; if (!k) { go(s.pile ? 'hang' : 'down'); if (s.pile) ev('capHang', { x: s.x, y: s.y + s.h, z: s.z }); } } else if (s.st === 'hang') { if (!s.pile) go('down'); else if (s.u > 2.4) { s.u = 0; ev('capHang', { x: s.x, y: s.y + s.h, z: s.z }); } } else if (s.st === 'down') { const k = min(1, s.u / A.land); s.h = A.hang * (1 - k * (2 - k) * .5 - k * .5); if (k >= 1) { s.h = 0; go('land'); ev('capLand', { x: s.x, y: s.y, z: s.z }); } } else if (s.u > A.rest) { s.t = DT; ev('capOpen', { x: s.x, y: s.y + 1, z: s.z }); }
+    if (s.h < 2.4) solid(s.x, s.z, A.tr, s.y, 2);
   },
   /* Stand on the button of the moment until its ring is full. */
   press(w, q, p, stood, ev) {
@@ -168,4 +183,6 @@ export const USA = {
     return null;
   },
 };
+/* For testing: on Launch Pad One with nobody else about, the dish between you and the old satellite. */
+export function skip(w) { const q = w.quest, p = w.f[0]; q.at = P('pad'); q.check = ISLE.pad; Object.assign(p, { x: 7.5, y: at(w, 'pad').y, z: -18.2, yaw: -2.3, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); for (const f of w.f) if (f.post === ISLE.pad) { f.st = 'dead'; f.lives = 0; } }
 export { stars } from './brazil.js';

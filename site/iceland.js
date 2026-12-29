@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    The flame you carry: how long it burns, what a hit costs, how near a fire or beacon you must be. */
@@ -17,6 +18,9 @@ export const SPLIT = { out: 3.4, shut: 3.6, move: 1.3, open: 2, warn: .8 };
 export const BALL = { every: 5.2, speed: 7.6, r: .95, hit: { dmg: 6, kb: 8, gr: .012, lift: .7 } };
 /* Hot springs: they bubble, then blow. On the way up they throw you on; round the champion they hurt. */
 export const GEYSER = { rest: 2, warn: 1, blow: .6, r: 1.35 }, VENTS = { first: 4, every: 5.4, warn: 1.25, blow: .5, r: 1.6, n: 2, high: 5, hit: { dmg: 6, kb: 6, gr: .01, lift: 1.5 } };
+/* The block of ice on the first beacon's island (treasures only). Something is frozen inside. Hits send it sliding over the snow; only the beacon's fire is hot enough to melt it.
+   at: where it starts. r: how wide. warm: how near the beacon it melts. stop: how near it can get. tap, slam: how fast a light or a big hit sends it. drag, grip: how it slows on snow and on warm ground. thaw: seconds to melt. torch: how far your own small flame gets. */
+export const BLOCK = { at: [6.8, -19], r: .85, high: 1.95, warm: 2.75, stop: 1.95, reach: 2.4, tap: 4.2, slam: 5.8, drag: 4, grip: 16, thaw: 3, torch: .3, fall: 1.5, grow: .9, open: .7 };
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
 
 /* ---------- the ice cave: # is a wall, i is thin ice that melts when you bring fire, B the beacon, g the way out ---------- */
@@ -81,8 +85,9 @@ export const ICELAND = {
       pads: [ // long throws across the open sky: out to the sea stack, back to the camp, past the first ledges, and over to the crater
         { x: 11, y: 0, z: -65.4, to: [S.x + 1, S.y, S.z - .6], need: 0 }, { x: S.x + 1, y: S.y, z: S.z + 1.7, to: [-7.2, 1.8, -42.4], need: 0 }, { x: F.x + 1.6, y: F.y, z: F.z - 3, to: [-9, 19.6, at(w, 'l2').z + .2], need: 2 }, { x: -18.4, y: HALVES.A.y, z: 27, to: [-3.6, TOP, 57], need: 3 }],
       geysers: [{ x: F.x - 2.6, y: F.y, z: F.z + .4, to: [1.2, 15.8, at(w, 'l1').z], need: 2, st: 'rest', t: 0 }, { x: N.x + .8, y: N.y, z: N.z + .2, to: [-9, 19.6, at(w, 'l2').z], need: 0, st: 'rest', t: 1 }] };
+    q.shop = null; if (HUNT.on) { const [x, z] = BLOCK.at, y = q.beacons[0].y; q.shop = { x, y, z, vx: 0, vz: 0, vy: 0, face: PI, st: 'stand', k: 1, wait: 0, melt: 0, warm: 0, t: 0 }; q.coins[1] = { ...c('block', x, z, y), shut: 1 }; q.coins.forEach((c, i) => { c.key = SETS.is.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = 9; delete q.coins[1].shut; } }
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
-    const [wx, wz] = cell(3, 7), [px, pz] = cell(9, 4); q.item('weapon', 'hammer', wx, CAVE.y, wz); q.item('power', 'wings', px, CAVE.y, pz); q.item('weapon', 'gun', -5.4, 1.8, -39.4); q.item('weapon', 'sword', F.x + 1, F.y, F.z + 3); q.item('power', 'shield', 6.2, 4.4, -22.4); q.item('power', 'quick', -14, HALVES.A.y, 25.6);
+    const [wx, wz] = cell(3, 7), [px, pz] = cell(9, 4); q.item('weapon', 'hammer', wx, CAVE.y, wz); q.item('power', 'wings', px, CAVE.y, pz); q.item('weapon', 'gun', -5.4, 1.8, -39.4); q.item('weapon', 'sword', F.x + 1, F.y, F.z + 3); q.item('power', 'shield', 6.2, 4.4, -22.4); q.item('power', 'quick', -14, HALVES.A.y, 25.6); if (HUNT.on) q.item('power', 'shield', ox, CAVE.y, oz);
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'beach'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
@@ -120,9 +125,9 @@ export const ICELAND = {
       const key = here.house || here.wall && !here.half ? 'cave' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
       if (key === 'top' && q.n === 3 && q.leg < 4) { q.leg = 4; q.flame.on = 0; for (const I of w.isles) if (I.light === 2) I.state = 'gone'; ev('champion', { id: champOf(w).id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.leg < 4 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;
-    this.flame(w, q, p, ev); this.springs(w, q, ev); this.icicles(w, q, p, ev); this.ball(w, q, p, here, ev); this.vents(w, q, p, ev);
+    if (q.shop) this.block(w, q, p, ev); this.flame(w, q, p, ev); this.springs(w, q, ev); this.icicles(w, q, p, ev); this.ball(w, q, p, here, ev); this.vents(w, q, p, ev);
     /* off the glacier or the crater is a fall, even with something below: nobody should have to walk the whole way again */
     const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'l2' || K === 'halfA' ? 11 : K === 'foot' ? 7 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
     if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
@@ -136,6 +141,18 @@ export const ICELAND = {
     if (F.on) { F.left -= DT; if (p.dmg > F.dmg) { F.left -= FLAME.hit; ev('flicker', { x: p.x, y: p.y, z: p.z }); } if (F.left < FLAME.low && !F.low) { F.low = 1; ev('low', {}); } else if (F.left > FLAME.low) F.low = 0; if (F.left <= 0) { F.on = 0; ev('out', { x: p.x, y: p.y, z: p.z }); } } F.dmg = p.dmg; if (!F.on) return;
     const b = q.beacons[q.n]; if (near(b, FLAME.beacon) && !this.walled(w, p, b)) { b.lit = 1; const n = q.n++; q.leg = q.n; for (const I of w.isles) if (I.light === n) I.t = 0; q.glow = 0; if (n === 1) at(w, 'gate').state = 'gone'; const k = ['b1', 0, 0][n]; if (k) { q.check = ISLE[k]; } ev('beacon', { x: b.x, y: b.y, z: b.z, n }); this.arm(p); }
     if (inCave(p)) for (const I of w.isles) if (I.ice && I.state !== 'gone' && p.y < I.y - 1 && margin(I, p.x, p.z) > -.75) { I.state = 'gone'; ev('melt', { x: I.x, y: CAVE.y, z: I.z }); }
+  },
+  /* The block of ice: hit it and it slides the way you hit it. Off the edge it is lost, and a new one freezes where it stood. Your own flame only makes it drip. Beside the burning beacon it melts. */
+  block(w, q, p, ev) {
+    const s = q.shop, B = BLOCK, C = q.coins[1], I = at(w, 'b1'), F = q.beacons[0], on = () => { C.x = s.x; C.z = s.z; }; if (p.st !== 'dead') s.face = atan2(p.x - s.x, p.z - s.z); /* what is inside always looks your way */ if (s.t) { s.t += DT; if (s.t > B.open) delete C.shut; return; }
+    if (s.st === 'fall') { s.vy -= 24 * DT; s.x += s.vx * DT; s.z += s.vz * DT; s.y += s.vy * DT; if ((s.wait += DT) > B.fall) { Object.assign(s, { x: B.at[0], y: I.y, z: B.at[1], vx: 0, vz: 0, vy: 0, k: 0, melt: 0, warm: 0, st: 'grow' }); on(); ev('iceBack', { x: s.x, y: s.y, z: s.z }); } return; }
+    if (s.st === 'grow') { if ((s.k = min(1, s.k + DT / B.grow)) >= 1) s.st = 'stand'; }
+    const dx = s.x - p.x, dz = s.z - p.z, d = hypot(dx, dz) || 1, near = p.st !== 'dead' && abs(p.y - s.y) < 1.6; if (!p.armed || !['attack', 'dive'].includes(p.st)) p.chipped = 0; else if (!p.chipped && s.st === 'stand' && near && d < B.reach && cos(p.yaw - atan2(dx, dz)) > .3) { p.chipped = 1; const v = p.kind === 'light' ? B.tap : B.slam; s.vx = dx / d * v; s.vz = dz / d * v; ev('iceHit', { x: s.x - dx / d * B.r, y: s.y + 1, z: s.z - dz / d * B.r, big: p.kind === 'light' ? 0 : 1 }); }
+    const bx = s.x - F.x, bz = s.z - F.z, b = hypot(bx, bz) || 1, warm = F.lit && b < B.warm ? 1 : 0, v = hypot(s.vx, s.vz); if (v) { const k = max(0, v - (warm ? B.grip : B.drag) * DT) / v; s.vx *= k; s.vz *= k; s.x += s.vx * DT; s.z += s.vz * DT; const n = hypot(s.x - F.x, s.z - F.z) || 1; if (n < B.stop) { const nx = (s.x - F.x) / n, nz = (s.z - F.z) / n, into = min(0, s.vx * nx + s.vz * nz); s.x = F.x + nx * B.stop; s.z = F.z + nz * B.stop; s.vx -= nx * into; s.vz -= nz * into; if (into < -1) ev('iceStop', { x: s.x - nx * B.r, y: s.y + .8, z: s.z - nz * B.r }); } on(); if (margin(I, s.x, s.z) < .1) { s.st = 'fall'; s.wait = 0; s.vy = 0; ev('iceFall', { x: s.x, y: s.y, z: s.z }); return; } }
+    /* it is solid: nobody stands in it */
+    if (s.k > .6) for (const f of w.f) if (f.st !== 'dead' && f.y < s.y + B.high - .1 && f.y > s.y - 1) { let x = f.x - s.x, z = f.z - s.z, l = hypot(x, z); if (l < .01) { x = 0; z = l = 1e-2; } const m = B.r * (1 - .4 * s.melt) + .35; if (l < m) { f.x = s.x + x / l * m; f.z = s.z + z / l * m; } }
+    const torch = q.flame.on && near && d < 2.6; if (torch && !s.drip) ev('drip', { x: s.x, y: s.y + 1, z: s.z }); s.drip = torch ? 1 : 0; if (warm && !s.warm) ev('warm', { x: s.x, y: s.y + 1, z: s.z }); s.warm = warm; s.melt = warm ? s.melt + DT / B.thaw : torch ? max(s.melt - DT * .12, min(B.torch, s.melt + DT * .2)) : max(0, s.melt - DT * .12);
+    if (s.melt >= 1) { s.t = DT; s.vx = s.vz = 0; ev('iceOpen', { x: s.x, y: s.y + 1, z: s.z }); }
   },
   /* A bridge of light unrolls step by step from its beacon, and carries you along a little. */
   lights(w, q) {
@@ -176,3 +193,5 @@ export const ICELAND = {
   },
 };
 export { stars } from './brazil.js';
+/* For testing: on the first beacon's island with fire in hand, nobody else about, the beacon not lit yet. */
+export function skip(w) { const q = w.quest, p = w.f[0], I = at(w, 'b1'); q.at = PATH.indexOf('b1'); q.check = ISLE.b1; q.flame.on = 1; q.flame.left = FLAME.burn; Object.assign(p, { x: I.x - .9, y: I.y, z: I.z + 3.7, yaw: 2.95, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); for (const f of w.f) if (f.post === ISLE.b1) { f.st = 'dead'; f.lives = 0; } }

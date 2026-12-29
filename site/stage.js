@@ -80,7 +80,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 /* ---------- the five islands ---------- */
 /* the open vault: x, z and half width; floors and rock leave a square hole there */
 export const PIT = { value: new THREE.Vector3(0, 0, 0) };
-const holed = m => { const was = m.onBeforeCompile; m.onBeforeCompile = (s, g) => { was?.call(m, s, g); s.uniforms.pit = PIT; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 pitAt; void main() { pitAt = (modelMatrix * vec4(position, 1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 pit; varying vec2 pitAt; void main() { if (max(abs(pitAt.x - pit.x), abs(pitAt.y - pit.y)) < pit.z) discard;'); }; m.customProgramCacheKey = () => 'holed' + (was ? was.toString().length : ''); return m; };
+/* the stone block somebody broke: x, z and how far round it nothing is drawn above the floor */
+export const BROKEN = { value: new THREE.Vector3(0, 0, 0) };
+const holed = m => { const was = m.onBeforeCompile; m.onBeforeCompile = (s, g) => { was?.call(m, s, g); s.uniforms.pit = PIT; s.uniforms.broken = BROKEN; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 pitAt; void main() { pitAt = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 pit, broken; varying vec3 pitAt; void main() { if (max(abs(pitAt.x - pit.x), abs(pitAt.z - pit.y)) < pit.z || pitAt.y > .03 && distance(pitAt.xz, broken.xy) < broken.z) discard;'); }; m.customProgramCacheKey = () => 'holed' + (was ? was.toString().length : ''); return m; };
 let isles = []; const YEL = new THREE.Color('#ffd21f'), REDC = new THREE.Color('#ff2a1a'), WHITE = new THREE.Color('#ffffff'), HURT = new THREE.Color('#ff9c8c'); let sun, padBase, padGlow, beams, lift; const PADS = S.layout().pads, SPRINGS = S.layout().isles.flatMap((I, isle) => I.springs.map(q => ({ ...q, isle })));
 function buildIsles(scene, night) {
   const isles = [];
@@ -99,7 +101,7 @@ function buildIsles(scene, night) {
     I.springs.forEach(q => stones.push([new THREE.CylinderGeometry(1.12, 1.25, .1, 36), '#73385e', [q.x - I.x, .03, q.z - I.z]], [new THREE.CylinderGeometry(1.0, 1.0, .1, 36), '#f275b2', [q.x - I.x, .06, q.z - I.z]], [new THREE.CylinderGeometry(.66, .66, .1, 36), '#ffffff', [q.x - I.x, .075, q.z - I.z]], [new THREE.CylinderGeometry(.42, .42, .1, 36), '#f275b2', [q.x - I.x, .09, q.z - I.z]]));
     if (!night) { const ico = () => new THREE.IcosahedronGeometry(1, 1); for (let i = 0; i < 30; i++) { const a = i * .2094 + hash(i, 1, 7 + n) * .12, q = .4 + hash(i, 2, 7 + n) * .6, [x, z] = outs[0](a), l = hypot(x, z); if (hash(i, 5, 7 + n) < .35) continue; const d = 1 + (.15 + q * .4) / l; if (n !== 3 && hash(i, 3, 7 + n) < .55) for (let k = 0; k < 3; k++) stones.push([ico(), ['#1f7a37', '#35983c', '#63bb44'][k], [x * d + (k - 1) * q * .5, -.62 + k % 2 * .10, z * d + (k % 2) * .12], [0, k, 0], [q * .55, q * .45, q * .55]]); else stones.push([ico(), ['#8b8494', '#6f6a7c', '#aaa3ac'][i % 3], [x * d, -.6, z * d], [i, i * 2, i], [q * .8, q * .5, q * .65]]); } }
     const big = fuse(stones.length ? [...rock, merge(stones)] : rock); if (night) add(g, fuse(glow), NEON);
-    const rockM = toonMat({ vertexColors: true, side: I.hole ? THREE.DoubleSide : THREE.FrontSide }), under = add(g, big, holed(rockM), 0, -.012, 0, I.plats.length > 0, true), edge = add(g, merge(rim), new THREE.MeshBasicMaterial({ color: YEL }), 0, 0, 0);
+    const rockM = toonMat({ vertexColors: true, side: I.hole ? THREE.DoubleSide : THREE.FrontSide }), under = add(g, big, holed(rockM), 0, -.012, 0, I.plats.length > 0, true), edge = add(g, merge(rim), holed(new THREE.MeshBasicMaterial({ color: YEL })), 0, 0, 0); if (I.plats.length) under.customDepthMaterial = holed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
     isles.push({ g, top, under, edge, r: I.r, fall: -1 });
   });
   return isles;

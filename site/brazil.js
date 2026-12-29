@@ -1,6 +1,7 @@
 // Brazil, the first World Tour stage: the rules only. No drawing, no sound, no browser calls. carnival.js draws it.
 // Journey, drum, journey, drum, journey, drum, champion. Each drum has a golden sun above it that only a bounce can reach.
 import { POSTS } from './posts.js';
+import { HUNT, SETS } from './treasures.js';
 import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf } from './sim.js';
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 /* Every number here is a first guess, to be tuned with real players.
@@ -21,8 +22,12 @@ export const CELL = 2.6, TOWN = { x: 48, y: 6, z: 6, wall: 5.2, roofs: { a: 2.7,
   '#.###.#.#',
   'a.....#..',
   'bcd####w#'] };
-const cell = (i, j) => [TOWN.x + (i - 4) * CELL, TOWN.z + (j - 3) * CELL];
+export const cell = (i, j) => [TOWN.x + (i - 4) * CELL, TOWN.z + (j - 3) * CELL];
 export const townAt = c => { for (let j = 0; j < 7; j++) { const i = TOWN.plan[j].indexOf(c); if (i >= 0) return cell(i, j); } };
+
+/* The carnival stall in the town's dead end [owner, Dec 29, 2026: a secret in every country]. Three lamps over its shut door blink four beats, over and over; the three drums in the floor before it, played in that order, open it.
+   drums: from the way in to the door. tune: which drum, beat by beat; never the order you would run over them. idle: how long before your beats are forgotten. */
+export const BAND = { i: 2, j: 3, drums: [[5, 3], [4, 3], [3, 3]], tune: [1, 0, 1, 2], r: 1, hop: 2, gap: .62, lit: .4, rest: 1.7, idle: 6, open: 1.2 };
 
 export const PEAK = 36, ISLE = {}; // ISLE: name to number
 const ring = (deg, d) => [sin(deg * PI / 180) * d, cos(deg * PI / 180) * d];
@@ -62,6 +67,8 @@ export const BRAZIL = {
   begin(w) {
     const c = (k, x, z, y) => ({ k, x, y, z, got: 0 }), [ox, oz] = townAt('o'), [wx, wz] = townAt('w'), D = n => at(w, 'drum' + n), q = w.quest = { t: 0, n: 0, suns: [SUN.hits, SUN.hits, SUN.hits], check: ISLE.beach, leg: 0, way: 0, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOWN.y), c('nook', at(w, 'nook').x, at(w, 'nook').z, 21)], rocks: [], rockT: .6, rockN: 0, car: { k: 0, to: 0, t: 0 }, float: { on: 0, t: 0, k: 0 }, lost: 0, last: -9,
       guns: w.isles.filter(i => i.gun).map((i, k) => ({ n: i.gun, x: i.x, y: i.y, z: i.z, a: atan2(at(w, 'd' + i.gun).x - i.x, at(w, 'd' + i.gun).z - i.z), t: k === 2 ? -GUN.aim : 0, st: 'aim', hit: new Set() })) };
+    q.shop = null; if (HUNT.on) { const [x, z] = cell(BAND.i, BAND.j), H = CELL / 2, S = w.isles.findIndex(I => I.house && abs(I.x - x) < .1 && abs(I.z - z) < .1); q.shop = { x, y: TOWN.y, z, cell: CELL, isle: S, t: 0, open: 0, got: 0, since: 9, clock: 0, beat: -1, lit: -1, flash: -1, last: -1 }; w.isles.push(isle('The Rooftops', x - H + .12, TOP, z, { hx: .12, hz: H, thick: TOWN.wall, wall: 1, house: 1, roof: '' })); // the wall behind the stall stays when the door opens
+      Object.assign(q.coins[1], { x: x - .1, z, shut: 1 }); q.coins.forEach((c, i) => { c.key = SETS.br.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = q.shop.open = 9; w.isles[S].thick = .5; } }
     /* boosters: throw you to `to`, or straight up when there is none. need: how many suns must be broken. */
     const pad = (x, y, z, to, need, o) => ({ x, y, z, to, need, ...o }), edge = (n, k, side = 6.4) => { const A = D(n), B = at(w, k), a = atan2(B.x - A.x, B.z - A.z); return [A.x + sin(a) * side, A.y, A.z + cos(a) * side]; }, [ex, ez] = cell(5.6, 1);
     q.pads = [pad(...edge(1, 'town'), [TOWN.x, TOWN.y, TOWN.z - 2.6 * CELL], 1, { goal: 1 }), pad(...edge(2, 'l1'), [at(w, 'l1').x, at(w, 'l1').y, at(w, 'l1').z], 2, { goal: 2 }), pad(ex, TOWN.y, ez, null, 0, { up: 22 })];
@@ -104,12 +111,27 @@ export const BRAZIL = {
       const K = ISLE[key], order = ['beach', 'drum1', 'town', 'drum2', 'l1', 'drum3', 'peak']; if (order.includes(key) && order.indexOf(key) > order.indexOf(w.isles[q.check].key)) { q.check = K; ev('checkpoint', { isle: K }); }
       if (here.key === 'town' || here.house) q.town = 1;
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    if (q.shop) this.band(w, q, p, ev); for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     /* boosters */
     for (const b of q.pads) for (const f of w.f) if (!f.bot && q.n >= b.need && f.grounded && f.st === 'free' && abs(f.y - b.y) < .3 && hypot(f.x - b.x, f.z - b.z) < 1.05) this.launch(w, f, b, ev); else if (!f.bot && hypot(f.x - b.x, f.z - b.z) > 1.6) b.idle = 0;
     this.drums(w, q, inputs, ev); this.cannons(w, q, p, ev); this.rocks(w, q, p, here, ev);
     /* leaving the peak in the last fight is a fall, even with a ledge below: otherwise the fight could never end */
     const champ = champOf(w); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < PEAK - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+  },
+  /* The stall: it plays its beats until you answer, then waits for you. Landing on the drum you just played changes nothing; a wrong one starts you again, from as much of the tune as still fits. */
+  band(w, q, p, ev) {
+    const s = q.shop, T = BAND.tune, at_ = n => cell(...BAND.drums[n]); if (s.t) { s.t += DT; s.lit = s.flash = -1; if (s.t >= BAND.open && !s.open) { s.open = 1; w.isles[s.isle].thick = .5; delete q.coins[1].shut; ev('shopOpen', { x: s.x + CELL / 2, y: s.y + 1.2, z: s.z }); } return; }
+    s.since += DT; if (s.since > .35) s.flash = -1; if (s.since > BAND.idle) { s.got = 0; s.last = -1; }
+    if (s.since > BAND.idle || !s.got && s.since > 1.4) { s.clock += DT; const all = T.length * BAND.gap + BAND.rest, u = s.clock % all, b = floor(u / BAND.gap); s.lit = b < T.length && u % BAND.gap < BAND.lit ? T[b] : -1; if (b !== s.beat) { s.beat = b; if (b < T.length) ev('lamp', { n: T[b], x: s.x + CELL / 2, y: s.y + 3, z: s.z }); } } else { s.clock = T.length * BAND.gap + BAND.rest - .2; s.beat = T.length + 2; s.lit = -1; }
+    if (p.st === 'dead' || !p.grounded || abs(p.y - s.y) > .2 || !['free', 'attack', 'dive', 'lag'].includes(p.st)) return; const n = BAND.drums.findIndex((d, k) => { const [x, z] = at_(k); return hypot(p.x - x, p.z - z) < BAND.r; }); if (n < 0) return;
+    Object.assign(p, { vy: sqrt(2 * w.tune.gravity * BAND.hop), grounded: false, coyote: 0, air: 0 }); p.y += .02; const [x, z] = at_(n), before = s.got; s.since = 0; s.flash = n;
+    if (n !== s.last || !s.got) { const had = [...T.slice(0, s.got), n]; let k = min(T.length, had.length); while (k && T.slice(0, k).join() !== had.slice(had.length - k).join()) k--; s.got = k; s.last = n; }
+    ev('tap', { n, got: s.got, good: s.got > before, slip: s.got < before, x, y: s.y, z }); if (s.got === T.length) s.t = DT;
+  },
+  /* Hitting the door only rattles it, and the lamps start their beats again. */
+  struck(w, f, m) {
+    const s = w.quest.shop; if (!s || s.t || f.id || m.bolt || m.cast || f.hit.has('shop') || abs(f.y - s.y) > 2.4) return; const x = s.x + CELL / 2, dx = x - f.x, dz = s.z - f.z, d = hypot(dx, dz); if (d > m.reach + .5 || d > .4 && (sin(f.yaw) * dx + cos(f.yaw) * dz) / d < .45) return;
+    f.hit.add('shop'); s.got = 0; s.last = -1; s.since = 9; s.clock = 0; s.beat = -1; w.events.push({ type: 'shopKnock', id: 0, x, y: s.y + 1.2, z: s.z });
   },
   launch(w, f, b, ev) {
     const G = w.tune.gravity; if (b.up) { Object.assign(f, { vx: 0, vz: 0, vy: sqrt(2 * G * b.up), grounded: false, thru: 1, inv: max(f.inv, .3) }); boost(w, f); f.glideT = HOME; }
@@ -169,3 +191,5 @@ export const BRAZIL = {
 const gone = f => !f.grounded;
 /* Three stars: win; win with every heart left; find all three hidden coins. */
 export const stars = w => [w.winner === 0, w.winner === 0 && w.f[0].falls === 0, w.winner === 0 && w.quest.coins.every(c => c.got)];
+/* The preview's short cut: in the back alley of the town, a few steps from the music, with nobody waiting there. */
+export function skip(w) { const q = w.quest, p = w.f[0], [x, z] = cell(2, 5); q.suns[0] = 0; q.n = q.leg = 1; q.way = 1; q.check = ISLE.town; q.pos = [1, 1]; Object.assign(p, { x, y: TOWN.y, z, yaw: PI / 2, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); const [i, j] = cell(3, 5); for (const f of w.f) if (f.id && hypot(f.x - i, f.z - j) < 1) { f.st = 'dead'; f.lives = 0; } }

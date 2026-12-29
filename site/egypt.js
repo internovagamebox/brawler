@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, round } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    Sinking sand: `hold` seconds before it starts to go down, `rate` metres a second, `slow` of your running lost, `deep` before it swallows you, `away` until it is back. */
@@ -15,6 +16,8 @@ export const BUGS = { life: 7, speed: 5.4, r: 1.15, high: .9, bite: .8, hit: { d
 /* The sandstorm: warn, then it pushes everyone one way. Block and you stand firm; behind a stone you are sheltered. */
 export const STORM = { every: 5.2, top: 9, warn: 1.5, blow: 1.9, push: 3.2, air: 1.7, rival: .4, shade: 3.2 };
 export const RISE = { time: 1.5, gap: .28, from: 17 };
+/* The hollow wall at the dead end (only when the treasures are on). Once you have the key, every cat stares at it. knocks: how many hits it takes, a heavy one counts two. back: half the thickness of the wall left behind the room. */
+export const BLIND = { i: 7, j: 2, knocks: 3, back: .35, reach: 1.8, open: .5 };
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
 
 /* ---------- the tomb: # is a wall, a is a stack of blocks to climb, g is the way out, 1 2 3 are the chests, dots are passages ---------- */
@@ -49,7 +52,8 @@ export function layout() {
   for (const [k, n] of RISERS) { const i = I[ISLE[k]]; Object.assign(i, { base: i.y, y: i.y - RISE.from, state: 'gone', need: n, moves: 1 }); }
   { const [x, z] = cell(5, 8); put('gate', 'The Tomb Door', x, TOMB.y + TOMB.wall, z, { hx: CELL / 2, hz: CELL / 2, thick: TOMB.wall, wall: 1 }); }
   for (const [k, dx, dz] of STONES) { const D = I[ISLE[k]]; I.push(isle('Stone', D.x + dx, D.y + STONE.high, D.z + dz, { hx: STONE.h, hz: STONE.h, thick: STONE.high, wall: 1, stone: k })); }
-  TOMB.plan.forEach((row, j) => { for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? TOMB.step : TOMB.wall; I.push(isle('The Tomb Roof', x, TOMB.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
+  if (HUNT.on) { const [x, z] = cell(BLIND.i, BLIND.j), h = TOMB.wall, b = BLIND.back; put('blind', 'The Tomb Roof', x, TOMB.y + h, z + b, { hx: CELL / 2, hz: CELL / 2 - b, thick: h, house: 1 }); I.push(isle('The Tomb Roof', x, TOMB.y + h, z - CELL / 2 + b, { hx: CELL / 2, hz: b, thick: h, house: 1 })); }
+  TOMB.plan.forEach((r, j) => { const row = HUNT.on && j === BLIND.j ? r.slice(0, BLIND.i) + '.' + r.slice(BLIND.i + 1) : r; for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? TOMB.step : TOMB.wall; I.push(isle('The Tomb Roof', x, TOMB.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
   return { isles: I, pads: [] };
 }
 /* Who stands where. post: the island they guard. The champion is always last. */
@@ -74,6 +78,7 @@ export const EGYPT = {
     const q = w.quest = { t: 0, n: 0, leg: 0, at: 0, check: ISLE.oasis, look: 0, held: 0, wrong: 0, keyAt: floor(w.rng() * 3), chests: [0, 1, 2].map(n => { const [x, z] = cell(...chestCell(n)); return { n, x, y: TOMB.y, z, open: 0 }; }), coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, TOMB.y), c('nook', N.x, N.z, N.y)],
       ball: { st: 'off', t: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, len: 0, go: 0, hit: new Set() }, ballT: 2.4, bugs: null, wind: { st: 'off', t: 0, a: 0 }, windT: 2.2, sand: ['q1', 'q2'].map(k => ({ k, t: 0, st: 'up', y: at(w, k).y })), rise: { 1: -1, 2: -1 },
       pads: [{ x: bx, y: TOMB.y + TOMB.wall, z: bz, to: [S.x + 3, S.y, S.z - 2], need: 1 }] };
+    q.shop = null; if (HUNT.on) { const [x, z] = cell(BLIND.i, BLIND.j); q.shop = { x, y: TOMB.y, z, face: 0, t: 0, knocks: 0 }; Object.assign(q.coins[1], { x, z: z + .25, shut: 1 }); q.coins.forEach((c, i) => { c.key = SETS.eg.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = 9; delete q.coins[1].shut; at(w, 'blind').state = 'gone'; } }
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [wx, wz] = cell(1, 1), [sx, sz] = cell(9, 7); q.item('power', 'wings', wx, TOMB.y, wz); q.item('weapon', 'sword', sx, TOMB.y, sz); q.item('weapon', 'hammer', S.x + 5, S.y, S.z + 2); q.item('weapon', 'gun', at(w, 'cats').x - 4.6, 3.6, at(w, 'cats').z + 2);
   },
@@ -112,9 +117,9 @@ export const EGYPT = {
       const key = here.house || here.key === 'gate' ? 'tomb' : here.stone || here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i;
       const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check); if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; q.windT = 6; q.wind.st = 'off'; for (const k of ['p4', 'p5']) at(w, k).state = 'gone'; ev('champion', { id: champOf(w).id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.n < 2 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
-    this.sands(w, q, stood && here, ev); this.chests(w, q, p, ev); this.boulder(w, q, p, ev); this.scarabs(w, q, p, ev); this.storm(w, q, p, stood && here, ev);
+    this.sands(w, q, stood && here, ev); this.chests(w, q, p, ev); if (q.shop) this.blind(w, q, p, ev); this.boulder(w, q, p, ev); this.scarabs(w, q, p, ev); this.storm(w, q, p, stood && here, ev);
     if (q.n === 1 && up) { const d = doorAt(w); if (hypot(d.x - p.x, d.z - p.z) < 2 && abs(d.y - p.y) < 1.6) { q.n = q.leg = 2; q.rise[2] = 0; q.windT = 3.4; q.check = ISLE.sun; ev('door', d); for (const e of w.f) if (e.id && e.post === ISLE.sun) e.lives = min(e.lives, 1); this.arm(p); } }
     /* off the pyramid is a fall, even with the tomb below: nobody should have to walk the whole way again */
     const line = q.leg > 3 ? TOP - 5 : q.check === ISLE.d2 ? 13 : q.check === ISLE.sun ? SUN - 2.15 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
@@ -137,6 +142,12 @@ export const EGYPT = {
     if (p.rang || cos(p.yaw - to) < .2) return; p.rang = 1; c.open = 1; const o = { n: c.n, x: c.x, y: c.y, z: c.z };
     if (c.n === q.keyAt) { q.n = q.leg = 1; q.rise[1] = 0; q.ballT = 1.6; at(w, 'gate').state = 'gone'; ev('gold', o); return; }
     if (!q.wrong++) { q.item('power', 'repair', c.x, c.y, c.z + (c.n ? 0 : 1.7)); ev('chest', o); } else { q.bugs = { x: c.x, y: c.y, z: c.z, t: 0, bite: .7 }; ev('scarabs', o); }
+  },
+  /* The hollow wall. Any hit does it, from the dead end; every other wall in the tomb answers with a dull thud. */
+  blind(w, q, p, ev) {
+    const s = q.shop, swing = p.armed && ['attack', 'dive'].includes(p.st); if (s.t) { s.t += DT; if (s.t > BLIND.open) delete q.coins[1].shut; } if (!swing) { p.thud = 0; return; } if (p.thud || w.over || !inTomb(p) || p.y > TOMB.y + 1.6 || q.chests.some(c => !c.open && hypot(c.x - p.x, c.z - p.z) < CHEST.reach)) return;
+    const sx = sin(p.yaw), sz = cos(p.yaw), face = s.z + CELL / 2, x = p.x + sx * 1.15, z = p.z + sz * 1.15; if (!s.t && abs(p.x - s.x) < CELL / 2 - .1 && p.z > face && p.z - face < BLIND.reach && sz < -.55) { p.thud = 1; s.knocks += p.kind === 'light' ? 1 : 2; const o = { x: min(s.x + .9, max(s.x - .9, p.x + sx * .6)), y: p.y + 1.3, z: face, left: max(0, BLIND.knocks - s.knocks) }; if (o.left) ev('blindRing', o); else { s.t = DT; at(w, 'blind').state = 'gone'; ev('blindBreak', { ...o, x: s.x, y: TOMB.y + 1.6 }); } return; }
+    const i = round((x - TOMB.x) / CELL + 5), j = round((z - TOMB.z) / CELL + 4); if (TOMB.plan[j]?.[i] !== '#' || s.t && i === BLIND.i && j === BLIND.j || w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.6 && abs(e.y - p.y) < 2)) return; p.thud = 1; ev('dull', { x: p.x + sx * .7, y: p.y + 1.2, z: p.z + sz * .7 });
   },
   /* The longest straight passage through the cell you are in. */
   lane(p) { const i = round((p.x - TOMB.x) / CELL + 5), j = round((p.z - TOMB.z) / CELL + 4); if (solidAt(i, j)) return null; const ext = (a, b) => { let n = 0; while (!solidAt(i + a * (n + 1), j + b * (n + 1)) && n < 12) n++; return n; }, l = ext(-1, 0), r = ext(1, 0), u = ext(0, -1), d = ext(0, 1), row = l + r >= u + d; return { row, i, j, from: row ? i - l : j - u, to: row ? i + r : j + d, len: (row ? l + r : u + d) + 1 }; },
@@ -171,4 +182,6 @@ export const EGYPT = {
     if (q.wind.st === 'blow' && f.grounded && f.st === 'free' && margin(I, f.x + sin(q.wind.a) * 1.6, f.z + cos(q.wind.a) * 1.6) < .3) return { ...stay, mx: -sin(q.wind.a), mz: -cos(q.wind.a) }; return null; // near the edge in a storm, they lean into it
   },
 };
+/* For testing: in the tomb with the key in your hand, near the wall that matters. */
+export function skip(w) { const q = w.quest, p = w.f[0], c = q.chests[q.keyAt], [x, z] = cell(4, 5); q.n = q.leg = 1; c.open = 1; q.rise[1] = 0; q.ballT = 7; at(w, 'gate').state = 'gone'; q.check = ISLE.tomb; q.at = IN; Object.assign(p, { x, y: TOMB.y, z, yaw: PI / 2, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); for (const f of w.f) if (f.cell && f.cell[0] === 5) { f.st = 'dead'; f.lives = 0; } }
 export { stars } from './brazil.js';

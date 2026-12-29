@@ -238,7 +238,7 @@ LO, HI = (-.30, .84, -.20), (.30, 1.56, .22)
 def pens(h, arms=None, vestf=None):  # the lines inside the figure: folds, seams, fingers, ears
     F = h.fem; I = h.ink; L = lambda p: smax(leg(p), p[:, 1] - 1.0, .01); H = lambda p: head(p, F); w = .0042
     for q in ([(.040, .575, .12), (.085, .553, .12), (.120, .562, .12)], [(.170, .540, .11), (.135, .520, .12), (.100, .522, .12)], [(.030, .895, .12), (.070, .868, .12), (.125, .872, .11)], [(.165, .800, .08), (.150, .700, .09), (.155, .620, .08)], [(.215, .90, .0), (.215, .75, .0), (.215, .58, .0), (.225, .42, .0)], [(.09, .350, .10), (.13, .335, .12), (.17, .345, .10)], [(.10, .305, .10), (.14, .292, .12), (.18, .305, .09)], [(.08, .55, -.1), (.12, .53, -.1), (.16, .545, -.1)], [(.05, .86, -.12), (.09, .845, -.12), (.14, .87, -.1)]):
-        if not (h.name[:7] == 'marshal' and min(a[1] for a in q) < .5): I('cloth', L, q, w, LEG)
+        if not ((h.name[:7] == 'marshal' or h.name[:4] == 'gold') and min(a[1] for a in q) < .5): I('cloth', L, q, w, LEG)
     I('cloth', L, [(0, .975, .12), (.004, .93, .12), (0, .885, .11)], w, ['hips'], False)
     n, t = V(.714, .70, 0), V(0, 0, 1); X = lambda a, b, c: WR + 1.22 * (a * D + b * t + c * n)
     for z in (-.0195, 0, .0195): I('leather', hand, [X(.052, z, .036), X(.078, z, .030), X(.092, z, .008), X(.092, z, -.018)], .0034, ['haL', 'haR'])
@@ -260,7 +260,7 @@ def common(h, face=True):
     if not face: h.solid.append(lambda p: head(p, F))
     else: h.add('face', lambda p: head(p, F), (-.14, 1.5, -.16), (.14, 1.86, .17), 3000, ['head'], .0036)
     h.add('skin', lambda p: neck(p, F), (-.08, 1.39, -.1), (.08, 1.64, .07), 160, ['neck', 'head', 'chest'], .007)
-    knee = .45 if h.name[:7] == 'marshal' else 0  # tucked into riding boots
+    knee = .45 if h.name[:7] == 'marshal' or h.name[:4] == 'gold' else 0  # tucked into riding boots
     h.add('cloth', lambda p: smax(smax(leg(p), p[:, 1] - 1.0, .01), knee - p[:, 1], .01) if knee else smax(leg(p), p[:, 1] - 1.0, .01), (-.28, .14, -.15), (.28, 1.04, .15), 1700, LEG, .007)
     h.add('leather', boot, (-.24, -.02, -.13), (.24, .36, .23), 800, ['shL', 'ftL', 'shR', 'ftR'], .006)
     h.add('sole', lambda p: np.maximum(boot(p, .009), p[:, 1] - .026), (-.24, -.02, -.14), (.24, .05, .24), 260, ['ftL', 'ftR'], .006)
@@ -479,7 +479,53 @@ def flight(h):  # an orange launch suit: neck ring, harness, chest pack, backpac
     h.add('c1', lambda p: smax(smax(shell(p, .005), np.abs(p[:, 0]) - .018, .003), np.minimum(hp(p)[:, 2] - .03, 9), .003) * HS, (-.05, 1.60, -.26), (.05, 1.97, .08), 320, ['head'], .0055, False)
     h.add('c2', lambda p: np.maximum(np.hypot(hp(p)[:, 1] - 1.700, hp(p)[:, 2] + .012) - .036, np.abs(np.abs(p[:, 0]) - .163) - .016), (-.20, 1.64, -.07), (.20, 1.78, .05), 200, ['head'], .005)
 
-FITS = dict(flight=flight, wool=wool, gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
+def gold(h):  # the prize for all 24 treasures: a champion's golden armour. A sun on the chest set with eight stones (the game adds them), winged shoulders, a laurel crown, long tails in the country's colour
+    F = h.fem; X = V(.908, -.42, 0); f = vest(h, 'c1dark', low=.95); s = sleeves(h, 'c1dark', .010, .5, 800); arm_pens(h, 'c1dark', s, False); bare(h, .06, 200); L_ = V(0, 1, 1)
+    ax = lambda p: np.abs(p[:, 0]); keel = lambda p: .008 * np.exp(-(p[:, 0] / .022) ** 2) * (p[:, 2] > 0)
+    plate = lambda p, e=.026: smax(torso(p, F, e) - keel(p), np.maximum(np.maximum(1.165 - p[:, 1] + ax(p) * .34, p[:, 1] - 1.425 + ax(p) * .10), ax(p) - .160), .010); h.add('gold', plate, LO, HI, 1200, TOR, .0055)
+    h.add('metal', lambda p: smax(torso(p, F, .034), np.maximum(np.abs(p[:, 1] - 1.176 - ax(p) * .34) - .010, ax(p) - .165), .005), LO, HI, 420, TOR, .0055)  # its lower rim
+    for m in (1, -1): h.add('metal', lambda p, m=m: np.maximum(smax(torso(p, F, .033), np.abs(m * p[:, 0] - .112 - (p[:, 1] - 1.2) * .16) - .0065, .004), np.maximum(1.21 - p[:, 1], p[:, 1] - 1.405)), LO, HI, 260, TOR, .005)
+    for y, e in ((1.142, .023), (1.100, .025), (1.060, .027)): h.add('gold', lambda p, y=y, e=e: smax(torso(p, F, e) + .10 * (p[:, 1] - y), np.abs(p[:, 1] - y - ax(p) * .20 * (y > 1.12)) - .0185, .006), LO, HI, 420, TOR, .0055)  # three overlapping bands at the waist
+    zc = zat(lambda p: torso(p, F, .030), 0, 1.300); print('chest', h.name, round(zc, 4)); C = V(0, 1.300, zc)
+    def sun(p):  # a disc with sixteen rays, bent to the chest
+        q = p - C; r = np.hypot(q[:, 0], q[:, 1]); a = np.arctan2(q[:, 0], q[:, 1]); t = np.abs(((a / (2 * np.pi) * 16) % 1) - .5) * 2; R = .076 + .032 * t ** 1.3; return np.maximum((r - R) * .7, np.abs(q[:, 2] + r * r * .9 - .007) - .014)
+    h.add('metal', sun, (-.125, 1.175, zc - .07), (.125, 1.425, zc + .04), 760, ['chest', 'spine'], .0042, False)
+    h.add('c1dark', lambda p: np.maximum(np.hypot(p[:, 0], p[:, 1] - 1.300) - .068, np.abs(p[:, 2] - zc + ((p - C)[:, 0] ** 2 + (p - C)[:, 1] ** 2) * .9 - .007) - .0165), (-.09, 1.21, zc - .05), (.09, 1.39, zc + .04), 300, ['chest', 'spine'], .0045, False)
+    def cap_(p, grow=0.):  # shoulders: a dome and two lames below it
+        q = (mir(p) - SH - V(.03, .03, 0)) @ rot(0, 0, -.62); d = None
+        for i in range(3): o = ell(q, V(.012 + i * .025, -.014 - i * .042, 0), (.108 - i * .009, .078, .114 - i * .009)); s_ = np.maximum(np.abs(o + .005 - grow) - .0075, -.018 - i * .042 - q[:, 1] - .012 - grow * .6); d = s_ if d is None else np.minimum(d, s_)
+        return d
+    h.add('gold', cap_, (-.40, 1.24, -.15), (.40, 1.57, .15), 1300, ['uaL', 'uaR', 'chest'], .006)
+    def rim(p): q = (mir(p) - SH - V(.03, .03, 0)) @ rot(0, 0, -.62); return np.maximum(np.maximum(np.abs(ell(q, V(.062, -.098, 0), (.090, .078, .096)) + .001) - .009, slab(q, V(0, -.110, 0), V(0, 1, 0), .010)), .17 - np.abs(p[:, 0]))
+    h.add('metal', rim, (-.42, 1.20, -.15), (.42, 1.52, .15), 380, ['uaL', 'uaR'], .006, False)
+    for m, b in ((1, 'uaL'), (-1, 'uaR')):  # three golden feathers sweep up and back from each shoulder
+        for i, (up, back, w) in enumerate(((.165, -.060, .034), (.125, -.115, .031), (.075, -.150, .027))):
+            a = V(.205 + .012 * i, 1.462 - .010 * i, -.012 - .034 * i); e = a + V(.090 + .012 * i, up, back); k = a + V(.075, up * .34, back * .42)
+            h.lock('gold' if i % 2 == 0 else 'metal', b, [tuple(q * V(m, 1, 1)) for q in (a, k, (k + e) / 2 + V(.020, 0, 0), e)], w, .011, ('v', m * .8, .1, .5), 9, 6, lambda t: (.72 + .5 * np.sin(np.pi * min(1, t * 1.15))) * (1 - .88 * max(0, t - .55) / .45), raw=True)
+    def collar(p):
+        a = np.arctan2(p[:, 0], p[:, 2]); r = np.hypot(p[:, 0], p[:, 2] + .012); return smax(smax(np.abs(r - .084 - (p[:, 1] - 1.44) * .30) - .009, np.maximum(1.425 - p[:, 1], p[:, 1] - 1.505 - .030 * (1 - np.cos(a))), .006), .42 - np.abs(a), .02)
+    h.add('gold', collar, (-.16, 1.40, -.17), (.16, 1.60, .13), 620, ['chest', 'neck'], .0055)
+    bracer(h, .30, .97, 'gold', .019, 620); bracer(h, .28, .36, 'metal', .028, 260); bracer(h, .88, .97, 'metal', .026, 240)
+    for m, b in ((1, 'faL'), (-1, 'faR')):
+        o = V(.714, .70, 0); q0 = EL + .20 * D + .036 * o; h.lock('metal', b, [tuple(q * V(m, 1, 1)) for q in (q0, EL + .10 * D + .062 * o, EL - .01 * D + .088 * o, EL - .075 * D + .098 * o)], .026, .011, ('v', 0, 0, 1), 8, 6, lambda t: (.55 + .6 * np.sin(np.pi * min(1, t * 1.2))) * (1 - .86 * max(0, t - .5) / .5), raw=True)  # a fin along the forearm
+    belt(h, 1.005, .030, 'c1', e=.034, tris=440); belt(h, 1.028, .006, 'metal', e=.040, tris=280); belt(h, .982, .006, 'metal', e=.040, tris=280)
+    z = zat(lambda p: torso(p, F, .034), 0, 1.005); h.add('gold', lambda p: np.maximum(np.hypot(p[:, 0], p[:, 1] - 1.005) - .044, np.abs(p[:, 2] - z) - .014) - .003, (-.07, .94, z - .04), (.07, 1.07, z + .04), 220, ['hips'], .0045); h.add('metal', lambda p: np.hypot(np.hypot(p[:, 0], p[:, 1] - 1.005) - .036, p[:, 2] - z - .015) - .005, (-.06, .95, z - .02), (.06, 1.06, z + .04), 200, ['hips'], .004, False)
+    for i, (x, z_, o, w, d) in enumerate([(.080, -.115, (.3, 0, -1), .100, .62), (-.080, -.115, (-.3, 0, -1), .100, .62), (.158, -.02, (1, 0, -.1), .080, .50), (-.158, -.02, (-1, 0, -.1), .080, .50)]): tail(h, 'ct%d' % i, x, z_, o, w, d, 'c1', 'gold', .985)
+    for i, (x, z_, o, w) in enumerate([(.082, .108, (.3, 0, 1), .058), (-.082, .108, (-.3, 0, 1), .058), (.165, .035, (1, 0, .3), .060), (-.165, .035, (-1, 0, .3), .060)]): tail(h, 'st%d' % i, x, z_, o, w, .20, 'gold', 'metal', .980)
+    knee = lambda p: np.maximum(smax(leg(p, .015, .3) - .012 * np.exp(-((p[:, 1] - .52) / .03) ** 2), slab(p, V(.12, .52, .02), V(0, 1, 0), .058), .012), np.maximum(.010 - p[:, 2], .036 - np.abs(p[:, 0]))); h.add('metal', knee, (-.28, .42, .0), (.28, .62, .17), 420, ['thL', 'shL', 'thR', 'shR'], .006)
+    tall = lambda p, e=0: path(mir(p), [((.142, .12, -.02), .066), ((.138, .27, -.014), .080), ((.133, .40, -.004), .092), ((.130, .46, .004), .092)], .03) - .012 * np.exp(-((mir(p)[:, 0] - .137) / .014) ** 2) * (p[:, 2] > 0) - e
+    h.add('gold', lambda p: smax(tall(p), np.maximum(.13 - p[:, 1], p[:, 1] - .44 - .5 * np.clip(p[:, 2], -.05, .09)), .008), (-.27, .10, -.14), (.27, .54, .15), 900, ['shL', 'shR', 'ftL', 'ftR'], .0062); h.add('metal', lambda p: smax(tall(p, .008), slab(p, V(.12, .435, .0), V(0, 1, -.5), .010), .005), (-.27, .36, -.15), (.27, .54, .16), 320, ['shL', 'shR'], .006)
+    h.add('gold', lambda p: smax(boot(p, .010), np.maximum(.028 - p[:, 1], .035 - p[:, 2]), .008), (-.25, .02, -.02), (.25, .20, .24), 380, ['ftL', 'ftR'], .006)
+    def band(p): q = hp(p); return np.maximum(ell(q, V(0, 1.676, -.014), (.107, .118, .121)) * HS, slab(q, V(0, 1.712, 0), V(0, 1, .16), .0065) * HS)
+    h.add('gold', band, (-.17, 1.62, -.19), (.17, 1.82, .16), 420, ['head'], .0052, False)
+    P = lambda a, o, y: V(np.sin(a) * (.106 + o), 1.712 - .16 * np.cos(a) * .118 + y, -.014 + np.cos(a) * (.119 + o))
+    for m in (1, -1):
+        for i in range(9):  # the laurel: leaves lie forward along the band, in pairs
+            a = .52 + i * .285
+            for u in (1, -1): h.lock('gold' if (i + (u > 0)) % 2 else 'metal', 'head', [tuple(P(b, o, y * u) * V(m, 1, 1)) for b, o, y in ((a, .001, .001), (a - .14, .010, .013), (a - .30, .016, .024))], .0145, .0045, ('p', 0, 1.70, -.014), 5, 4, lambda t: (.45 + .75 * np.sin(np.pi * min(1, t * 1.1))) * (1 - .8 * max(0, t - .7) / .3))
+    h.add('metal', lambda p: ell(hp(p), P(0, .006, .004), (.015, .020, .008)) * HS, (-.04, 1.66, .06), (.04, 1.80, .18), 90, ['head'], .0045, False)
+
+FITS = dict(gold=gold, flight=flight, wool=wool, gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
 def fit(name):  # name: marshal_m or marshal_f
     n, s = name.split('_'); h = Hero(name, s == 'f'); n == 'gi' or common(h, face=False); FITS[n](h); return h
 
