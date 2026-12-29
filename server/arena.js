@@ -1,7 +1,7 @@
 // One arena: who is in it, the fight itself, and what each phone is told. It decides every hit; phones only send what the thumbs do.
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import * as S from '../site/sim.js';
-import { fillTeams, HOSTS } from '../site/rooms.js';
+import { fillTeams, POOL } from '../site/rooms.js';
 import { SEATS, clean, sides, canStart, isRoom, worldRules } from '../site/custom.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
 export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, bot: 'normal' };
@@ -46,16 +46,16 @@ export class Arena {
 
   /* ---------- the fight ---------- */
   begin() {
-    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[(i * 7 + (i / 3 | 0) * 3) % 4], crew = this.cast(P.map(p => [p]), {}, pick);
+    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[((i / 3 | 0) + i % 3) % 4], crew = this.cast(P.map(p => [p]), {}, pick);
     const w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1]) this.neighbours(w, 0, 1); this.open(w, crew, P);
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
   cast(teams, o, pick) {
-    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: HOSTS, level: RULE.bot, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: 1 } : {}) }; });
+    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: RULE.bot, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: 1 } : {}) }; });
   }
   /* A custom room: the host's rules, and the friends in the squads those rules give them. */
   beginRoom() {
-    this.phase = 'fight'; this.left = 0; const r = this.rules, P = [...this.all.values()], team = sides(r, P.length), alone = r.rivals === 'none', used = Math.max(...team) + 1, pick = i => CAST[(i * 7 + (i / 3 | 0) * 3) % 4];
+    this.phase = 'fight'; this.left = 0; const r = this.rules, P = [...this.all.values()], team = sides(r, P.length), alone = r.rivals === 'none', used = Math.max(...team) + 1, pick = i => CAST[((i / 3 | 0) + i % 3) % 4];
     const crew = this.cast(Array.from({ length: used }, (_, t) => P.filter((_, i) => team[i] === t)), alone ? { size: 0, total: used } : { level: r.rivals }, pick);
     this.open(S.createWorld({ fighters: crew, map: r.map === 'tower' ? 'tower' : 'arena', tune: { ...S.DEFAULT_TUNE }, ...worldRules(r, crew.length), near: Array.from({ length: used }, (_, t) => t), rng: this.rng }), crew, P);
   }
