@@ -90,7 +90,7 @@ export class Show {
   view() {}
   /* what every stage can say has happened. o: snd, live, shake(n), toast(text), music, me (where you are) */
   event(e, { snd, live, music }) {
-    const { fx, calm } = this; if (e.type === 'coin') { if (this.set) { HUNT.found(e.key); if (live) { snd('full', 1); fx.star(e.x, e.y + 1.2, e.z, 2.6, '#fff3b0', .3, 13); const s = this.box.querySelectorAll('.co svg')[this.set.list.findIndex(t => t.key === e.key)]; s?.animate?.([{ transform: 'scale(1)' }, { transform: `scale(${calm ? 1.2 : 2.1})` }, { transform: 'scale(1)' }], { duration: 900, easing: 'ease-out' }); } } if (live) { snd('power', 1.1, null, 1.35); snd('grab', 1, null, 1.4); } fx.ring(e.x, e.y + 1, e.z, 1.8, GOLD, .4); fx.spark(e.x, e.y + 1, e.z, { n: 24, c: [GOLD, '#ffffff'], sp: 7, up: 2.6, life: .6 }); return true; }
+    const { fx, calm } = this; if (e.type === 'coin') { if (this.set) { HUNT.found(e.key); if (live) { if (!music?.cheer(this.set.list.every(t => HUNT.has(t.key)) ? 'set' : 'find')) snd('full', 1); fx.star(e.x, e.y + 1.2, e.z, 2.6, '#fff3b0', .3, 13); const s = this.box.querySelectorAll('.co svg')[this.set.list.findIndex(t => t.key === e.key)]; s?.animate?.([{ transform: 'scale(1)' }, { transform: `scale(${calm ? 1.2 : 2.1})` }, { transform: 'scale(1)' }], { duration: 900, easing: 'ease-out' }); } } if (live) { if (!this.set) snd('power', 1.1, null, 1.35); snd('grab', this.set ? .4 : 1, null, 1.4); } fx.ring(e.x, e.y + 1, e.z, 1.8, GOLD, .4); fx.spark(e.x, e.y + 1, e.z, { n: 24, c: [GOLD, '#ffffff'], sp: 7, up: 2.6, life: .6 }); return true; }
     if (e.type === 'champion') { if (live) { snd('fight', 1.2); snd('crowd', 1.2); music?.play('final'); } return true; } return e.type === 'checkpoint';
   }
   chips() { return []; }
