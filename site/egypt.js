@@ -1,7 +1,7 @@
 // Egypt, a World Tour stage: the rules only. No drawing, no sound, no browser calls. dunes.js draws it.
 // Pillars and sinking sand to the tomb, find the golden key in one of three chests, get out past the boulders, open the sun door, climb the broken pyramid through the sandstorm, champion.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, round } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -110,15 +110,15 @@ export const EGYPT = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .3;
     if (stood) {
       const key = here.house || here.key === 'gate' ? 'tomb' : here.stone || here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i;
-      const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check); if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; q.windT = 6; q.wind.st = 'off'; for (const k of ['p4', 'p5']) at(w, k).state = 'gone'; ev('champion', { id: w.f.length - 1 }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
+      const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check); if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; q.windT = 6; q.wind.st = 'off'; for (const k of ['p4', 'p5']) at(w, k).state = 'gone'; ev('champion', { id: champOf(w).id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.n < 2 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.sands(w, q, stood && here, ev); this.chests(w, q, p, ev); this.boulder(w, q, p, ev); this.scarabs(w, q, p, ev); this.storm(w, q, p, stood && here, ev);
-    if (q.n === 1 && up) { const d = doorAt(w); if (hypot(d.x - p.x, d.z - p.z) < 2 && abs(d.y - p.y) < 1.6) { q.n = q.leg = 2; q.rise[2] = 0; q.windT = 3.4; q.check = ISLE.sun; ev('door', d); for (const e of w.f) if (e.id && e.post === ISLE.sun) e.lives = min(e.lives, 1); if (!p.blade) this.arm(p); else p.uses = 14; } }
+    if (q.n === 1 && up) { const d = doorAt(w); if (hypot(d.x - p.x, d.z - p.z) < 2 && abs(d.y - p.y) < 1.6) { q.n = q.leg = 2; q.rise[2] = 0; q.windT = 3.4; q.check = ISLE.sun; ev('door', d); for (const e of w.f) if (e.id && e.post === ISLE.sun) e.lives = min(e.lives, 1); this.arm(p); } }
     /* off the pyramid is a fall, even with the tomb below: nobody should have to walk the whole way again */
-    const line = q.leg > 3 ? TOP - 5 : q.check === ISLE.d2 ? 13 : q.check === ISLE.sun ? SUN - 2.15 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const line = q.leg > 3 ? TOP - 5 : q.check === ISLE.d2 ? 13 : q.check === ISLE.sun ? SUN - 2.15 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* Pillars come up one after another out of the clouds. */
   rise(w, q) { for (const n of [1, 2]) { if (q.rise[n] < 0) continue; q.rise[n] += DT; let k = 0; for (const [key, need] of RISERS) if (need === n) { const I = at(w, key), u = min(1, max(0, (q.rise[n] - k++ * RISE.gap) / RISE.time)); if (q.leg > 3 && (key === 'p4' || key === 'p5')) { I.y -= 13 * DT; continue; } I.y = I.base - RISE.from * (1 - u) ** 3; if (u >= 1 && I.state === 'gone') I.state = 'safe'; } } },
@@ -133,7 +133,7 @@ export const EGYPT = {
   /* Three chests: the key, something useful, and a swarm of scarabs. Which is which changes every time. */
   chests(w, q, p, ev) {
     if (!q.n && inTomb(p) && p.st !== 'dead') q.look += DT; const swing = ['attack', 'dive'].includes(p.st); if (!p.armed || !swing) p.rang = 0; if (!swing || w.over) return; const c = q.chests.find(c => !c.open && hypot(c.x - p.x, c.z - p.z) < CHEST.reach && abs(c.y - p.y) < 1.6); if (!c) return; const to = atan2(c.x - p.x, c.z - p.z);
-    if (!p.armed) { if (!w.f.some(e => e.id && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } // with nobody else close, a swing turns to the chest
+    if (!p.armed) { if (!w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } // with nobody else close, a swing turns to the chest
     if (p.rang || cos(p.yaw - to) < .2) return; p.rang = 1; c.open = 1; const o = { n: c.n, x: c.x, y: c.y, z: c.z };
     if (c.n === q.keyAt) { q.n = q.leg = 1; q.rise[1] = 0; q.ballT = 1.6; at(w, 'gate').state = 'gone'; ev('gold', o); return; }
     if (!q.wrong++) { q.item('power', 'repair', c.x, c.y, c.z + (c.n ? 0 : 1.7)); ev('chest', o); } else { q.bugs = { x: c.x, y: c.y, z: c.z, t: 0, bite: .7 }; ev('scarabs', o); }

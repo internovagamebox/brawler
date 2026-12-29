@@ -82,7 +82,7 @@ export const BOLT_SPEED = 40;
 export const DIVE = hit('dive', .25, .10, .02, .38, 12, 2.5, 360, { ...go(8, .07, .7), lunge: 0 });
 /* The rolling landing [owner, Dec 28]: thrown across a gap, tap Attack just before you touch down and you land in a spinning roll that carries on along the floor.
    early: how long before landing the tap counts. late: the same just after. fast: sideways speed that makes it a crossing, so a throw straight up does not count. */
-export const ROLLER = hit('roller', 0, .46, .02, .30, 14, 1.9, 360, { ...go(9, .09, .75), lunge: 10.5, hy: .9, roller: 1 }), LANDING = { on: false, early: .6, late: .14, fast: 4, inv: .4 };
+export const ROLLER = hit('roller', 0, .46, .02, .30, 14, 1.9, 360, { ...go(9, .09, .75), lunge: 10.5, hy: .9, roller: 1 }), LANDING = { on: true, early: .6, late: .14, fast: 4, inv: .4 };
 export const LIMIT = { s: .5, a: .16, lag: .6, reach: 2.3, dmg: [5, 5, 6, 7, 12], every: .17, last: .34, ...go(13, .13, .6) };
 /* The ten-hit Limit Break [owner, Dec 27, 2026]: gather light, nine power hits, a held breath, then an explosion. ten: false in createWorld brings back the old short one.
    Each hit: [pose, damage, seconds before it lands, side it comes from in degrees, heavy, lift given to the rival]. Every kit adds up to the same 35. Heavy hits and the blast also catch the crowd. */
@@ -403,7 +403,11 @@ const horiz = (a, b) => hypot(a.x - b.x, a.z - b.z);
 
 /* map 'arena': the five islands. timeline: false keeps every island up and starts everyone on Centre Pitch. Without a map: the single test island. */
 /* The weapon you brought from the shop, on a World Tour stop without rules of its own. */
-const bladeUp = (w, f) => { if (w.blade && f && !f.id && !f.boss) { f.weapon = 'sword'; f.blade = w.blade; f.uses = RULES.bought; } };
+const bladeUp = (w, f) => { if (w.blade && f && !f.id && !f.boss) armUp(f, w.blade); };
+/* Puts a shop weapon in someone's hand. The Laser Sword is a sword with a blade of its own. */
+export function armUp(f, item) { f.weapon = item === 'laser' ? 'sword' : item; f.blade = item === 'laser' ? item : ''; f.uses = RULES.bought; }
+/* The champion of a World Tour stage: the last on the list who is not your squadmate. */
+export const champOf = w => w.f.findLast(f => !f.pal);
 export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null }) {
   if (stage) timeline = hazards = false; const full = map === 'arena', tall = map === 'tower' || !!stage, L = stage ? stage.layout() : tall ? spire() : full ? layout() : { isles: [Object.assign(ARENA, { state: 'safe' })], pads: [] };
   const w = { moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
@@ -412,10 +416,10 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
-      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0,
+      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0,
       ai: { wait: .8 + rng(), side: rng() < .5 ? 1 : -1, seen: '', guardT: 0, plan: 0, end: 0, on: -1 },
     };
-    if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
+    if (f.pal) beside(w, f, 1.6, 0); else if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
   });
   if (blade && !stage) { w.blade = blade; bladeUp(w, w.f[0]); }
   if (w.full && !tall && drops) { // the first weapons are already lying between the squads
@@ -436,7 +440,8 @@ function startSpot(w, all, f, i) {
 const PERCHES = [[0, .4], [1, 1], [2, 0], [3, 0], [0, .4 + PI], [1, 1 + PI], [2, PI], [5, 0]];
 function perchSpot(w, all, f, i) {
   if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); }
-  const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => c.team === f.team).length, b = turn + (n - 1) * (I.r > 5 ? .3 : 1), d = I.r > 5 ? I.r - 2.2 : 1.6; place(f, I.x + sin(b) * d, I.y, I.z + cos(b) * d); f.grounded = true; f.yaw = I.r > 5 ? b + PI + (I.core ? 1.3 : 0) : atan2(-I.x, -I.z);
+  const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => c.team === f.team).length, d = I.r > 5 ? I.r - 2.2 : 1.6, step = I.r > 5 ? .3 : .8, way = (t, m) => t + (m - 1) * step, clear = t => [0, 1, 2].every(m => w.pads.every(p => p.from !== k || hypot(I.x + sin(way(t, m)) * d - p.x, I.z + cos(way(t, m)) * d - p.z) > PAD.r + .2));
+  let t = turn; for (let q = 1; q < 64 && !clear(t); q++) t = turn + (q % 2 ? 1 : -1) * ceil(q / 2) * .1; const b = way(t, n); /* nobody starts on a booster */ place(f, I.x + sin(b) * d, I.y, I.z + cos(b) * d); f.grounded = true; f.yaw = I.r > 5 ? b + PI + (I.core ? 1.3 : 0) : atan2(-I.x, -I.z);
 }
 
 function place(f, x, y, z) {
@@ -745,7 +750,7 @@ export function carryOn(w, id = 0) { const f = w.f[id]; if (!w.tour || f.lives) 
 export function step(w, inputs = {}) {
   const T = w.tune, R = RULES; T.push = w.push; w.t += DT; if (w.stage) w.stage.step(w, inputs); if (w.full && !w.over) timeline(w); if (w.tour && w.t > w.tour.long) w.push = w.basePush * (1 + .1 * ceil((w.t - w.tour.long) / 10)); /* a slow fight ends itself: launches get stronger */ if (w.traps && !w.over) w.tall ? perils(w) : traps(w); if (w.drops) dropItems(w); if (w.orbs) { if (w.orbs.every) dropOrbs(w); if (w.shots.length) flyShots(w); } ageItems(w);
   for (const f of w.f) {
-    const inp = f.bot ? w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || think(w, f) : { ...none(), ...inputs[f.id] }; if (f.bot && w.traps) wary(w, f, inp);
+    const inp = f.bot ? f.pal ? palThink(w, f) : w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || think(w, f) : { ...none(), ...inputs[f.id] }; if (f.bot && w.traps) wary(w, f, inp);
     if (f.st === 'dead') {
       f.t += DT;
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
@@ -930,9 +935,14 @@ function hiding(w, f) {
   const inside = room(w, f); f.hideT = inside ? (f.hideT || 0) + DT : max(0, (f.hideT || 0) - 3 * DT); f.told = ['attack', 'limit', 'charge', 'dive', 'stun', 'guard'].includes(f.st) ? SPIRE.tell : max(0, (f.told || 0) - DT);
   f.hid = inside && f.hideT < SPIRE.hide && f.told <= 0 ? 1 : 0; const g = inside && f.hideT >= SPIRE.hide ? 1 : 0; if (g && !f.glow) w.events.push({ type: 'glow', id: f.id }); f.glow = g;
 }
+/* The free squadmate in the World Tour: starts, and always comes back, next to you, or where you will come back if you are down. */
+function beside(w, f, d, up) {
+  const p = w.f[0], C = w.stage && p.st === 'dead' ? w.isles[w.quest.check] : p, y = gnd(w, C.x, C.z, C.y + 1) ?? C.y; let x = C.x, z = C.z; for (const a of [1.6, -1.6, 2.6, -2.6, 0]) { const q = C.x + sin((p.yaw || 0) + a) * d, r = C.z + cos((p.yaw || 0) + a) * d; if (abs((groundAt(w, q, r, C.y + .6) ?? 1e9) - y) < .6) { x = q; z = r; break; } }
+  place(f, x, y + up, z); f.grounded = !up; f.yaw = p.yaw || 0; f.inv = 1; f.ai.apart = 0;
+}
 /* Return beside a living squadmate, on a safe island, as far from rivals as possible. */
 function comeBack(w, f) {
-  if (w.stage) return w.stage.back(w, f, place);
+  if (f.pal) return beside(w, f, 1.4, 4.4); if (w.stage) return w.stage.back(w, f, place);
   const safe = open(w), mate = w.f.find(q => q !== f && q.team === f.team && q.st !== 'dead' && safe.includes(isleAt(w, q.x, q.z, q.y)) && !(w.tall && q.y < -.5)), floors = w.tall && safe.filter(q => q.r > 5), I = w.tall && w.rng() < .6 && floors.length ? floors[Math.floor(w.rng() * floors.length)] : mate ? isleAt(w, mate.x, mate.z, mate.y) : safe[Math.floor(w.rng() * safe.length)] || w.isles[0]; let best = null, bd = -1;
   for (let n = 0; n < 8; n++) { const p = spotOn(w, I, 3); let d = 30; for (const e of w.f) if (isEnemy(f, e)) d = min(d, hypot(e.x - p.x, e.z - p.z)); if (d > bd) { bd = d; best = p; } }
   place(f, best.x, w.tall ? I.y + 4.4 : 6, best.z); if (w.tall) f.grounded = false; f.hideT = f.glow = f.hid = 0; const [nx, nz] = inland(I, f.x, f.z); f.yaw = atan2(nx, nz); bladeUp(w, f);
@@ -992,15 +1002,24 @@ function pickAll(w, f) {
 
 export function ko(w, f) {
   const k = f.byT > 0 ? w.f[f.by] : null; if (k) k.kos++;
-  f.falls++; if (f.sunk && w.t - f.sunk < 4 && !k) w.sunk = (w.sunk || 0) + 1; if (!w.endless) f.lives--; f.gauge /= 2;
+  f.falls++; if (f.sunk && w.t - f.sunk < 4 && !k) w.sunk = (w.sunk || 0) + 1; if (!w.endless && !f.pal) f.lives--; f.gauge /= 2;
   w.events.push({ type: 'ko', id: f.id, trap: f.trapT > 0 ? 1 : 0, by: k ? k.id : -1, x: f.x, y: f.y, z: f.z });
   Object.assign(f, { st: 'dead', pit: null, t: 0, move: null, vx: 0, vy: 0, vz: 0, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, slot: '', slotT: 0, el: '', shots: 0, burnT: 0, iceT: 0, shockT: 0 });
-  const alive = new Set(w.f.filter(x => x.lives > 0).map(x => x.team));
+  const alive = new Set(w.f.filter(x => x.lives > 0 && !x.pal).map(x => x.team));
   if (!alive.has(f.team) && !w.places.includes(f.team)) { w.places.unshift(f.team); if (w.full && alive.size > 1) w.events.push({ type: 'squadOut', team: f.team, left: alive.size }); }
   if (alive.size <= 1 && !w.over) { if (alive.size && !w.places.includes([...alive][0])) w.places.unshift([...alive][0]); w.over = true; w.winner = alive.size ? [...alive][0] : f.team; w.events.push({ type: 'end' }); }
 }
 
 /* ---------- computer players ---------- */
+/* Your squadmate stays with you, fights whoever comes near, and leaps across to you when you have gone on ahead. Only you can do the task of a stage. */
+const PAL = { far: 10, high: 3, wait: 1, see: 7 };
+function palThink(w, f) {
+  const p = w.f[0], a = f.ai, o = none(); if (f.st === 'dead' || w.over) return o; if (f.flyT || !f.grounded && !f.bounce && f.st === 'free') return think(w, f);
+  const foe = nearest(w, f, PAL.see), dx = p.x - f.x, dz = p.z - f.z, d = hypot(dx, dz) || 1, dy = abs(p.y - f.y), up = p.st !== 'dead'; if (foe && abs(foe.y - f.y) < 2.5 && (!up || d < PAL.far && dy < PAL.high)) { a.apart = a.tries = 0; return think(w, f); }
+  if (!up || f.st !== 'free') return o; const go = d > 2.8, gap = go && groundAt(w, f.x + dx / d, f.z + dz / d, f.y) === null || go && walled(w, f, p); if (!go && dy < 1) a.tries = 0; a.apart = (p.grounded || p.bounce) && (d > PAL.far || dy > PAL.high || gap) ? (a.apart || 0) + DT : 0;
+  if (a.apart > PAL.wait) { const k = max(0, 1 - 1.3 / d), T = max(.8, min(1.7, d / 14 + dy / 16)), top = max(0, p.y - f.y); a.apart = 0; if ((a.tries = (a.tries || 0) + 1) > 2) { a.tries = 0; beside(w, f, 1.4, 0); w.events.push({ type: 'spawn', id: f.id }); return o; } /* something is in the way: arrive like after a fall */ Object.assign(f, { st: 'leap', t: 0, flyT: T + .1, thru: 1, move: null, grounded: false, vx: dx * k / T, vz: dz * k / T, vy: w.tune.gravity * T / 2 + (p.y - f.y) / T, yaw: atan2(dx, dz), inv: max(f.inv, T) }); if (top > 0) f.y += .01; boost(w, f); return o; }
+  if (go && !gap) { const k = d > 5 ? 1 : .6; o.mx = dx / d * k; o.mz = dz / d * k; } return o;
+}
 function think(w, f) {
   const L = BOT[f.bot], a = f.ai, o = none(), rnd = w.rng; if (f.st === 'dead' || w.over) return o;
   const I = isleAt(w, f.x, f.z, f.y), m = margin(I, f.x, f.z), [inX, inZ] = inland(I, f.x, f.z), out = e => { const [x, z] = inland(isleAt(w, e.x, e.z, e.y), e.x, e.z); return [-x, -z]; };

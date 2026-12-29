@@ -21,12 +21,18 @@ export function rivals(all, mine, rng = Math.random) { const q = all.filter(f =>
 /* A stop with its own arena is always against that country, unless it is yours: then it is a home game against someone else. Tours saved before the arena existed are put right too. */
 export const homeOf = (home, mine) => home === mine || home === 'en' && mine === 'gb'; // England has its own flag, and is the home game for players who picked the UK's
 export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || homeOf(s.home, mine) || q[n] === s.home) return; let at = q.indexOf(s.home); if (at < 0 && s.home === 'en') at = q.indexOf('gb'); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
-/* The fighters for a stop, you first. */
-export function lineup(n, mine, flags) {
+/* The Hard Tour [owner, Dec 29, 2026] opens once you have won the World Tour. Every rival is one step cleverer and their Limit Break fills faster; nobody gets more health or hits harder. [TEST]
+   The squadmate [owner, Dec 29, 2026] is offered free after STUCK losses in a row at the same stop: they always come back, stay with you, and cannot do the task for you. */
+export const HARD = { up: { easy: 'normal', normal: 'hard', hard: 'hard' }, zeal: 1.25, pay: 1.5 }, STUCK = 3;
+/* The fighters for a stop, you first and your squadmate last. */
+export function lineup(n, mine, flags, { hard = false, pal = false } = {}) {
+  const F = crewOf(n, mine, flags); if (hard) for (const c of F) if (c.team) { c.bot = c.champion ? 'hard' : HARD.up[c.bot]; c.zeal = (c.zeal || 1) * HARD.zeal; } if (pal) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: 1, pal: 1 }); return F;
+}
+function crewOf(n, mine, flags) {
   const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });
   for (let q = 0; q < (s.squads || 1); q++) for (let i = 0; i < s.per; i++) { const c = !q && !i && s.champion; F.push({ team: q + 1, flag: flags[q ? STOPS.length : n], bot: c ? c.level : s.level, lives: c ? c.lives : i && s.second || s.lives, tough: c?.tough, zeal: c?.zeal, champion: !!c, boss: c?.boss }); if (c?.boss) F.at(-1).champion = false; }
   return F;
 }
-export const worldOf = (n, blade = '') => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage, blade }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', blade, timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
+export const worldOf = (n, blade = '', hard = false) => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage, blade, hard }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', blade, timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
 /* What a win pays. */
-export function reward(n, hearts, before) { const k = before ? AGAIN : 1, win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }
+export function reward(n, hearts, before, hard = false) { const k = (before ? AGAIN : 1) * (hard ? HARD.pay : 1), win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }

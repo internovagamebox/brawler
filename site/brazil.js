@@ -1,7 +1,7 @@
 // Brazil, the first World Tour stage: the rules only. No drawing, no sound, no browser calls. carnival.js draws it.
 // Journey, drum, journey, drum, journey, drum, champion. Each drum has a golden sun above it that only a bounce can reach.
 import { POSTS } from './posts.js';
-import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved } from './sim.js';
+import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf } from './sim.js';
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 /* Every number here is a first guess, to be tuned with real players.
    low, high: how far a drum throws you, plain and with Jump pressed as you land (early, late: the seconds that count). hits: a plain hit cracks a sun once, a timed one twice. */
@@ -72,7 +72,7 @@ export const BRAZIL = {
     if (!i) { const B = at(w, 'beach'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
     const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; const [x, z] = c.at ? cell(...c.at) : this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; const B = at(w, 'beach'); f.yaw = f.champ ? atan2(B.x, B.z) : c.post.startsWith('l') ? atan2(x, z) - 1.6 : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
   },
-  arm(f) { if (this.blade) { f.weapon = 'sword'; f.blade = this.blade; f.uses = 14; } },
+  arm(f) { if (this.blade) armUp(f, this.blade); },
   spot(w, f, k) { const I = w.isles[f.post]; if (I.hx) return [I.x, I.z]; if (I.r < 5) return [I.x, I.z]; const a = k * 2.1 + 1, d = f.champ ? 0 : 5.4; return [I.x + sin(a) * d, I.z + cos(a) * d]; },
   open(w) { return [w.isles[w.quest.check]]; },
   /* A heart is gone: back to the last main island you reached. A rival drops in at their own post. */
@@ -100,7 +100,7 @@ export const BRAZIL = {
     /* how far you have got */
     if (stood) {
       const key = here.drum !== undefined ? 'drum' + (here.drum + 1) : here.roof === 'd' ? 'roof' : here.key, L = LEGS[q.leg] || [], i = L.indexOf(key); { const a = here.house && !(here.roof === 'd') ? 'town' : key, l = LEGS.findIndex(e => e.includes(a)), n = l < 0 ? -1 : LEGS[l].indexOf(a) + 1; if (a === 'beach') q.pos = [0, 0]; else if (l >= 0) q.pos = n >= LEGS[l].length && l < q.n ? [l + 1, 0] : [l, n]; } // where you stand on the way, in case you dropped back
-      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'peak') { q.float.done = 1; q.leg = 4; ev('champion', { id: w.f.length - 1 }); } }
+      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'peak') { q.float.done = 1; q.leg = 4; ev('champion', { id: champOf(w).id }); } }
       const K = ISLE[key], order = ['beach', 'drum1', 'town', 'drum2', 'l1', 'drum3', 'peak']; if (order.includes(key) && order.indexOf(key) > order.indexOf(w.isles[q.check].key)) { q.check = K; ev('checkpoint', { isle: K }); }
       if (here.key === 'town' || here.house) q.town = 1;
     }
@@ -109,7 +109,7 @@ export const BRAZIL = {
     for (const b of q.pads) for (const f of w.f) if (!f.bot && q.n >= b.need && f.grounded && f.st === 'free' && abs(f.y - b.y) < .3 && hypot(f.x - b.x, f.z - b.z) < 1.05) this.launch(w, f, b, ev); else if (!f.bot && hypot(f.x - b.x, f.z - b.z) > 1.6) b.idle = 0;
     this.drums(w, q, inputs, ev); this.cannons(w, q, p, ev); this.rocks(w, q, p, here, ev);
     /* leaving the peak in the last fight is a fall, even with a ledge below: otherwise the fight could never end */
-    const champ = w.f.at(-1); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < PEAK - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const champ = champOf(w); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < PEAK - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   launch(w, f, b, ev) {
     const G = w.tune.gravity; if (b.up) { Object.assign(f, { vx: 0, vz: 0, vy: sqrt(2 * G * b.up), grounded: false, thru: 1, inv: max(f.inv, .3) }); boost(w, f); f.glideT = HOME; }
@@ -138,7 +138,7 @@ export const BRAZIL = {
       const sun = q.suns[n] > 0 ? d.y + SUN.up : 0; if (!sun) continue; const off = hypot(f.x - d.x, f.z - d.z); if (off < SUN.r && f.y > sun - SUN.r - 1.6) { f.y = min(f.y, sun - SUN.r - 1.6); f.vy = min(f.vy, 0); }
       if (!f.id && !f.struck && ['attack', 'dive'].includes(f.st) && f.armed && !f.grounded && hypot(off, sun - f.y - 1) < SUN.reach) {
         f.struck = 1; q.suns[n] = max(0, q.suns[n] - (f.power ? 2 : 1)); f.vy = min(f.vy, 1); ev('crack', { id: 0, n, left: q.suns[n], x: d.x, y: sun, z: d.z, two: f.power });
-        if (!q.suns[n]) { q.n++; q.leg = n + 1; q.way = 0; ev('sunBreak', { n, x: d.x, y: sun, z: d.z }); for (const e of w.f) if (e.id && e.post === ISLE['drum' + (n + 1)]) { e.lives = min(e.lives, 1); } const D = at(w, 'drum' + (n + 1)); q.item('power', n ? 'repair' : 'quick', D.x + 5.2, D.y, D.z - 2.6); if (!w.f[0].blade) this.arm(w.f[0]); else w.f[0].uses = 14; }
+        if (!q.suns[n]) { q.n++; q.leg = n + 1; q.way = 0; ev('sunBreak', { n, x: d.x, y: sun, z: d.z }); for (const e of w.f) if (e.id && e.post === ISLE['drum' + (n + 1)]) { e.lives = min(e.lives, 1); } const D = at(w, 'drum' + (n + 1)); q.item('power', n ? 'repair' : 'quick', D.x + 5.2, D.y, D.z - 2.6); this.arm(w.f[0]); }
       }
     }
   },

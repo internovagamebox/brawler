@@ -1,7 +1,7 @@
 // England, a World Tour stage: the rules only. No drawing, no sound, no browser calls. bigben.js draws it.
 // Buses through the floating streets, over the lifting bridge, wind the clock in the maze of gears, stay a minute on the great dial while the hands sweep, then the champion beside the great bell.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -98,7 +98,7 @@ export const ENGLAND = {
   blocked(w, x, z, y, pad = -.5) { return w.isles.some(h => (h.house || h.wall) && h.state !== 'gone' && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > pad); },
   /* What to do next: a point for the marker and a short line. The winding key has no marker until you have looked for a while. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1); return { x: T.x, y: T.y + 2.7, z: T.z, say: q.bell.st === 'off' ? 'Beat Lady Sterling' : 'The bell! Jump the wave', thief: 1 }; }
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = champOf(w); return { x: T.x, y: T.y + 2.7, z: T.z, say: q.bell.st === 'off' ? 'Beat Lady Sterling' : 'The bell! Jump the wave', thief: 1 }; }
     const to = (k, say) => { const I = at(w, k); return { x: I.x, y: I.y + 2.6, z: I.z, say }; };
     if (!q.n) {
       if (q.at < IN) { const b = q.bridge; if (PATH[q.at] === 'p1') return to('p2', b.st === 'down' ? 'Cross now!' : 'Wait for the bridge to drop'); if (q.at === IN - 1) { const [x, z] = cell(5, 0); return { x, y: WORKS.y + 2.6, z, say: 'Go into the clockworks' }; } return to(PATH[q.at + 1], q.at === 1 || q.at === 3 ? 'Hop on the bus' : 'Make for the clock tower'); }
@@ -113,14 +113,14 @@ export const ENGLAND = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .35;
     if (stood && !here.leaf) {
       const key = here.house || here.wall ? 'works' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
-      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: w.f.length - 1 }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
+      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: champOf(w).id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;
     this.wind(w, q, p, ev); this.weights(w, q, ev); this.dial(w, q, p, ev); this.bell(w, q, p, ev);
     /* off the dial or the ledges is a fall, even with the clockworks below: nobody should have to walk the whole way again */
-    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'dial' || K === 'l3' ? 13 : K === 'yard' ? 5.4 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'dial' || K === 'l3' ? 13 : K === 'yard' ? 5.4 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* Whoever stands on something that moves goes with it. */
   carry(w, I, x, y, z) { const dx = x - I.x, dy = y - I.y, dz = z - I.z; for (const f of w.f) if (f.st !== 'dead' && f.grounded && abs(f.y - I.y) < .3 && margin(I, f.x, f.z) > -.05) { f.x += dx; f.y += dy; f.z += dz; } I.x = x; I.y = y; I.z = z; },
@@ -143,8 +143,8 @@ export const ENGLAND = {
   },
   wind(w, q, p, ev) {
     if (q.n) return; if (inWorks(p) && p.st !== 'dead') q.look += DT; const k = q.key; if (w.over || !['attack', 'dive', 'charge'].includes(p.st) || hypot(k.x - p.x, k.z - p.z) > 2.6 || abs(k.y - p.y) > 1.6 || this.walled(w, p, k)) return; const to = atan2(k.x - p.x, k.z - p.z);
-    if (!p.armed) { if (!w.f.some(e => e.id && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } if (cos(p.yaw - to) < .2) return;
-    q.n = q.leg = 1; at(w, 'gate').state = 'gone'; ev('wound', { x: k.x, y: k.y, z: k.z }); if (!p.blade) this.arm(p); else p.uses = 14;
+    if (!p.armed) { if (!w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } if (cos(p.yaw - to) < .2) return;
+    q.n = q.leg = 1; at(w, 'gate').state = 'gone'; ev('wound', { x: k.x, y: k.y, z: k.z }); this.arm(p);
   },
   weights(w, q, ev) { WEIGHTS.forEach((g, n) => { const b = bobAt(g, q.t, n); for (const f of w.f) if (f.st !== 'dead' && hypot(f.x - b.x, f.y + .95 - b.y, f.z - b.z) < PEND.r && trapHit(w, f, PEND.hit, cos(q.t * 2 * PI / PEND.time + n * 1.7) > 0 ? 0 : PI, 'weight')) ev('bong', { x: b.x, y: b.y, z: b.z }); }); },
   /* The minute on the dial. It keeps what you have done if you fall. */
@@ -154,12 +154,12 @@ export const ENGLAND = {
     const n = min(3, floor(q.dialT / D.quarter)), into = q.dialT - n * D.quarter, k = min(1, into / D.ease, (D.quarter - into) / D.ease + (n > 2 ? 1 : 0)); D.turn[n].forEach((v, h) => { q.hands[h] += v * max(0, k) * DT; }); q.spin = D.turn[n][0] * k;
     if (on) { const s0 = floor(q.dialT); q.dialT += DT; const s = floor(q.dialT); if (s > s0) ev(s % D.quarter ? 'tick' : s >= D.stay ? 'chime' : 'quarter', { x: I.x, y: I.y, z: I.z, s }); }
     q.hands.forEach((a, h) => { const len = h ? D.short : D.long; for (const f of w.f) { if (f.st === 'dead' || f.y > D.y + D.high || f.y < D.y - .6) continue; const dx = f.x - D.x, dz = f.z - D.z, along = dx * sin(a) + dz * cos(a), across = dx * cos(a) - dz * sin(a); if (along < -1.8 || along > len + .2 || abs(across) > D.wide + .25) continue; const v = D.turn[n][h] * (along < 0 ? -1 : 1), out = hypot(dx, dz) || 1, s = Math.sign(v), tx = cos(a) * s + dx / out * .5, tz = -sin(a) * s + dz / out * .5; if (trapHit(w, f, D.hit, atan2(tx, tz), 'hand')) ev('swat', { x: f.x, y: f.y + 1, z: f.z }); } });
-    if (q.dialT >= D.stay) { q.n = q.leg = 2; q.on = 0; q.spin = 0; for (const k of LEDGES) at(w, k).state = 'safe'; for (const f of w.f) if (f.late && f.st === 'dead') f.lives = 0; if (!p.blade) this.arm(p); else p.uses = 14; }
+    if (q.dialT >= D.stay) { q.n = q.leg = 2; q.on = 0; q.spin = 0; for (const k of LEDGES) at(w, k).state = 'safe'; for (const f of w.f) if (f.late && f.st === 'dead') f.lives = 0; this.arm(p); }
   },
   bell(w, q, p, ev) {
     const b = q.bell, [x, z] = HUB; if (q.leg < 4 || w.over) { b.st = 'off'; return; } b.t += DT;
     if (b.st === 'off') { if ((q.bellT -= DT) < 0 && p.st !== 'dead') { b.st = 'warn'; b.t = 0; ev('creak', { x, y: TOP, z }); } return; } if (b.st === 'warn') { if (b.t > BELL.warn) { b.st = 'ring'; b.t = b.r = 0; b.hit.clear(); ev('dong', { x, y: TOP, z }); } return; }
-    b.r += BELL.speed * DT; for (const f of [p, w.f.at(-1)]) if (f.st !== 'dead' && !b.hit.has(f.id) && abs(hypot(f.x - x, f.z - z) - b.r) < BELL.wide && f.y < TOP + BELL.high && f.y > TOP - 1 && trapHit(w, f, BELL.hit, atan2(f.x - x, f.z - z), 'bell')) b.hit.add(f.id); if (b.r > HALF * 1.45) { b.st = 'off'; q.bellT = BELL.every; }
+    b.r += BELL.speed * DT; for (const f of [p, champOf(w)]) if (f.st !== 'dead' && !b.hit.has(f.id) && abs(hypot(f.x - x, f.z - z) - b.r) < BELL.wide && f.y < TOP + BELL.high && f.y > TOP - 1 && trapHit(w, f, BELL.hit, atan2(f.x - x, f.z - z), 'bell')) b.hit.add(f.id); if (b.r > HALF * 1.45) { b.st = 'off'; q.bellT = BELL.every; }
   },
   /* Rivals wait at their posts until you come close, and jump what sweeps along the floor, mostly. Returns null to fight as usual. */
   think(w, f) {

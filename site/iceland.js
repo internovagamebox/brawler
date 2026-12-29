@@ -1,7 +1,7 @@
 // Iceland, a World Tour stage: the rules only. No drawing, no sound, no browser calls. aurora.js draws it.
 // Take fire from the black beach over cracking ice to the first beacon, melt a way through the ice cave to the second, climb the split glacier to the third, then Freya Storm on the volcano. Each beacon lights a bridge of northern lights.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -105,7 +105,7 @@ export const ICELAND = {
   source(w) { const q = w.quest, p = w.f[0]; let b = null, d = 1e9; for (const f of [...q.fires, ...q.beacons.filter(b => b.lit)]) { const e = hypot(f.x - p.x, f.z - p.z) + abs(f.y - p.y) * 2 + (f.y > p.y + 3 ? 40 : 0); if (e < d) { d = e; b = f; } } return b; },
   /* What to do next: a point for the marker and a short line. The cave has no marker until you have looked for a while. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1); return { x: T.x, y: T.y + 2.7, z: T.z, say: 'Beat Freya', thief: 1 }; }
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = champOf(w); return { x: T.x, y: T.y + 2.7, z: T.z, say: 'Beat Freya', thief: 1 }; }
     const to = (k, say) => { const I = at(w, k); return { x: I.x, y: I.y + 2.6, z: I.z, say }; }, pt = (o, say, up = 2.6) => ({ x: o.x, y: o.y + up, z: o.z, say }); if (q.n > 2) return to('top', 'Follow the lights to the crater');
     const next = q.beacons[q.n], far = ['b1', 'cave', 'halfA'].map(k => PATH.indexOf(k))[q.n]; if (q.n && q.at < far - (q.n > 1 ? 6 : 0)) return q.n > 1 ? to('foot', inCave(p) ? 'The way out has melted. Follow the lights' : 'Follow the lights to the glacier') : { ...pt({ x: cell(5, 0)[0], y: CAVE.y, z: cell(5, 0)[1] }, 'Follow the lights to the ice cave') };
     if (!q.flame.on) return pt(this.source(w), 'Take fire from the flames', 2.4); if (hypot(next.x - p.x, next.z - p.z) < 6 && abs(next.y - p.y) < 3) return { ...pt(next, 'Light the beacon', 3.4), speaker: 1 };
@@ -118,14 +118,14 @@ export const ICELAND = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .35; if (inCave(p) && q.n === 1) q.look = (q.look || 0) + DT;
     if (stood) {
       const key = here.house || here.wall && !here.half ? 'cave' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
-      if (key === 'top' && q.n === 3 && q.leg < 4) { q.leg = 4; q.flame.on = 0; for (const I of w.isles) if (I.light === 2) I.state = 'gone'; ev('champion', { id: w.f.length - 1 }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
+      if (key === 'top' && q.n === 3 && q.leg < 4) { q.leg = 4; q.flame.on = 0; for (const I of w.isles) if (I.light === 2) I.state = 'gone'; ev('champion', { id: champOf(w).id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.leg < 4 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;
     this.flame(w, q, p, ev); this.springs(w, q, ev); this.icicles(w, q, p, ev); this.ball(w, q, p, here, ev); this.vents(w, q, p, ev);
     /* off the glacier or the crater is a fall, even with something below: nobody should have to walk the whole way again */
-    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'l2' || K === 'halfA' ? 11 : K === 'foot' ? 7 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'l2' || K === 'halfA' ? 11 : K === 'foot' ? 7 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* Whoever stands on something that moves goes with it. */
   carry(w, I, z) { const dz = z - I.z; for (const f of w.f) if (f.st !== 'dead' && f.grounded && abs(f.y - I.y) < .3 && margin(I, f.x, f.z) > -.05) f.z += dz; I.z = z; },
@@ -134,7 +134,7 @@ export const ICELAND = {
     const F = q.flame, near = (o, r = FLAME.near) => abs(o.y - p.y) < 1.7 && hypot(o.x - p.x, o.z - p.z) < r; if (p.st === 'dead' || q.n > 2) { if (F.on) { F.on = F.left = 0; } F.dmg = p.dmg; return; }
     const src = q.fires.find(f => near(f)) || q.beacons.find(b => b.lit && near(b)); if (src) { if (!F.on || F.left < FLAME.burn - 2) ev('flame', { x: src.x, y: src.y, z: src.z, was: F.on }); F.on = 1; F.left = FLAME.burn; }
     if (F.on) { F.left -= DT; if (p.dmg > F.dmg) { F.left -= FLAME.hit; ev('flicker', { x: p.x, y: p.y, z: p.z }); } if (F.left < FLAME.low && !F.low) { F.low = 1; ev('low', {}); } else if (F.left > FLAME.low) F.low = 0; if (F.left <= 0) { F.on = 0; ev('out', { x: p.x, y: p.y, z: p.z }); } } F.dmg = p.dmg; if (!F.on) return;
-    const b = q.beacons[q.n]; if (near(b, FLAME.beacon) && !this.walled(w, p, b)) { b.lit = 1; const n = q.n++; q.leg = q.n; for (const I of w.isles) if (I.light === n) I.t = 0; q.glow = 0; if (n === 1) at(w, 'gate').state = 'gone'; const k = ['b1', 0, 0][n]; if (k) { q.check = ISLE[k]; } ev('beacon', { x: b.x, y: b.y, z: b.z, n }); if (!p.blade) this.arm(p); else p.uses = 14; }
+    const b = q.beacons[q.n]; if (near(b, FLAME.beacon) && !this.walled(w, p, b)) { b.lit = 1; const n = q.n++; q.leg = q.n; for (const I of w.isles) if (I.light === n) I.t = 0; q.glow = 0; if (n === 1) at(w, 'gate').state = 'gone'; const k = ['b1', 0, 0][n]; if (k) { q.check = ISLE[k]; } ev('beacon', { x: b.x, y: b.y, z: b.z, n }); this.arm(p); }
     if (inCave(p)) for (const I of w.isles) if (I.ice && I.state !== 'gone' && p.y < I.y - 1 && margin(I, p.x, p.z) > -.75) { I.state = 'gone'; ev('melt', { x: I.x, y: CAVE.y, z: I.z }); }
   },
   /* A bridge of light unrolls step by step from its beacon, and carries you along a little. */
@@ -162,8 +162,8 @@ export const ICELAND = {
   },
   /* Hot springs open in the crater's floor: one under you, one beside the champion. Step off the ring. */
   vents(w, q, p, ev) {
-    if (q.leg < 4 || w.over) { q.vents.length = 0; return; } if (p.st !== 'dead' && (q.ventT -= DT) <= 0) { q.ventT = VENTS.every; const [X, Z] = HUB; for (const f of [p, w.f.at(-1)]) if (f.st !== 'dead') { let x = f.x - X, z = f.z - Z; if (f.id) { const a = w.rng() * 6.3; x += sin(a) * 2.4; z += cos(a) * 2.4; } const d = hypot(x, z) || 1, k = min(1, (R - 2) / d); q.vents.push({ x: X + x * k, y: TOP, z: Z + z * k, t: 0, hit: new Set() }); } ev('bubble', { x: p.x, y: TOP, z: p.z, near: 1 }); }
-    for (const v of q.vents) { v.t += DT; if (v.t < VENTS.warn) continue; if (!v.on) { v.on = 1; ev('geyser', { x: v.x, y: v.y, z: v.z, near: 1, hot: 1 }); } for (const f of [p, w.f.at(-1)]) { const dx = f.x - v.x, dz = f.z - v.z, d = hypot(dx, dz); if (f.st !== 'dead' && !v.hit.has(f.id) && d < VENTS.r + .2 && f.y < TOP + VENTS.high && f.y > TOP - .5 && trapHit(w, f, VENTS.hit, atan2(HUB[0] - f.x, HUB[1] - f.z), 'vent')) v.hit.add(f.id); } } q.vents = q.vents.filter(v => v.t < VENTS.warn + VENTS.blow);
+    if (q.leg < 4 || w.over) { q.vents.length = 0; return; } if (p.st !== 'dead' && (q.ventT -= DT) <= 0) { q.ventT = VENTS.every; const [X, Z] = HUB; for (const f of [p, champOf(w)]) if (f.st !== 'dead') { let x = f.x - X, z = f.z - Z; if (f.id) { const a = w.rng() * 6.3; x += sin(a) * 2.4; z += cos(a) * 2.4; } const d = hypot(x, z) || 1, k = min(1, (R - 2) / d); q.vents.push({ x: X + x * k, y: TOP, z: Z + z * k, t: 0, hit: new Set() }); } ev('bubble', { x: p.x, y: TOP, z: p.z, near: 1 }); }
+    for (const v of q.vents) { v.t += DT; if (v.t < VENTS.warn) continue; if (!v.on) { v.on = 1; ev('geyser', { x: v.x, y: v.y, z: v.z, near: 1, hot: 1 }); } for (const f of [p, champOf(w)]) { const dx = f.x - v.x, dz = f.z - v.z, d = hypot(dx, dz); if (f.st !== 'dead' && !v.hit.has(f.id) && d < VENTS.r + .2 && f.y < TOP + VENTS.high && f.y > TOP - .5 && trapHit(w, f, VENTS.hit, atan2(HUB[0] - f.x, HUB[1] - f.z), 'vent')) v.hit.add(f.id); } } q.vents = q.vents.filter(v => v.t < VENTS.warn + VENTS.blow);
   },
   /* Rivals wait at their posts until you come close, step off a warning ring and jump a snowball, mostly. Returns null to fight as usual. */
   think(w, f) {
