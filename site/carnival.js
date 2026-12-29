@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as S from './sim.js';
 import * as B from './brazil.js';
-import { circle, crag, merge, toonMat, turf } from './stage.js';
+import { circle, crag, merge, rays, toonMat, turf } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, floor } = Math, { DRUM, SUN, GUN, ROCK, TOWN, CELL, PEAK } = B;
 const GRASS = '#7ccf56', SAND = '#f9e6b0', CREAM = '#fff6e0', DIRT = ['#9c7048', '#b98a5c', '#d0a273', '#6f4f42'], MOSS = ['#5f8f5a', '#74a865', '#8fc277', '#446b4c'], HOUSES = ['#ff8a5c', '#ffd23a', '#4fc4c9', '#ff7aa2', '#8ad06a', '#6f9bf0', '#fff0d8'], PARTY = ['#ff5c8a', '#ffd23a', '#28b8c8', '#7b4be0', '#1fa35b', '#ffffff']; export const GOLD = '#ffc21a', PADC = '#ff62ac'; const DRUMC = [['#e5383b', '#ffd23a'], ['#2468d8', '#ffd23a'], ['#1fa35b', '#ffd23a']];
 export const box = (a, b, c) => new THREE.BoxGeometry(a, b, c), cyl = (a, b, h, n = 16, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), ball = (r, d = 2) => new THREE.IcosahedronGeometry(r, d), tor = (r, t, n = 40, k = 6) => { const g = new THREE.TorusGeometry(r, t, k, n); g.rotateX(PI / 2); return g; }, rnd = (i, k = 1) => abs(sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
@@ -59,7 +59,7 @@ export class Show {
     const plus = (list, ...more) => { for (const [a, b] of more) { list[0].push(...a); list[1].push(...b); } return list; };
     this.kit = { g, isles, I, see, add, solid, lit, chunk, island, plus }; this.build(this.kit);
     const star = []; for (let i = 0; i < 5; i++) star.push([box(.09, .34, .22), '#fff3b0', [sin(i * PI * .4) * .13, cos(i * PI * .4) * .13, 0], [0, 0, -i * PI * .4]]); const CO = merge([[cyl(.52, .52, .14, 28), GOLD, [0, 0, 0], [PI / 2, 0, 0]], [new THREE.TorusGeometry(.5, .07, 6, 28), '#ff9d12'], ...star]); this.coins = [0, 1, 2].map(() => add(g, CO, lit));
-    const beam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(PADC) } }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 q=modelViewMatrix*vec4(position,1.);d=-q.z;gl_Position=projectionMatrix*q;}', fragmentShader: 'varying vec2 u;varying float d;uniform float t;uniform vec3 c;void main(){float y=u.y,f=fract(y*4.-t),r=smoothstep(.62,.72,f)*smoothstep(1.,.93,f),e=pow(1.-y,1.1);gl_FragColor=vec4(mix(c,vec3(1.),r*.6),(e*.34+r*(1.-y*.7)*.55)*smoothstep(1.,.9,y)*smoothstep(2.5,8.,d));}' }); this.beam = beam;
+    const beam = rays(PADC); this.beam = beam;
     const PG = merge([[cyl(S.PAD.r + .1, S.PAD.r + .22, .08, 32), '#22315f', [0, .045, 0]], [tor(S.PAD.r, .09, 32), PADC, [0, .1, 0]], [cyl(.6, .6, .04, 24), PADC, [0, .1, 0]], [cyl(.34, .34, .05, 24), '#ffffff', [0, .11, 0]]]); this.pads = Array.from({ length: N.pads }, () => { const G = new THREE.Group(); add(G, PG, lit); const b = add(G, cyl(.95, .95, 6, 28, true), beam); b.position.y = 3.1; b.renderOrder = 2; g.add(G); return G; });
     if (!styled) { styled = 1; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); } const q = this.box = document.createElement('div'); q.id = 'quest'; q.hidden = true; q.innerHTML = `<div class="row"><span class="su" title="${N.count}">${N.icon.repeat(3)}</span><span class="co" title="Hidden coins">${coinIcon.repeat(3)}</span></div><div id="qs" class="out" role="status"></div>`; document.body.append(q);
   }
