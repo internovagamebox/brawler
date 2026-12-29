@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { Lobby, ROOM, readCode, fillTeams } from './rooms.js';
+import { Lobby, ROOM, readCode, fillTeams, POOL } from './rooms.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -442,7 +442,7 @@ const setup = (demo, crew, how) => { falling.stop(); document.body.classList.rem
   if (STAGE && tower && tower === shows[STAGE]) { const { R, home } = SHOWS[STAGE]; F.length = 0; F.push(...R.lineup(pick.flag, pick.flag === home || home === 'en' && pick.flag === 'gb' ? 'us' : home)); how = { stage: { ...R[STAGE.toUpperCase()], blade: tower.blade || '' }, drops: false, ...how }; }
   const alone = demo && !have(RIVALS); if (alone) F.length = 1; // the heroes in the background join once they have arrived
   world = S.createWorld({ fighters: F, tune: T, endless: demo || !how?.stage && (m === 'train' || m === 'tower'), map: tower ? 'tower' : 'arena', timeline: !!crew, orbs: m === 'train' || STAGE || LIMITS || how?.drops === false ? null : {}, ...how }); rigRules.ten = { ...S.TEN, of: S.tenOf }; eye = 0; said = 9; world.events.length = 0;
-  const cast = LOOKS.filter(l => l !== pick.look); world.f.forEach(f => { f.champion = !!F[f.id].champion; f.tag = F[f.id].tag || ''; f.cpu = F[f.id].cpu; if (F[f.id].hero) f.fit = F[f.id].fit; f.look = F[f.id].hero || (f.boss ? f.boss : f.id ? f.team ? LOOKS[(f.id * 7 + f.team * 3) % 4] : cast[f.id - 1] || cast[0] : pick.look); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
+  world.f.forEach(f => { f.champion = !!F[f.id].champion; f.tag = F[f.id].tag || ''; f.cpu = F[f.id].cpu; if (F[f.id].hero) f.fit = F[f.id].fit; f.look = F[f.id].hero || f.boss || lookAt(f.id, f.team); const v = makeFighter(f, f.id === 0 && !demo); v.me = f.id === 0 && !demo; if (!v.me && !demo && f.team === 0) v.ring.material.color.set('#3da5ff'); M.push(v); }); crowded = !alone; if (alone) for (const o of [M[0].root, M[0].ring, M[0].rig.capeMesh]) o.visible = false;
   lockId = -1; lockHold = 0; floats = []; acc = 0; pitch = 0; const p = world.f[0]; camYaw = p.yaw; camP.set(p.x - sin(camYaw) * 9, p.y + 5, p.z - cos(camYaw) * 9);
   if (!demo) buildPanels();
 };
@@ -488,10 +488,12 @@ function lookAhead() {
 /* This page has no match server yet, so the lobby runs here and simulated players fill it. Online, the server runs the same rooms.js. */
 const ONLINE = false, ME = 'me', lobby = new Lobby({ rng: random }); let room = null, crowdT = 0, crowdN = 0, listT = 0, nextT = 0, link = readCode(location.search);
 const crowd = new Map();
+/* The test page's computer players: often from a country that is already waiting for more, else from anywhere. */
+const crowdFlag = () => { const w = [...lobby.rooms.values()].filter(r => r.phase === 'gathering').flatMap(r => r.squads.filter(q => q.players.length && q.players.length < 3)).map(q => q.flag); return w.length && random() < .55 ? w[random() * w.length | 0] : POOL[random() * POOL.length | 0]; };
 function lobbyTick(dt) {
   lobby.tick(dt);
   for (crowdT += dt; crowdT > .42; crowdT -= .42) { const id = 'c' + ++crowdN; lobby.enter(id, { room: crowdN % 14 === 0 ? lobby.create().id : 0, // now and then someone opens an arena for friends
-     flag: random() < .12 ? pick.flag : HOSTS[random() * HOSTS.length | 0] }); crowd.set(id, lobby.t + 70 + random() * 40); }
+     flag: random() < .1 ? pick.flag : crowdFlag() }); crowd.set(id, lobby.t + 70 + random() * 40); }
   for (const [id, t] of crowd) if (t < lobby.t) { lobby.leave(id, true); crowd.delete(id); }
 }
 for (let i = 0; i < 120; i++) lobbyTick(.5); // so the list already has arenas in it
@@ -507,7 +509,7 @@ function enterRoom(r, note) {
 /* All 24 seats drop in, your squad first. Seats nobody took go to bots. */
 function drop() {
   const mine = room.squads.find(q => q.players.includes(ME)), squads = [mine, ...room.squads.filter(q => q !== mine)];
-  const crew = fillTeams(room.squads.map(q => ({ flag: q.flag, seats: (q === mine ? [ME, ...q.players.filter(p => p !== ME)] : q.players).map(p => ({ bot: p === ME ? null : pick.level })) })), { pool: HOSTS, level: pick.level, rng: random }); // A and B in the order the teams were made
+  const crew = fillTeams(room.squads.map(q => ({ flag: q.flag, seats: (q === mine ? [ME, ...q.players.filter(p => p !== ME)] : q.players).map(p => ({ bot: p === ME ? null : pick.level })) })), { pool: POOL, level: pick.level, rng: random }); // A and B in the order the teams were made
   start(squads.flatMap((q, team) => crew.filter(c => c.team === room.squads.indexOf(q)).map(c => ({ ...c, team }))));
 }
 const placeOf = r => ['day', 'night', 'tower'][r.id % 3]; // arenas take turns, so staying on shows all three
@@ -515,9 +517,15 @@ let beep = 9;
 function drawLobby() {
   const n = lobby.count(room), s = max(0, room.startsAt - lobby.t); if (s < 3 && ceil(s) !== beep && s > 0) snd('tick', 1, null, ceil(s) === 1 ? 1.3 : 1); beep = ceil(s); $('lobT').textContent = PLACES[placeOf(room)]; $('lobWays').hidden = placeOf(room) !== 'tower'; $('lobC').textContent = 'Arena ' + room.code; $('lobN').textContent = n; $('wait').firstChild.style.transform = `scaleX(${s / ROOM.gather})`; const say = 'Starts in ' + ceil(s) + (ceil(s) === 1 ? ' second' : ' seconds') + ', or as soon as it fills. Computer fighters take empty places.'; if ($('lobS').textContent !== say) $('lobS').textContent = say;
   const key = room.squads.map(q => q.flag + q.players.length).join(); if ($('squads').dataset.k === room.id + key) return; $('squads').dataset.k = room.id + key;
-  $('squads').replaceChildren(...room.squads.map(q => { const d = document.createElement('div'), mine = q.players.includes(ME); d.className = 'sq' + (q.flag ? mine ? ' mine' : '' : ' none'); if (!q.flag) { d.textContent = 'Open'; return d; }
-    const i = document.createElement('i'), t = document.createElement('span'), p = document.createElement('div'); i.className = 'f'; sprite(i, q.flag); const twin = room.squads.filter(o => o.flag === q.flag); t.textContent = FLAGS[q.flag][0] + (twin.length > 1 ? ' ' + 'AB'[twin.indexOf(q)] : ''); p.className = 'pips'; p.setAttribute('aria-label', q.players.length + ' of 3'); for (let k = 0; k < 3; k++) { const b = document.createElement('b'); b.className = q.players[k] === ME ? 'me' : q.players[k] ? 'on' : ''; p.append(b); } d.append(i, t, p); return d; }));
+  const box = $('squads'), fresh = box.dataset.r !== String(room.id), mine = room.squads.find(q => q.players.includes(ME)), order = [mine, ...room.squads.filter(q => q !== mine)]; box.dataset.r = room.id;
+  if (fresh || box.children.length !== room.squads.length) box.replaceChildren(...room.squads.map(() => { const d = document.createElement('div'); d.innerHTML = '<i></i><p><b></b><b></b><b></b></p><span></span>'; return d; }));
+  order.forEach((q, i) => { // your own team first. A flag and three dots, one for each fighter [owner]
+    const d = box.children[i], n = q.players.length, flag = d.querySelector('i'), twin = room.squads.filter(o => o.flag === q.flag), name = q.flag ? FLAGS[q.flag][0] + (twin.length > 1 ? ' ' + 'AB'[twin.indexOf(q)] : '') : 'Open'; if (q.flag && d.dataset.f !== q.flag) sprite(flag, q.flag); else if (!q.flag) flag.style.background = ''; d.dataset.f = q.flag; d.className = 'sq' + (q === mine ? ' mine' : q.flag ? '' : ' none');
+    d.querySelectorAll('b').forEach((b, k) => { b.className = k < n ? 'on' : ''; }); d.lastChild.textContent = name; d.setAttribute('role', 'img'); d.setAttribute('aria-label', q.flag ? `${name}, ${n} of 3 fighters${q === mine ? ', your team' : ''}` : 'Open place for a team');
+  });
 }
+/* Who a fighter looks like, from their place in the arena: the same here and in the fight. Teams don't all start with the same hero. */
+const lookAt = (id, team) => { const cast = LOOKS.filter(l => l !== pick.look); return !id ? pick.look : team ? LOOKS[(team + id % 3) % 4] : cast[id - 1] || cast[0]; };
 function openRooms(on) { const was = !$('rooms').hidden; $('rooms').hidden = !on; if (!on && was && mode === 'menu') $('roomsB').focus({ preventScroll: true }); if (on) { $('code').value = ''; $('codeGo').disabled = true; $('closeR').focus({ preventScroll: true }); $('codeWhy').hidden = true; $('code').removeAttribute('aria-invalid'); $('list').replaceChildren(); drawRooms(); } }
 function drawRooms() {
   const rows = lobby.list(pick.flag).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || (a.phase === 'fighting' ? b.seconds - a.seconds : a.seconds - b.seconds)), box = $('list'), have = new Map([...box.children].map(b => [+b.dataset.id, b])); // rows stay in place while open, so a tap never lands on a different arena
