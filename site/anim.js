@@ -15,10 +15,10 @@ const mixP = (a, b, k, out) => { for (let i = 0; i < SIZE; i++) out[i] = a[i] + 
 const H = PI / 2;
 const FISTS = P({ hp: [0, -.115, 0], hr: [.06, -.5, 0], sr: [.16, .12, 0], hd: [.02, 0, 0], L: [.13, 1.30, .40], R: [-.10, 1.22, .22], FL: [.15, 0, .24, 0, .05], FR: [-.17, .015, -.27, .28, -.75], W: [0, .2, 0], eL: [.5, -1, -.1], eR: [-.7, -1, -.2], tL: [-.4, 1, .1], tR: [.4, 1, .1] });
 const STANCE = {
-  none: FISTS,
-  sword: P({ hp: [0, -.15, -.02], hr: [.04, -.75, 0], sr: [.10, -.05, 0], R: [-.24, 1.10, .20], W: [-2.75, .80, 0], two: 1, FL: [.17, 0, .30, 0, .0], FR: [-.20, 0, -.33, .1, -1.0], eR: [-1, -.5, -.3], eL: [.3, -1, .3] }, FISTS),
-  hammer: P({ hp: [0, -.15, -.02], hr: [.04, -.65, 0], sr: [.06, -.05, 0], R: [-.20, 1.02, .24], W: [-2.7, .92, 0], two: 1, FL: [.19, 0, .28, 0, .1], FR: [-.21, 0, -.31, .1, -1.0], eR: [-1, -.5, -.3], eL: [.6, -1, .2] }, FISTS),
-  gun: P({ hp: [0, -.12, 0], hr: [.04, -.6, 0], sr: [.12, -.05, 0], R: [-.13, 1.13, .20], W: [.10, .02, 0], two: 1, eR: [-1, -.6, -.4], eL: [.5, -1, .1] }, FISTS),
+  none: P({ hp: [0, -.16, 0], FL: [.15, 0, .31, 0, .10], FR: [-.18, 0, -.33, 0, -.95] }, FISTS), // feet wide and flat, knees soft
+  sword: P({ hp: [0, -.15, -.02], hr: [.04, -.75, 0], sr: [.10, -.05, 0], R: [-.24, 1.10, .20], W: [-2.75, .80, 0], two: 1, FL: [.17, 0, .30, 0, .0], FR: [-.20, 0, -.33, 0, -1.0], eR: [-1, -.5, -.3], eL: [.3, -1, .3] }, FISTS),
+  hammer: P({ hp: [0, -.15, -.02], hr: [.04, -.65, 0], sr: [.06, -.05, 0], R: [-.20, 1.02, .24], W: [-2.7, .92, 0], two: 1, FL: [.19, 0, .28, 0, .1], FR: [-.21, 0, -.31, 0, -1.0], eR: [-1, -.5, -.3], eL: [.6, -1, .2] }, FISTS),
+  gun: P({ hp: [0, -.15, 0], FL: [.16, 0, .29, 0, .05], FR: [-.19, 0, -.31, 0, -.95], hr: [.04, -.6, 0], sr: [.12, -.05, 0], R: [-.13, 1.13, .20], W: [.10, .02, 0], two: 1, eR: [-1, -.6, -.4], eL: [.5, -1, .1] }, FISTS),
 };
 /* The Laser Sword is held in one hand by the bar between its blades and always points the way the forearm points, never across it [owner, Dec 28, 2026]. */
 STANCE.laser = P({ hp: [0, -.16, 0], hr: [.05, -.62, 0], sr: [.12, -.10, 0], R: [-.52, 1.12, .24], L: [.24, 1.20, .36], W: [-1.15, .10, .42], two: 0, FL: [.17, 0, .30, 0, .0], FR: [-.20, 0, -.33, .1, -1.0], eR: [.35, -1, -.55], eL: [.6, -1, 0] }, FISTS);
@@ -206,12 +206,18 @@ const DIVE_FALL = F({ hr: [.35, .1, 0], sr: [.65, .2, 0], hd: [.1, 0, 0], R: [-.
 const SKYDIVE = F({ hp: [0, .02, 0], hr: [1.18, 0, 0], sr: [-.30, 0, 0], hd: [-.62, 0, 0], L: [.74, 1.42, .66], R: [-.74, 1.42, .66], W: [-1.9, 1.0, 0], FL: [.25, .98, -.78, 1.9, .12], FR: [-.25, .94, -.79, 1.9, -.12], eL: [1, -.3, -.5], eR: [-1, -.3, -.5] }); // flat on the wind like a skydiver: chest down, both legs back and apart, shins up [owner, Dec 29, 2026: the bent-leg pose looked wrong]
 const FEET_FIRST = F({ hp: [0, 0, 0], hr: [.16, 0, 0], sr: [.10, 0, 0], hd: [.18, 0, 0], L: [.68, 1.50, .16], R: [-.68, 1.50, .16], W: [-1.9, 1.0, 0], FL: [.17, .20, .10, .5, .12], FR: [-.17, .16, -.02, .55, -.12], eL: [.6, -.6, -.6], eR: [-.6, -.6, -.6] }); // swinging upright for the landing, both legs together
 const HERO_LAND = F({ hp: [0, -.52, .02], hr: [.38, -.25, 0], sr: [.62, .15, 0], hd: [-.62, 0, 0], R: [-.08, .10, .50], L: [.62, 1.12, -.34], W: [-2.4, .5, 0], FL: [.24, 0, .36, 0, .3], FR: [-.20, .05, -.44, 1.05, -.2] });
-/* Standing still is a fight stance that never rests [owner, Dec 29, 2026]: up and down on the toes, weight from foot to foot, fists following a little late. The hammer makes it slower. */
-const BOUNCE = { none: [11.4, 1.5], sword: [10.2, 1.25], gun: [9.6, 1.1], hammer: [8.4, 1.15] };
-function bounce(T, clock, id, w, much) {
-  const [v, k0] = BOUNCE[w] || BOUNCE.none, k = k0 * much, q = clock * v + id * 2, y = .5 - .5 * cos(q), late = .5 - .5 * cos(q - .9), x = sin(q / 2);
-  T[0] += x * .032 * k; T[1] += (y * .115 - .062) * k; T[5] += x * .035 * k; T[6] += (.5 - y) * .06 * k; T[8] -= x * .05 * k; T[9] -= (.5 - y) * .05 * k;
-  T[13] += (late - .5) * .055 * k; T[16] += (late - .5) * .055 * k; T[14] += x * .022 * k; T[17] -= x * .022 * k; T[21] += y * .34 * k; T[26] += y * .22 * k; if (w !== 'none') T[29] += (late - .5) * .07 * k;
+/* Standing still, in a fight or before it, the way the classic arcade fighters do it [owner, Dec 29, 2026; measured from the owner's two clips]: the knees bend, and hips, chest, head and fists
+   dip as one piece. Held high, a quick dip, about 4.5% of the fighter's height, every 0.44 s (heavier fighters 0.53 s). At the top of each bounce the feet skip a hand's width at most, front foot
+   first, always inside a tiny circle round the spot the fighter stands on. Drawing only: the fighter's real place never moves. */
+const BOUNCE = { none: .44, sword: .47, gun: .47, hammer: .53 }, HEAVY = ['zuma', 'oyama', 'trueno'], SKIP = .05;
+function bounce(T, clock, id, w, own, calm) {
+  const n = clock / (HEAVY.includes(own) ? .53 : BOUNCE[w] || .44) + id * .32, b = floor(n), u = n - b, y = (.026 - .105 * (.5 + .5 * cos(u * 2 * PI)) ** 1.5) * (calm ? .4 : 1); T[1] += y; T[13] += y; T[16] += y; if (calm) return;
+  const spot = k => { const a = k * 2.4 + id; return [cos(a) * SKIP * .6, sin(a) * SKIP]; }, A = spot(b), B = spot(b + 1), go = (from, till) => { const q = clamp((u - from) / (till - from), 0, 1); return [q * q * (3 - 2 * q), sin(q * PI)]; };
+  const all = go(.2, .8)[0], dx = lerp(A[0], B[0], all), dz = lerp(A[1], B[1], all); T[0] += dx; T[2] += dz; T[12] += dx; T[14] += dz; T[15] += dx; T[17] += dz;
+  // the shoulders and arms are never quite still, but only just [owner, Dec 29, 2026: "must be very subtle"]: a slow roll of the shoulders over two bounces, fists and elbows a touch behind the dip
+  const roll = sin(n * PI), late = -.5 + .5 * cos((u - .16) * 2 * PI), one = w === 'none' ? 1 : .5; T[6] += (.5 + late) * .022; T[7] += roll * .040; T[8] += cos(n * PI) * .016; T[10] -= roll * .030;
+  T[13] += (late * .016 + roll * .012) * one; T[14] += roll * .018 * one; T[16] += (late * .016 - roll * .012) * one; T[17] -= roll * .018 * one; T[32] += roll * .06; T[35] += roll * .06; if (one < 1) T[29] += (.5 + late) * .030;
+  for (const [i, from, till] of [[18, .24, .62], [23, .36, .74]]) { const [k, up] = go(from, till); T[i] += lerp(A[0], B[0], k); T[i + 1] += up * .055; T[i + 2] += lerp(A[1], B[1], k); T[i + 3] += up * .22; }
 }
 const DIVE_LAND = F({ hp: [0, -.50, .05], hr: [.35, -.2, 0], sr: [.70, .1, 0], hd: [-.3, 0, 0], R: [-.05, .22, .52], L: [.50, 1.05, -.20], W: [0, -.15, 0], FL: [.22, 0, .32, 0, .3], FR: [-.20, .05, -.42, 1.0, -.2] });
 const GUARD = { none: F({ hp: [0, -.22, -.04], sr: [.20, .25, 0], hd: [.15, 0, 0], L: [.10, 1.43, .34], R: [-.12, 1.38, .32], eL: [.6, -1, .4], eR: [-.6, -1, .4], tL: [-1, .1, -.2], tR: [1, .1, -.2] }), sword: B({ hp: [0, -.22, -.04], hr: [.05, -.4, 0], sr: [.12, .1, 0], R: [-.24, 1.02, .40], W: [1.25, .62, 0], FL: [.18, 0, .28, 0, 0] }), hammer: M({ hp: [0, -.22, -.04], hr: [.05, -.4, 0], sr: [.12, .1, 0], R: [-.26, 1.0, .38], W: [1.3, .55, 0] }), gun: F({ hp: [0, -.22, -.04], sr: [.2, .1, 0], R: [-.20, 1.15, .36], L: [.12, 1.42, .32], W: [1.2, .7, 0] }) };
@@ -404,7 +410,7 @@ export class Rig {
       if (held !== w) { T[31] = 0; T[15] = -.60; T[16] = 1.10; T[17] = .16; T[28] = -2.45; T[29] = .78 + c * .05; T[7] = -.1 + arm * .2; } else if (w === 'none') swing(15, -1, arm); else if (hold === 'laser') { T[15] = -.44; T[16] = 1.06; T[17] = .16 + arm * .07; T[28] = -1.1; T[29] = -.08 + c * .05; T[30] = .45; } else if (w === 'sword') { T[31] = 0; T[15] = -.36; T[16] = .92; T[17] = -.16 + arm * .05; T[28] = -2.86; T[29] = -.02 + c * .05; T[30] = .3; T[7] = -.18 + arm * .2; } else if (w === 'hammer') { T[31] = 0; T[15] = -.20; T[16] = 1.20; T[17] = .22; T[28] = -2.95; T[29] = .55 + c * .05; T[7] = -.1 + arm * .2; } else { T[31] = 0; T[15] = -.28; T[16] = 1.06; T[17] = .16 + arm * .08; T[28] = .2; T[29] = -.15; }
       fast = 26; if (f.wind) { const m = MOVES[own ? rules.of(f, 'heavy').anim : rules.heavy[w]].a; for (let i = 0; i < 18; i++) T[i] = m[i]; for (let i = 28; i < SIZE; i++) T[i] = m[i]; }
     } else if (edge) { this.rockTo = teeterPose(T, STANCE[hold], w, edge, calm); fast = 26; face = edge.t < .8 ? 3 : 0;
-    } else { T.set(hold === 'laser' && this.show ? SHOWN : STANCE[hold]); bounce(T, clock, f.id, w, calm ? .4 : own === 'nefra' ? .6 : 1); fast = 20; if (f.wind) { T.set(MOVES[hold === 'laser' ? 'lCross' : own ? rules.of(f, 'heavy').anim : rules.heavy[w]].a); fast = 13; this.glow = .12; } }
+    } else { T.set(hold === 'laser' && this.show ? SHOWN : STANCE[hold]); bounce(T, clock, f.id, w, own, calm); fast = 20; if (f.wind) { T.set(MOVES[hold === 'laser' ? 'lCross' : own ? rules.of(f, 'heavy').anim : rules.heavy[w]].a); fast = 13; this.glow = .12; } }
     if (hold === 'laser') T[31] = 0;
     if (own === 'nefra') { this.span = .42;
       if (win > 1) { const q = WIN.nefra; for (const i of [15, 16, 17, 28, 29, 30]) T[i] = q[i]; T[31] = 1; } // she dances with it, too

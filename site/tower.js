@@ -1,6 +1,7 @@
 // The Spire at sunset: a ruined stone tower with autumn ivy. Sizes and rules come from sim.js (map 'tower'); this file only draws them. Each floor is its own group, so it can fall.
 import * as THREE from 'three';
 import * as S from './sim.js';
+import * as MM from './minimap.js';
 import { circle, crag, floorTexture, merge, PINK, rays, toonMat, turf, VIOLET } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, ceil } = Math, H = S.SPIRE;
 /* each floor has its own colour, on the ground, on the core and on the little side view */
@@ -10,7 +11,7 @@ const YEL = new THREE.Color('#ffd21f'), RED = new THREE.Color('#ff2a1a'), WHITE 
 const CSS = `#tw{--end:13px;--arrow:polygon(var(--end) 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,var(--end) 100%,0 50%);--gold:linear-gradient(90deg,#ffc400,#ffdf2b 45%,#ffee7a);position:absolute;inset:0;z-index:6;overflow:auto;display:grid;align-content:center;justify-items:start;gap:12px;padding:calc(16px + var(--t)) calc(20px + var(--r)) calc(16px + var(--b)) calc(20px + var(--l));color:#27313d;pointer-events:none;touch-action:pan-y}#tw[hidden]{display:none}
 #tw>*{pointer-events:auto}#tw h1{font-size:clamp(34px,6vw,58px);color:#fff;-webkit-text-stroke:5px #1d2b45;paint-order:stroke fill}#tw ul{list-style:none;padding:0;margin:0;display:grid;gap:6px;width:min(100%,400px);filter:drop-shadow(0 3px 5px #17304a40)}
 #tw li{display:grid;grid-template-columns:16px 1fr;gap:12px;align-items:center;background:linear-gradient(#fff,#f1f5f9);padding:9px 20px 9px 16px;font:500 14px/1.3 Rubik,system-ui,sans-serif;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%)}#tw li b{font-weight:700}#tw li i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
-[data-view=tower] #clock #time,[data-view=tower] #clock .chip:first-child{display:none!important}.spire #map{width:118px!important;height:139px!important;border-radius:12px;background:#1d1a2c59}.spire #hud:not(.tall) #map{left:auto!important;right:calc(66px + var(--r))!important;top:calc(8px + var(--t))!important}
+[data-view=tower] #clock #time,[data-view=tower] #clock .chip:first-child{display:none!important}.spire #map{width:118px!important;height:139px!important}
 @media(orientation:portrait){#tw{align-content:end}#tw h1{position:absolute;top:calc(20px + var(--t));left:0;right:0;text-align:center}}@media(max-height:460px){#tw{gap:7px}#tw h1{font-size:30px}#tw li{padding:5px 18px 5px 14px;font-size:13px}}`;
 const ROCK = ['#7d6670', '#9b8080', '#c09f8f', '#523f55'], S_R = S.spire().isles.map(I => I.r);
 /* Brick for the core, inside and out, on one picture: the top half is the sunny outside, the bottom half the shady inside. */
@@ -86,10 +87,14 @@ export class Tower {
   }
   chips(f) { return f.hid && f.hideT > .5 ? [[H.hide - f.hideT, 'Hidden', '#8fa3ff']] : f.glow ? [[1, 'Glowing', '#ffd21f']] : []; }
   /* The tower from the side, turned the way you are looking: floors as bars, you in yellow, your squad blue, rivals you could see red. */
-  map(cv, w, eye, yaw) {
-    if (cv.height !== 208) { cv.width = 176; cv.height = 208; } const x = cv.getContext('2d'), c = -cos(yaw), s = sin(yaw), X = q => 88 + (q.x * c + q.z * s) * 3.4, Y = y => 176 - y * 6.6, me = w.f[eye]; x.clearRect(0, 0, 176, 208); x.lineCap = 'round'; x.lineJoin = 'round';
-    x.fillStyle = '#f4f1ea59'; for (const I of w.isles) if (I.core && I.state !== 'gone') x.fillRect(88 - H.wall * 3.4, Y(I.y + 8), H.wall * 6.8, 8 * 6.6); for (const p of this.pads) if (p.kind === 'zip' && S.padOn(w, p)) { x.strokeStyle = ZIP; x.lineWidth = 2.5; x.beginPath(); x.moveTo(X(p), Y(p.y + 2)); x.lineTo(X({ x: p.bx, z: p.bz }), Y(p.by + 2)); x.stroke(); }
-    w.isles.forEach((I, n) => { if (I.state === 'gone') return; const cx = X(I), r = I.r * (I.r < 5 ? 3.4 : 4), on = S.isleAt(w, me.x, me.z, me.y) === I && me.st !== 'dead'; x.beginPath(); x.roundRect(cx - r, Y(I.y), 2 * r, 8, 3); x.lineWidth = 2; x.strokeStyle = '#1d1a2c'; x.stroke(); x.fillStyle = I.state === 'warn' ? this.calm || sin(this.t * 9) > 0 ? '#ff3b30' : '#a3201a' : on ? '#ffffff' : INK[n]; x.fill(); });
-    for (const f of [...w.f].sort((a, b) => (a === me) - (b === me))) { if (f.st === 'dead' || f.y < -5 || f.team !== me.team && !S.seen(w, me, f)) continue; const px = X(f), py = Y(f.y) - 8, r = f === me ? 7.5 : 5; x.beginPath(); x.arc(px, py, r, 0, 7); x.lineWidth = 2; x.strokeStyle = '#1d1a2c'; x.stroke(); x.fillStyle = f === me ? '#ffd21f' : f.team === me.team ? '#3da5ff' : '#ff4a3d'; x.fill(); }
+  map(cv, w, eye, yaw, face) { // from the side, turning with the camera
+    const x = MM.sheet(cv, 118, 139), c = -cos(yaw), s = sin(yaw), k = 2.27, X = q => 59 + (q.x * c + q.z * s) * k, Y = y => 118 - y * 4.4, me = w.f[eye], on = me.st === 'dead' ? null : S.isleAt(w, me.x, me.z, me.y);
+    x.fillStyle = '#ffffff1f'; for (const I of w.isles) if (I.core && I.state !== 'gone') x.fillRect(59 - H.wall * k, Y(I.y + 8), H.wall * 2 * k, 8 * 4.4);
+    for (const p of this.pads) if (S.padOn(w, p)) { if (p.kind === 'zip') { x.strokeStyle = ZIP; x.lineWidth = 1.7; x.beginPath(); x.moveTo(X(p), Y(p.y + 2)); x.lineTo(X({ x: p.bx, z: p.bz }), Y(p.by + 2)); x.stroke(); } else if (w.isles[p.from] === on) { const B = w.isles[p.to]; MM.route(x, X(p), Y(p.y) - 3, B.core ? X(p) : X(B), Y(B.y) + (B.y > p.y ? 7 : -2), true); } }
+    for (const I of w.isles) { if (I.state === 'gone') continue; const hot = I.state === 'warn', cx = X(I), r = I.r * (I.r < 5 ? k : 2.67); x.beginPath(); x.roundRect(cx - r, Y(I.y), 2 * r, 5.4, 2); MM.floor(x, I === on, hot, this.t, this.calm); if (hot) MM.bang(x, cx, Y(I.y) + 3, 12); }
+    for (const i of w.items) if (i.type === 'orb') MM.orb(x, X(i), Y(i.y) - 5);
+    for (const f of w.f) if (f.team !== me.team && f.st !== 'dead' && f.y > -5 && S.seen(w, me, f)) MM.foe(x, X(f), Y(f.y) - 4);
+    for (const f of w.f) if (f.team === me.team && f !== me && f.st !== 'dead' && f.y > -5) MM.mate(x, X(f), Y(f.y) - 7, f, face, 6);
+    if (me.st !== 'dead' && me.y > -5) MM.you(x, X(me), Y(me.y) - 7, PI, 0, .85); // a pin pointing down at where you stand
   }
 }
