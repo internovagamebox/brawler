@@ -796,10 +796,11 @@ const layout = () => { $('hud').classList.toggle('nopad', !usePad); $('hud').cla
 function proj(x, y, z) { V.set(x, y, z).project(cam); return { x: (V.x + 1) * W / 2, y: (1 - V.y) * H / 2, in: V.z < 1 }; }
 function overlay(dt) {
   c2.setTransform(oR, 0, 0, oR, 0, 0); c2.clearRect(0, 0, W, H); if (idle() || cheerT || meeting) return; const me = world.f[eye], mv = M[eye]; c2.textBaseline = 'middle'; c2.lineJoin = 'round';
-  const near = world.f.filter(f => f.id !== eye && f.st !== 'dead').map(f => [f, hypot(M[f.id].x - mv.x, M[f.id].z - mv.z) - (f.id === lockId ? 50 : 0)]).sort((a, b) => a[1] - b[1]), taken = []; let shown = 0;
+  const near = world.f.filter(f => f.id !== eye && f.st !== 'dead').map(f => [f, hypot(M[f.id].x - mv.x, M[f.id].z - mv.z) - (f.id === lockId ? 50 : 0)]).sort((a, b) => a[1] - b[1]), taken = []; let shown = 0, close = false;
   for (const [f] of near) {
     const v = M[f.id], p = proj(v.x, v.y + 2.65 * (f.boss ? max(1.18, sizeOf(f.boss) * 2.2 - 1.42) : 1) + (f.boss === 'orbit' ? .55 : 0), v.z), gone = f.pit && v.y < -1.2, foe = !gone && S.isEnemy(me, f), on = !gone && p.in && p.x > 8 && p.x < W - 8 && p.y > -60 && p.y < H - 8, d = hypot(v.x - mv.x, v.z - mv.z), tint = foe ? '#ff4a3d' : '#3da5ff';
     if (d > 17 || !tower && abs(v.y - mv.y) > 9 || tower && (abs(v.y - mv.y) > 5 || !S.seen(world, me, f) || foe && S.walled(world, me, f))) continue;
+    if (foe && (on || d < 12)) close = true;
     if (on) { // damage over the nearest rivals' heads; numbers never overlap, and squadmates get only a pointer
       const lock = foe && f.id === lockId, k = clamp(9 / V.set(v.x, v.y, v.z).distanceTo(cam.position), lock ? .9 : .7, 1), px = lock ? clamp(p.x, 62, W - 62) : p.x, py = max((p.x < 200 ? 176 : p.x > W * .62 && W > H ? 74 : p.x > 310 && W > H ? 84 : 122) + (lock ? 16 : 0), p.y), q = lock ? 7 : 5.5, w = (lock ? 28 : 20) * k, h = (lock ? 32 : 20) * k, clear = foe && shown < 5 && !taken.some(([x, y, a, b]) => abs(x - px) < w + a && abs(y - py) < max(h, b)); v.pop = max(0, (v.pop || 0) - dt * 4); c2.save(); c2.translate(px, py); c2.scale(k, k);
       if (clear) { shown++; taken.push([px, py, w, h]); const s = round(f.dmg) + '%', pop = lock && !calm ? v.pop : 0; if (lock) foeBar(f); c2.save(); c2.translate(pop * (random() - .5) * 6, lock ? -16 : 0); c2.scale(1 + pop * .3, 1 + pop * .3); c2.textAlign = 'center'; c2.font = (lock ? 15 : 12) + 'px "Lilita One",Rubik,sans-serif'; c2.lineWidth = 2; c2.strokeStyle = '#1d1a2ccc'; c2.strokeText(s, 0, -2); c2.fillStyle = heat(f.dmg); c2.fillText(s, 0, -2); c2.restore(); }
@@ -809,7 +810,7 @@ function overlay(dt) {
       c2.save(); c2.translate(x, y); c2.save(); c2.rotate(-a); c2.fillStyle = hot ? '#ff3b30' : '#ffffff'; c2.strokeStyle = '#1d1a2c'; c2.lineWidth = 1.6; c2.beginPath(); c2.moveTo(-r * .55, -r * .86); c2.lineTo(0, -r - 13); c2.lineTo(r * .55, -r * .86); c2.closePath(); c2.stroke(); c2.fill(); c2.restore();
       c2.beginPath(); c2.arc(0, 0, r, 0, 7); c2.fillStyle = FLAGS[f.flag][1]; c2.fill(); c2.save(); c2.clip(); stamp(c2, f.look, f.flag, [-r, -r, r * 2, r * 2], true, 20, 38, 150); c2.restore(); c2.lineWidth = 3.6; c2.strokeStyle = '#1d1a2c'; c2.stroke(); c2.lineWidth = 2.2; c2.strokeStyle = hot ? '#ff3b30' : '#ffffff'; c2.stroke(); c2.restore(); }
   }
-  wayOut(); { const g = tower?.guide?.(world); if (g && !eye && !(g.boss && hypot(g.x - world.f[0].x, g.z - world.f[0].z) < 13)) pointTo(g.x, g.y, g.z, '#ffd21f', .72); } speedLines(dt);
+  hunt(dt, close); wayOut(); { const g = tower?.guide?.(world); if (g && !eye && !(g.boss && hypot(g.x - world.f[0].x, g.z - world.f[0].z) < 13)) pointTo(g.x, g.y, g.z, '#ffd21f', .72); } speedLines(dt);
   c2.textAlign = 'center'; for (let i = floats.length; i--;) { const q = floats[i]; q.t += dt; if (q.t > .6) { floats.splice(i, 1); continue; } const p = proj(q.x, q.y + q.t * 1.6, q.z); p.x += (q.dx || 0) * (.6 + q.t); if (!p.in) continue; const pop = 1 + max(0, .12 - q.t) * 4; c2.save(); c2.translate(p.x, p.y); c2.transform(pop, 0, -.2 * pop, pop, 0, 0); c2.globalAlpha = min(1, (.6 - q.t) * 5); c2.font = `${q.b ? 36 : 23}px "Lilita One",Rubik,sans-serif`; c2.lineWidth = q.b ? 4 : 3; c2.strokeStyle = '#1d1a2c'; c2.strokeText(q.s, 0, 0); c2.fillStyle = q.c; c2.fillText(q.s, 0, 0); c2.restore(); }
 }
 /* The rival you are fighting wears a small bar over their head: damage, and lives as dots. It is kept small on purpose, so the fighters stay the thing you look at [owner]. With a Limit Break ready the bar becomes one solid colour that steps through eight, as the player's own Limit bar does; with reduced motion it stays green. */
@@ -827,6 +828,20 @@ function foeBar(f) {
 function speedLines(dt) {
   if (kick <= 0) return; kick -= dt; if (calm) return; const k = clamp(kick / .32, 0, 1), R = hypot(W, H) / 2; c2.save(); c2.translate(W / 2, H * .48); c2.fillStyle = '#ffffff'; c2.globalAlpha = .75 * k;
   for (let i = 0; i < 44; i++) { const a = i / 44 * 2 * PI + (i * 7.3 % 1) * .1, q = .55 + (i * .618 % 1) * .35 + (1 - k) * .25, w = .008 + (i * .37 % 1) * .014; c2.beginPath(); c2.moveTo(cos(a) * R * q, sin(a) * R * q); c2.lineTo(cos(a - w) * R * 1.1, sin(a - w) * R * 1.1); c2.lineTo(cos(a + w) * R * 1.1, sin(a + w) * R * 1.1); c2.fill(); } c2.restore();
+}
+/* Nobody to fight close by: a red arrow at the edge of the screen shows the way to the nearest enemy [owner, Dec 29, 2026]. It waits a moment before it comes, stays with one
+   enemy unless another is clearly nearer, and slides instead of jumping. It keeps clear of the counters, the stick and the buttons. */
+const prey = { id: -1, k: 0, a: 0, wait: 0 };
+function hunt(dt, close) {
+  const f = world.f[0], v = M[0], far = e => hypot(M[e.id].x - v.x, M[e.id].y - v.y, M[e.id].z - v.z), off = eye || close || world.stage || view || learn || trial || world.over || f.st === 'dead' || falling.on;
+  prey.wait = off ? 0 : prey.wait + dt; if (prey.wait > .5) { const l = world.f.filter(e => S.isEnemy(f, e) && e.lives > 0).sort((a, b) => far(a) - far(b)), old = l.find(e => e.id === prey.id); if (l[0] && (!old || far(l[0]) < far(old) * .8)) prey.id = l[0].id; if (!l[0]) prey.wait = 0; }
+  const on = prey.wait > .5, e = world.f[prey.id]; prey.k = clamp(prey.k + (on ? dt : -dt) * 5, 0, 1); if (!prey.k || !e || !M[prey.id]) return;
+  const t = M[prey.id], flat = hypot(t.x - v.x, t.z - v.z), up = t.y - v.y, to = abs(up) > max(4, flat) ? up > 0 ? 0 : PI : S.wrap(atan2(t.x - v.x, t.z - v.z) - camYaw); prey.a = prey.k < .3 && on ? to : S.wrap(prey.a + S.wrap(to - prey.a) * ease(10, dt)); // right over or under you, as in the Spire: up or down
+  const tall = H > W, dx = -sin(prey.a), dy = -cos(prey.a), top = tall ? 190 : 114, low = H - (tall ? 300 : 34), cy = H * .45, k = min(dx ? (W / 2 - 34) / abs(dx) : 1e9, dy ? (dy < 0 ? cy - top : low - cy) / abs(dy) : 1e9); let x = W / 2 + dx * k, y = cy + dy * k; if (!tall && abs(x - W / 2) > W * .16) y = min(y, H * .5); if (!tall && x < 300 && y < 166) { x = 34; y = 166; } // under your own panel
+  // light, not a sign [owner]: a soft red glow, two thin chevrons, the front one white-hot, the one behind it fading
+  const beat = calm ? .85 : .85 + sin(clock * 4) * .15, V_ = (o, w, col, a) => { c2.globalAlpha = prey.k * a; c2.lineWidth = w; c2.strokeStyle = col; c2.beginPath(); c2.moveTo(-7.5, o + 6); c2.lineTo(0, o - 2); c2.lineTo(7.5, o + 6); c2.stroke(); };
+  c2.save(); c2.translate(x, y); c2.rotate(-prey.a); c2.lineCap = c2.lineJoin = 'round'; const g = c2.createRadialGradient(0, 1, 0, 0, 1, 21); g.addColorStop(0, '#ff5a46b8'); g.addColorStop(.45, '#ff3b3052'); g.addColorStop(1, '#ff3b3000'); c2.fillStyle = g; c2.globalAlpha = prey.k * beat; c2.fillRect(-21, -20, 42, 42);
+  V_(3.5, 4.5, '#ff4a3d', .4 * beat); V_(-4, 7, '#ff4a3d', .5 * beat); V_(-4, 4, '#ff7a66', beat); V_(-4, 1.8, '#fff1ec', 1); c2.restore();
 }
 /* On a falling island, an arrow leads to the nearest launch pad that still works. */
 function wayOut() {
@@ -951,4 +966,4 @@ if (LIMITS) { // the ten-hit Limit Breaks: watch each one, then use it with the 
 }
 markHero(); window.ready = true; $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
-if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
+if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
