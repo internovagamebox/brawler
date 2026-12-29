@@ -1,7 +1,7 @@
 // The USA, the World Tour's last stage: the rules only. No drawing, no sound, no browser calls. launch.js draws it.
 // Hold three big buttons to get the rocket ready: at the fuel yard, in the middle of mission control and on top of the launch tower. The third one starts the countdown: be on the rocket before it ends. Then the last fight, on the rocket, all the way up into space.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, ceil } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -97,7 +97,7 @@ export const USA = {
   blocked(w, x, z, y, pad = -.5) { return w.isles.some(h => (h.house || h.wall || h.half) && h.state !== 'gone' && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > pad); },
   /* What to do next: a point for the marker and a short line. Mission control has no marker until you have looked for a while. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1), L = q.lean; return { x: T.x, y: T.y + 4.4, z: T.z, boss: 1, say: q.fly < FLIGHT.off ? 'Lift-off!' : L.st === 'warn' ? 'It is tipping! Run uphill' : 'Beat Severin', thief: 1 }; }
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = champOf(w), L = q.lean; return { x: T.x, y: T.y + 4.4, z: T.z, boss: 1, say: q.fly < FLIGHT.off ? 'Lift-off!' : L.st === 'warn' ? 'It is tipping! Run uphill' : 'Beat Severin', thief: 1 }; }
     const to = (k, say, up = 2.6) => { const I = at(w, k); return { x: I.x, y: I.y + up, z: I.z, say }; }, btn = (n, say) => { const b = q.buttons[n]; return { x: b.x, y: b.y + 2.8, z: b.z, say, speaker: 1 }; }, on = q.hold > .1 && q.n < 3;
     if (q.n > 2) { const s = `Board the rocket: ${ceil(q.count)}`; return q.at < P('h1') ? to('h1', s) : to(PATH[min(q.at, P('h3')) + 1], s); }
     if (on) return btn(q.n, 'Stay on it until the ring is full');
@@ -119,14 +119,14 @@ export const USA = {
     for (const b of q.pads) if (q.n >= b.need && q.leg < 4 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;
     if (q.leg < 4) { this.press(w, q, p, stood, ev); this.steam(w, q, p, ev); this.clock(w, q, ev); } else this.flight(w, q, p, ev);
     /* off the tower or the rocket is a fall, even with something below: nobody should have to walk the whole way again */
-    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : q.n === 3 ? 23 : K === 'a3' || K === 'gan' ? 12.6 : K === 'base' ? 11 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : q.n === 3 ? 23 : K === 'a3' || K === 'gan' ? 12.6 : K === 'base' ? 11 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* Stand on the button of the moment until its ring is full. */
   press(w, q, p, stood, ev) {
     const b = q.buttons[q.n]; if (p.dmg > q.dmg + .01) q.sore = BUTTON.hurt; q.dmg = p.dmg; if (q.sore > 0) q.sore -= DT; if (!b || q.wait > 0) { q.hold = 0; return; } const on = stood && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < BUTTON.r, was = q.hold;
     if (on && !(q.sore > 0)) q.hold += DT; else if (!on) q.hold = max(0, q.hold - DT * .7); b.k = min(1, q.hold / BUTTON.hold[q.n]); if (on && !was) ev('press', { x: b.x, y: b.y, z: b.z }); if (on && floor(was * 3) !== floor(q.hold * 3)) ev('fill', { x: b.x, y: b.y, z: b.z, k: b.k }); if (b.k < 1) return;
-    b.on = 1; const n = q.n++; q.leg = q.n; q.hold = 0; ev('button', { x: b.x, y: b.y, z: b.z, n }); if (n === 0) { q.ride.st = 'land'; q.ride.t = 0; const I = at(w, 'ride'); [I.x, I.y, I.z] = [I.a[0], I.a[1] + 40, I.a[2]]; I.state = 'safe'; ev('incoming', { x: I.a[0], y: I.a[1], z: I.a[2] }); q.check = ISLE.pad; } if (n === 1) at(w, 'gate').state = 'gone'; if (n === 2) { q.count = COUNT.from; q.check = ISLE.gan; } if (!p.blade) this.arm(p); else p.uses = 14;
+    b.on = 1; const n = q.n++; q.leg = q.n; q.hold = 0; ev('button', { x: b.x, y: b.y, z: b.z, n }); if (n === 0) { q.ride.st = 'land'; q.ride.t = 0; const I = at(w, 'ride'); [I.x, I.y, I.z] = [I.a[0], I.a[1] + 40, I.a[2]]; I.state = 'safe'; ev('incoming', { x: I.a[0], y: I.a[1], z: I.a[2] }); q.check = ISLE.pad; } if (n === 1) at(w, 'gate').state = 'gone'; if (n === 2) { q.count = COUNT.from; q.check = ISLE.gan; } this.arm(p);
   },
   /* The countdown. The steps to the rocket swing away one by one; at zero the launch is put off and you start it again. */
   clock(w, q, ev) {
@@ -149,10 +149,10 @@ export const USA = {
   steam(w, q, p, ev) {
     for (const j of JETS) { const s = steamAt(q.beat, j.n), near = p.st !== 'dead' && hypot(p.x - j.x, p.z - j.z) < 9 && abs(p.y - j.y) < 4; if (s === 1 && !j.on && near) ev('steam', { x: j.x, y: j.y, z: j.z }); j.on = s === 1; if (s < 1) continue; for (const f of w.f) { const dx = f.x - j.x, dz = f.z - j.z; if (f.st !== 'dead' && hypot(dx, dz) < STEAM.r + .15 && f.y - j.y < 2.6 && f.y - j.y > -.5) trapHit(w, f, STEAM.hit, hypot(dx, dz) > .15 ? atan2(dx, dz) : f.yaw + PI, 'fire'); } }
   },
-  liftOff(w, q, ev) { q.leg = 4; q.fly = 0; q.count = 0; for (const f of w.f) if (f.id && !f.champ) { f.lives = 0; f.st = 'dead'; } for (const I of w.isles) if (I.key !== 'top') I.state = 'gone'; w.items = w.items.filter(i => i.y > TOP - 2); ev('liftoff', { x: HUB[0], y: TOP, z: HUB[1] }); ev('champion', { id: w.f.length - 1 }); },
+  liftOff(w, q, ev) { q.leg = 4; q.fly = 0; q.count = 0; for (const f of w.f) if (f.team && !f.champ) { f.lives = 0; f.st = 'dead'; } for (const I of w.isles) if (I.key !== 'top') I.state = 'gone'; w.items = w.items.filter(i => i.y > TOP - 2); ev('liftoff', { x: HUB[0], y: TOP, z: HUB[1] }); ev('champion', { id: champOf(w).id }); },
   /* The last fight: the rocket climbs until the sky is black. It tips now and then; among the stars you jump higher and rocks come down. */
   flight(w, q, p, ev) {
-    const c = w.f.at(-1), F = FLIGHT, L = q.lean, fast = c.lives < 2 ? F.fast : 1; q.fly += DT; if (q.fly > F.off) q.high = min(1, q.high + DT / F.rise * fast); if (w.over) return; const all = [p, c].filter(f => f.st !== 'dead');
+    const c = champOf(w), F = FLIGHT, L = q.lean, fast = c.lives < 2 ? F.fast : 1; q.fly += DT; if (q.fly > F.off) q.high = min(1, q.high + DT / F.rise * fast); if (w.over) return; const all = [p, c].filter(f => f.st !== 'dead');
     L.t -= DT; if (L.st === 'off') { if (L.t <= 0) { L.st = 'warn'; L.t = F.lean.warn; L.a = floor(w.rng() * 8) * PI / 4; ev('tip', { a: L.a }); } } else if (L.st === 'warn') { if (L.t <= 0) { L.st = 'on'; L.t = F.lean.hold; ev('lean', { a: L.a }); } } else { const k = min(1, L.t / .3, (F.lean.hold - L.t) / .3 + .1); for (const f of all) if (f.st !== 'guard' && !f.flyT) { const v = (f.grounded ? F.lean.push : F.lean.air) * k * DT; f.x += sin(L.a) * v; f.z += cos(L.a) * v; } if (L.t <= 0) { L.st = 'off'; L.t = F.lean.every - F.lean.warn - F.lean.hold; } }
     if (q.high < F.stars) return; if (!q.space) { q.space = 1; ev('space', {}); } for (const f of all) if (!f.grounded && f.st === 'free' && !f.glide) f.vy += w.tune.gravity * F.light * DT;
     if (p.st !== 'dead' && (q.rockT -= DT) <= 0) { q.rockT = ROCK.every; for (const f of all) { let x = f.x - HUB[0], z = f.z - HUB[1]; if (f.id) { const a = w.rng() * 6.3; x += sin(a) * 2.6; z += cos(a) * 2.6; } const d = hypot(x, z) || 1, k = min(1, (R - 1.6) / d); q.rocks.push({ id: q.rockN++, x: HUB[0] + x * k, y: TOP, z: HUB[1] + z * k, t: 0 }); } ev('rock', { x: p.x, y: TOP, z: p.z }); }

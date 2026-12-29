@@ -1,0 +1,16 @@
+// The opening fall with two phones in one arena: node tests/drop-online.mjs local [pictures folder] (needs dist-online built)
+import { createRequire } from 'module'; import fs from 'fs'; import { serve } from '../server/local.mjs'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
+let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n, x); }, wait = ms => new Promise(r => setTimeout(r, ms)), out = process.argv[3];
+const own = /^http/.test(process.argv[2] || '') ? null : await serve({ root: 'dist-online', delay: 35, shake: 10 }), base = own ? 'http://localhost:' + own.port : process.argv[2]; if (out) fs.mkdirSync(out, { recursive: true });
+const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] }), errs = [];
+const phone = async (n, url, set) => { const c = await br.newContext({ viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), p = await c.newPage(); p.on('pageerror', e => errs.push(n + ': ' + e.message)); p.on('console', m => m.type() === 'error' && errs.push(n + ': ' + m.text())); await c.addInitScript(([k, v]) => localStorage.setItem(k, v), ['brawler-v5', JSON.stringify({ t: {}, p: { ...set, made: 1, learned: true, offered: true, chosen: true } })]); await p.goto(url); await p.waitForFunction('window.ready', null, { timeout: 40000 }); return p; };
+const shot = (p, n) => out && p.screenshot({ path: out + '/' + n + '.png' });
+try {
+  const a = await phone('first', base + '/#lazy', { look: 'sable', flag: 'ng' }); await a.evaluate(() => { G.sky = true; document.querySelector('#roomsB').click(); }); await a.waitForFunction(() => G.net?.room, null, { timeout: 8000 }); const code = await a.evaluate(() => G.room.code);
+  const b = await phone('second', `${base}/?room=${code}#lazy`, { look: 'rook', flag: 'us' }); await b.evaluate(() => { G.sky = true; document.querySelector('#go').click(); });
+  await Promise.all([a, b].map(p => p.waitForFunction(() => G.mode === 'play' && G.falling.on, null, { timeout: 40000 }))); ok('both fall out of the sky together', true);
+  const A = own.arenas.get(code), at = () => [0, 3].map(i => [A.w.f[i].x, A.w.f[i].z]), s0 = at(); await a.evaluate(() => { G.keys.ArrowUp = 1; }); await wait(1800); await shot(a, 'drop-first'); ok('nobody moves on the way down', A.hold > 0 && A.w.t === 0 && JSON.stringify(at()) === JSON.stringify(s0), A.hold.toFixed(2) + ' s to go');
+  const land = await a.evaluate(() => [G.world.f[0].x, G.world.f[0].z]); ok('you land where the server says', Math.hypot(land[0] - s0[0][0], land[1] - s0[0][1]) < .01);
+  await Promise.all([a, b].map(p => p.waitForFunction(() => !G.falling.on && G.net.pub, null, { timeout: 30000 }))); await wait(900); ok('then the fight starts, and you can move', A.w.t > 0 && Math.hypot(at()[0][0] - s0[0][0], at()[0][1] - s0[0][1]) > .3); ok('no errors', !errs.length, errs.join());
+} catch (e) { ok('ran to the end', false, e.message.split('\n')[0]); }
+await br.close(); own?.stop(); process.exit(bad ? 1 : 0);

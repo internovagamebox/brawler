@@ -1,6 +1,7 @@
 // How Japan looks and sounds: tower blocks floating over a neon city at night. Blossom garden, rooftops, the express line, the neon alleys, the night train, lit signs and the tower. Sizes and rules come from japan.js; this file only shows them.
 import * as THREE from 'three';
 import * as J from './japan.js';
+import { champOf } from './sim.js';
 import { circle, crag, merge, ownArt, ownPictures, toonMat, turf } from './stage.js';
 import { image } from './packs.js';
 import { GOLD, Show, at, ball, box, cyl, fuse, paint, rnd, tor } from './carnival.js';
@@ -107,7 +108,7 @@ export class Neon extends Show {
     if (k > .01) { const out = 1.6 * k * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out; } if (m > .01) { camP.y += 4.6 * m * dt * 9 / (1 + dt * 9); lookP.y += (v.y + .6 - lookP.y) * m * .8; camP.x -= dx * .22 * m * dt * 13 / (1 + dt * 13); camP.z -= dz * .22 * m * dt * 13 / (1 + dt * 13); }
   }
   stageTick(dt, clock, w, cam) {
-    const q = w.quest, calm = this.calm, { fx } = this, p = w.f[0], c = w.f.at(-1), K = this.mtx ||= new THREE.Object3D(), e = q.ex, A = w.isles;
+    const q = w.quest, calm = this.calm, { fx } = this, p = w.f[0], c = champOf(w), K = this.mtx ||= new THREE.Object3D(), e = q.ex, A = w.isles;
     this.cars.forEach((m, n) => { const i = A[J.ISLE['car' + n]]; m.visible = q.train.st !== 'none'; m.position.set(i.x, i.y + (q.train.st === 'go' && !calm ? sin(clock * 9 + n) * .012 : 0), i.z); });
     this.expr.visible = e.st === 'go'; if (e.st === 'go') { this.expr.position.set(e.x, VIADUCT.y + .1, VIADUCT.z); this.expr.rotation.y = e.dir > 0 ? 0 : PI; } this.lane.visible = e.st !== 'off'; this.reds.material.opacity = e.st === 'off' ? .22 : calm ? 1 : .55 + .45 * sin(clock * PI * 3); this.lane.material.opacity = calm ? .36 : .24 + .16 * sin(clock * PI * 3);
     const l = A[J.ISLE.lift]; this.gond.position.y = l.y; for (const r of this.rope) { const y = l.y + 1.05, h = TOP - .6 - y; r.position.y = y + h / 2; r.scale.y = h; }

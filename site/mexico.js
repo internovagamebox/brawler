@@ -1,7 +1,7 @@
 // Mexico, the third World Tour stage: the rules only. No drawing, no sound, no browser calls. fiesta.js draws it.
 // Three times over: break the piñata, take the key that falls out, carry it to the next lock. Get knocked off your feet and you drop it. The third lock rings the bell and wakes the champion.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -107,16 +107,16 @@ export const MEXICO = {
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.pinatas(w, q, p, ev); this.keys(w, q, p, ev); this.bulls(w, q, p, stood && here, ev); this.potfall(w, q, p, stood && here, ev); this.fountains(w, q, ev);
     /* off the clock yard or the tower is a fall, even with a roof below: nobody should have to walk the whole way again */
-    const line = q.leg > 3 ? TOP - 5 : q.n > 1 && q.check === ISLE.court ? at(w, 'court').y - 8 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const line = q.leg > 3 ? TOP - 5 : q.n > 1 && q.check === ISLE.court ? at(w, 'court').y - 8 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* A piñata swings on its rope, low then high. */
   hang(w, g) { const A = pinAt(w, g.n), T = PIN.low + PIN.high, u = g.t % T, k = u < PIN.low ? max(0, 1 - u / .5) * (g.t > PIN.low ? 1 : 0) : min(1, (u - PIN.low) / .5), s = k * k * (3 - 2 * k); g.x = A.x + sin(g.t * 1.3) * 1.1; g.z = A.z + cos(g.t * .9) * .8; g.y = A.y + PIN.at + (PIN.up - PIN.at) * s; g.high = s; },
   pinatas(w, q, p, ev) {
     const g = q.pins[q.n]; if (!g || q.key || w.over) return; g.t += DT; g.hit = max(0, g.hit - DT * 3); this.hang(w, g); const swing = ['attack', 'dive'].includes(p.st); if (!p.armed || !swing) p.rang = 0; const d = hypot(g.x - p.x, g.z - p.z), to = atan2(g.x - p.x, g.z - p.z); if (!swing || d > PIN.reach + .4) return;
-    if (!p.armed) { if (!w.f.some(e => e.id && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } // with nobody else close, a swing turns to the piñata
+    if (!p.armed) { if (!w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } // with nobody else close, a swing turns to the piñata
     if (p.rang || d > PIN.reach || abs(p.y + 1.1 - g.y) > 1.4 || d > .5 && cos(p.yaw - to) < .2) return; p.rang = 1; g.left -= p.kind === 'light' ? 1 : 2; g.hit = 1; if (g.left > 0) { ev('pin', { n: g.n, x: g.x, y: g.y, z: g.z, left: g.left }); return; }
-    g.left = 0; const A = pinAt(w, g.n); ev('pinBreak', { n: g.n, x: g.x, y: g.y, z: g.z }); q.key = { by: -1, home: 1, t: 0, x: A.x, y: A.y, z: A.z, from: [g.x, g.y, g.z] }; q.item('power', ['quick', 'repair', 'shield'][g.n], A.x - 2.6, A.y, A.z - 1.4); if (!p.blade) this.arm(p); else p.uses = 14;
+    g.left = 0; const A = pinAt(w, g.n); ev('pinBreak', { n: g.n, x: g.x, y: g.y, z: g.z }); q.key = { by: -1, home: 1, t: 0, x: A.x, y: A.y, z: A.z, from: [g.x, g.y, g.z] }; q.item('power', ['quick', 'repair', 'shield'][g.n], A.x - 2.6, A.y, A.z - 1.4); this.arm(p);
   },
   /* The key: in somebody's hands, or lying where it fell. */
   keys(w, q, p, ev) {
@@ -132,7 +132,7 @@ export const MEXICO = {
   },
   unlock(w, q, p, L, ev) {
     const n = q.n++; q.key = null; q.leg = q.n > 2 ? 4 : q.n; ev('unlock', { n, ...L }); if (!n) { at(w, 'gate').state = 'gone'; q.check = ISLE.town; } for (const e of w.f) if (e.id && e.post === ISLE[HOMES[n]]) e.lives = min(e.lives, 1);
-    if (q.n === 1) { q.bullT = .5; return; } q.check = ISLE[n === 1 ? 'court' : 'top']; if (n === 2) { q.bullT = 6; for (const k of ['l5', 'l6']) at(w, k).state = 'gone'; /* the last two ledges drop away, so nobody can stand below the edge and hide */ ev('bell', L); ev('champion', { id: w.f.length - 1 }); }
+    if (q.n === 1) { q.bullT = .5; return; } q.check = ISLE[n === 1 ? 'court' : 'top']; if (n === 2) { q.bullT = 6; for (const k of ['l5', 'l6']) at(w, k).state = 'gone'; /* the last two ledges drop away, so nobody can stand below the edge and hide */ ev('bell', L); ev('champion', { id: champOf(w).id }); }
   },
   /* The paper bull. Garden and clock yard while you are busy there, and the top of the tower in the last fight. */
   bulls(w, q, p, here, ev) {

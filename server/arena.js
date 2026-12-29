@@ -2,8 +2,8 @@
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import * as S from '../site/sim.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
-export const RULE = { players: 2, count: 4, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, bot: 'normal' };
-/* players: real people in one arena. count: seconds before the fight. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. */
+export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, bot: 'normal' };
+/* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. */
 const { min, max, ceil } = Math, LOOK = /^(@[a-z0-9-]{1,59}|[a-z]{2,12})$/, MAPS = ['arena', 'arena', 'tower'], CAST = ['tarn', 'sable', 'rook', 'juno'];
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
@@ -40,7 +40,7 @@ export class Arena {
     this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[(i * 7 + (i / 3 | 0) * 3) % 4], crew = [];
     for (let t = 0; t < 8; t++) for (let k = 0; k < 3; k++) { const p = k ? null : P[t], i = crew.length; crew.push({ team: t, flag: p ? p.flag : 'bot', bot: p ? null : RULE.bot, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: 1 } : {}) }); if (p) p.seat = i; }
     const w = this.w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1]) this.neighbours(w, 0, 1);
-    Object.assign(this, { crew, T: new Table(), pub: w.f.map(() => new Int32Array(PUBLIC.length)), known: new Map(), tick: 0, evs: [], past: [], lag: new Map() });
+    Object.assign(this, { crew, hold: RULE.drop, T: new Table(), pub: w.f.map(() => new Int32Array(PUBLIC.length)), known: new Map(), tick: 0, evs: [], past: [], lag: new Map() });
     for (const p of P) Object.assign(p, { own: new Int32Array(OWN.length), queue: [], held: null, last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
     w.seenAt = (f, e) => { const l = this.lag.get(f.id); return l ? this.past[(this.tick - l + RULE.back + 1) % (RULE.back + 1)]?.[e.id] || e : e; };
     for (const p of this.here) this.send(p.conn, this.go(p));
@@ -50,7 +50,7 @@ export class Arena {
     const of = t => w.f.filter(f => f.team === t), mid = t => of(t)[0], me = mid(a), d = t => Math.hypot(mid(t).x - me.x, mid(t).z - me.z, (mid(t).y - me.y) * 3); let best = b; for (let t = 0; t < 8; t++) if (t !== a && d(t) < d(best)) best = t; if (best === b) return;
     of(b).forEach((f, i) => { const o = of(best)[i]; for (const k of ['x', 'y', 'z', 'yaw']) [f[k], o[k]] = [o[k], f[k]]; }); [w.home[b], w.home[best]] = [w.home[best], w.home[b]];
   }
-  go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', you: p.seat, crew: this.crew }); }
+  go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', you: p.seat, crew: this.crew, fall: this.hold, at: this.w.f.map(f => [f.x, f.y, f.z, f.yaw].map(v => Math.round(v * 1000) / 1000)) }); }
   /* The next thing this player's thumbs did. A late one repeats the last; when they pile up, two are joined so nobody falls behind. */
   input(p) {
     const Q = p.queue; p.low = min(p.low, Q.length); if (++p.lowT > 90) { if (p.low > 2 && Q.length > 1) this.join(Q); p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
@@ -83,6 +83,7 @@ export class Arena {
     const P = this.here;
     if (this.phase === 'wait') { this.idle += dt; if (P.length === RULE.players && P.every(p => p.ready === this.n)) { this.phase = 'count'; this.left = RULE.count; this.idle = 0; this.tell(); } else if (this.idle > RULE.wait) for (const p of P) this.close(p.conn, 'idle'); }
     else if (this.phase === 'count') { const was = ceil(this.left); this.left -= dt; if (this.left <= 0) this.begin(); else if (ceil(this.left) !== was) this.tell(); }
+    else if (this.phase === 'fight' && this.hold > 0) this.hold -= dt;
     else if (this.phase === 'fight') {
       this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) this.over = 1; }
       if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again)) { // on to the next arena

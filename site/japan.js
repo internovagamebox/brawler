@@ -1,7 +1,7 @@
 // Japan, a World Tour stage: the rules only. No drawing, no sound, no browser calls. neon.js draws it.
 // A thief has the medal. Chase them over the rooftops and the express line, corner them in the neon alleys, catch them on the train, follow them up the tower. On its roof waits Oyama, the thief's master.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -94,7 +94,7 @@ export const JAPAN = {
   blocked(w, x, z, y, pad = -.5) { return w.isles.some(h => h.house && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > pad); },
   /* The marker stays on the thief. After a catch it shows the way out, then the train. */
   target(w) {
-    const q = w.quest, p = w.f[0], c = w.f.at(-1), r = q.run, tr = q.train, on = (say, o) => ({ x: c.x, y: c.y + 2.7, z: c.z, say, thief: 1, ...o }), to = (k, say) => { const I = at(w, k); return { x: I.x, y: I.y + 2.6, z: I.z, say }; }; if (q.leg > 3) return on('Beat Oyama');
+    const q = w.quest, p = w.f[0], c = champOf(w), r = q.run, tr = q.train, on = (say, o) => ({ x: c.x, y: c.y + 2.7, z: c.z, say, thief: 1, ...o }), to = (k, say) => { const I = at(w, k); return { x: I.x, y: I.y + 2.6, z: I.z, say }; }; if (q.leg > 3) return on('Beat Oyama');
     if (p.ride && tr.st === 'go') { const b = TRAIN.boards.find(b => b[0] < p.x - .3 && p.x - b[0] < 8); if (b) return on(b[1] === 'low' ? 'Low sign: jump!' : 'High sign: stay down!'); }
     if (r.st === 'end' && hypot(c.x - p.x, c.z - p.z) < 12 && abs(c.y - p.y) < 3) return on('Cornered! Hit the thief', { key: 1 });
     if (!q.n) return on(q.ex.st !== 'off' && abs(p.z - VIADUCT.z) < 9 ? 'Express train! Wait for it to pass' : q.at >= 5 ? 'Corner the thief in the alleys' : 'Chase the thief');
@@ -106,21 +106,21 @@ export const JAPAN = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .3;
     if (stood) {
       const key = here.house ? 'town' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
-      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; const c = w.f.at(-1); if (c.y < TOP - .5 || c.st === 'leap') { const T = at(w, 'top'); Object.assign(c, { x: T.x, y: TOP, z: T.z, st: 'free', flyT: 0, vx: 0, vz: 0, vy: 0, grounded: true }); } this.master(w, c); c.inv = .3; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: c.id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
+      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; const c = champOf(w); if (c.y < TOP - .5 || c.st === 'leap') { const T = at(w, 'top'); Object.assign(c, { x: T.x, y: TOP, z: T.z, st: 'free', flyT: 0, vx: 0, vz: 0, vy: 0, grounded: true }); } this.master(w, c); c.inv = .3; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: c.id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     if (q.leg < 4 && !w.over) this.thief(w, q, p, ev); this.bang(w, q, p, ev); this.express(w, q, p, ev);
-    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'r2' ? 12 : K === 'stop' || K === 'station' ? 5.4 : -99, champ = w.f.at(-1); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
-    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'r2' ? 12 : K === 'stop' || K === 'station' ? 5.4 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
+    if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   /* The thief hands the medal over and is gone: from here the same place in the list is Oyama's, fresh and unhurt. */
-  master(w, c) { const m = RIVALS.at(-1).master; Object.assign(c, { boss: m.boss, bot: m.bot, tough: m.tough * BOSS[m.boss].tough, zeal: m.zeal, weapon: 'none', uses: 0, move: null, dmg: 0, gauge: 0, guard: 100, hurtT: 0, shrug: 0 }); },
+  master(w, c) { const m = RIVALS.at(-1).master; Object.assign(c, { boss: m.boss, bot: this.hard ? 'hard' : m.bot, tough: m.tough * BOSS[m.boss].tough, zeal: m.zeal, weapon: 'none', uses: 0, move: null, dmg: 0, gauge: 0, guard: 100, hurtT: 0, shrug: 0 }); },
   spotOf(w, n) { if (n.k) { const I = at(w, n.k); return [I.x + n.dx, I.y, I.z + n.dz]; } const [x, z] = cell(...(n.c || n.hop)); return [x, TOWN.y, z]; },
   leapTo(w, c, x, y, z, slow = 1) { const G = w.tune.gravity, d = hypot(x - c.x, z - c.z), T = max(.75, min(2.1, d / THIEF.leap * slow, 2.1)); Object.assign(c, { st: 'leap', t: 0, flyT: T + .1, thru: 1, move: null, grounded: false, vx: (x - c.x) / T, vz: (z - c.z) / T, vy: G * T / 2 + (y - c.y) / T, yaw: atan2(x - c.x, z - c.z), ride: 0, dmg: q0(w) ? c.dmg : 0 }); c.y += .01; },
   /* The chase. You can only hit them where they can be caught: in the alleys, on the train, at the stop, and up the tower. */
   thief(w, q, p, ev) {
-    const c = w.f.at(-1), r = q.run, W = WAYS[r.way], n = W[r.i], d = hypot(p.x - c.x, p.z - c.z), near = p.st !== 'dead' && d < THIEF.near && abs(p.y - c.y) < 5; r.t += DT; c.lives = max(c.lives, 2);
+    const c = champOf(w), r = q.run, W = WAYS[r.way], n = W[r.i], d = hypot(p.x - c.x, p.z - c.z), near = p.st !== 'dead' && d < THIEF.near && abs(p.y - c.y) < 5; r.t += DT; c.lives = max(c.lives, 2);
     const fair = r.way === 2 || r.way === 1 && r.i > 0 || inTown(c) && c.grounded; if (!fair || r.safe > 0) c.inv = max(c.inv, .06); if (r.safe > 0) r.safe -= DT;
     if (fair && !(r.safe > 0) && c.hurtT > 0 && c.hurtBy === 0) { this.caught(w, q, c, r, ev); return; }
     if (c.y < -9 || c.st === 'dead') { const [x, y, z] = this.spotOf(w, n); Object.assign(c, { x, y, z, st: 'free', grounded: true, flyT: 0, vx: 0, vy: 0, vz: 0, dmg: 0, inv: .5 }); r.st = 'stand'; r.t = 0; }
@@ -141,10 +141,10 @@ export const JAPAN = {
     if (r.way === 2) { const up = min(r.i + 1, WAYS[2].length - 1), [x, y, z] = this.spotOf(w, WAYS[2][up]); c.dmg = min(60, c.dmg); r.i = up; r.st = 'air'; r.t = 0; this.leapTo(w, c, x, y, z); return; } // up the tower they always get away, to their master on the roof
     c.dmg = 0; q.n++; q.leg = q.n; r.way = q.n; r.i = 0; r.st = 'air'; r.t = 0; for (const e of w.f) if (e.id && !e.champ && e.post === ISLE[q.n === 1 ? 'town' : 'station']) e.lives = min(e.lives, 1);
     if (q.n === 1) { q.train.st = 'come'; q.train.t = -1; } else for (const k of SIGNS) at(w, k).state = 'safe';
-    const [x, y, z] = this.spotOf(w, WAYS[q.n][0]); this.leapTo(w, c, x, y, z, .8); if (!w.f[0].blade) this.arm(w.f[0]); else w.f[0].uses = 14;
+    const [x, y, z] = this.spotOf(w, WAYS[q.n][0]); this.leapTo(w, c, x, y, z, .8); this.arm(w.f[0]);
   },
   bang(w, q, p, ev) {
-    if (q.leg > 3 && !w.over && p.st !== 'dead' && w.f.at(-1).st !== 'dead' && (q.bangT -= DT) < 0) { q.bangT = 6.5; const a = w.rng() * 6.28; for (let i = 0; i < 3; i++) { const T = at(w, 'top'), x = max(T.x - 7, min(T.x + 7, p.x + sin(a + i * 2.09) * 2)), z = max(T.z - 7, min(T.z + 7, p.z + cos(a + i * 2.09) * 2)); q.bangs.push({ x, y: TOP, z, t: -i * .14 }); } ev('drop', { x: p.x, y: TOP, z: p.z }); }
+    if (q.leg > 3 && !w.over && p.st !== 'dead' && champOf(w).st !== 'dead' && (q.bangT -= DT) < 0) { q.bangT = 6.5; const a = w.rng() * 6.28; for (let i = 0; i < 3; i++) { const T = at(w, 'top'), x = max(T.x - 7, min(T.x + 7, p.x + sin(a + i * 2.09) * 2)), z = max(T.z - 7, min(T.z + 7, p.z + cos(a + i * 2.09) * 2)); q.bangs.push({ x, y: TOP, z, t: -i * .14 }); } ev('drop', { x: p.x, y: TOP, z: p.z }); }
     for (const b of q.bangs) { b.t += DT; if (b.t < POP.fuse || b.done) continue; b.done = 1; ev('pop', { x: b.x, y: b.y, z: b.z }); if (p.st !== 'dead' && hypot(p.x - b.x, p.z - b.z) < POP.r && p.y < b.y + POP.high && p.y > b.y - 1) trapHit(w, p, POP.hit, atan2(p.x - b.x, p.z - b.z), 'bang'); } q.bangs = q.bangs.filter(b => !b.done);
   },
   express(w, q, p, ev) {
@@ -156,7 +156,7 @@ export const JAPAN = {
   lift(w, q) { const I = at(w, 'lift'), was = I.y; q.liftT += DT; const u = .5 - .5 * cos(q.liftT / LIFT.time * 2 * PI), k = max(0, min(1, (u - .12) / .76)); I.y = LIFT.lo + (LIFT.hi - LIFT.lo) * k; for (const f of w.f) if (f.st !== 'dead' && f.grounded && abs(f.y - was) < .3 && margin(I, f.x, f.z) > -.05) f.y = I.y; },
   /* The night train: pulls in, waits for you, carries everyone on its roof, and goes back for you if you fall. */
   train(w, q, p, ev) {
-    const t = q.train, cars = [0, 1, 2].map(n => at(w, 'car' + n)); if (t.st === 'none') return; const was = t.x; t.t += DT; const c = w.f.at(-1), aboard = f => f.st !== 'dead' && f.ride;
+    const t = q.train, cars = [0, 1, 2].map(n => at(w, 'car' + n)); if (t.st === 'none') return; const was = t.x; t.t += DT; const c = champOf(w), aboard = f => f.st !== 'dead' && f.ride;
     for (const f of w.f) { if (f.st === 'dead') { f.ride = 0; continue; } if (f.grounded) { const I = isleAt(w, f.x, f.z, f.y); f.ride = I?.car !== undefined && abs(f.y - I.y) < .4 ? 1 : 0; } else if (f.y < TRAIN.y - 1.2 || f.flyT) f.ride = 0; }
     if (t.st === 'come') { const u = max(0, min(1, t.t / TRAIN.come)); t.x = TRAIN.from + (1 - u) ** 2 * 60; if (t.t > 0 && !t.said) { t.said = 1; ev('pull', { x: TRAIN.from, y: TRAIN.y, z: TRAIN.z }); } if (u >= 1) { t.st = 'wait'; t.t = 0; t.said = 0; } }
     else if (t.st === 'wait') { if (!(aboard(p) && (q.n > 1 || c.ride))) t.t = 0; if (t.t > TRAIN.wait) { t.st = 'go'; t.t = 0; t.off = 0; t.hit.clear(); ev('depart', { x: t.x, y: TRAIN.y, z: TRAIN.z }); } }

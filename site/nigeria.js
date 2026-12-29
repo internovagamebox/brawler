@@ -1,7 +1,7 @@
 // Nigeria, the second World Tour stage: the rules only. No drawing, no sound, no browser calls. party.js draws it.
 // Journey, speaker, journey, speaker, journey, speaker, champion. Hit a speaker until every light is on; stop, and the lights go out one by one.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved } from './sim.js';
+import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
@@ -93,24 +93,24 @@ export const NIGERIA = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .3; this.slabs(w, q, stood && here, ev);
     if (stood) {
       const key = here.key === 'market' && inPlaza(p.x, p.z) ? 'plaza' : here.house ? 'market' : here.key, i = (LEGS[q.leg] || []).indexOf(key), l = LEGS.findIndex(e => e.includes(key)), n = l < 0 ? -1 : LEGS[l].indexOf(key) + 1; if (key === 'park') q.pos = [0, 0]; else if (l >= 0) q.pos = n >= LEGS[l].length && l < q.n ? [l + 1, 0] : [l, n]; // where you stand on the way, in case you dropped back
-      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', { id: w.f.length - 1 }); } }
+      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', { id: champOf(w).id }); } }
       const order = ['park', 'market', 'p1', 'toll', 'sound', 'stage'], K = key === 'plaza' ? 'market' : key; if (order.indexOf(K) > order.indexOf(w.isles[q.check].key) && q.n >= [0, 0, 1, 1, 2, 3][order.indexOf(K)]) { /* never ahead of a speaker you still have to switch on */ q.check = ISLE[K]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.speakers(w, q, p, ev); this.bass(w, q, p, here, ev);
     /* leaving the stage in the last fight is a fall, even with a ledge below: otherwise the fight could never end */
-    const champ = w.f.at(-1); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < TOP - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.id) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+    const champ = champOf(w); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < TOP - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
   },
   speakers(w, q, p, ev) {
     const n = q.n; if (n > 2 || w.over) return; const S = w.isles.find(i => i.speaker === n), most = SPEAKER.lights[n], foot = S.y - S.thick, near = p.st !== 'dead' && margin(S, p.x, p.z) > -SPEAKER.reach && p.y > foot - 1 && p.y < foot + 3.4, px = max(S.x - S.hx, min(S.x + S.hx, p.x)), pz = max(S.z - S.hz, min(S.z + S.hz, p.z)), to = atan2(px - p.x, pz - p.z);
     q.idle += DT; if (q.idle > SPEAKER.wait && q.lights[n] > 0) { const was = Math.ceil(q.lights[n]); q.lights[n] = max(0, q.lights[n] - DT * SPEAKER.fade); if (Math.ceil(q.lights[n]) < was) ev('fade', { n, x: S.x, y: foot + 1.5, z: S.z }); }
     if (!p.armed || !['attack', 'dive'].includes(p.st)) p.rang = 0; if (!near || !['attack', 'dive'].includes(p.st)) return;
-    const rival = w.f.some(e => e.id && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2); if (!p.armed) { if (!rival) p.yaw = to; return; } // with nobody else close, a swing turns to the speaker
+    const rival = w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2); if (!p.armed) { if (!rival) p.yaw = to; return; } // with nobody else close, a swing turns to the speaker
     if (p.rang || cos(p.yaw - to) < .2 || p.st === 'dive' && !p.grounded) return; p.rang = 1; q.idle = 0; const k = p.kind === 'light' ? 1 : 2, was = q.lights[n]; q.lights[n] = min(most, Math.ceil(was) + k); const o = { n, x: px, y: p.y + 1.1, z: pz, lit: q.lights[n], most };
-    const throwOff = m => { for (const e of w.f) if (e.id && e.st !== 'dead' && abs(e.y - foot) < 3 && hypot(e.x - S.x, e.z - S.z) < m.r) trapHit(w, e, m.hit, atan2(e.x - S.x, e.z - S.z), 'bass'); };
+    const throwOff = m => { for (const e of w.f) if (e.team && e.st !== 'dead' && abs(e.y - foot) < 3 && hypot(e.x - S.x, e.z - S.z) < m.r) trapHit(w, e, m.hit, atan2(e.x - S.x, e.z - S.z), 'bass'); };
     if (q.lights[n] >= most) {
-      q.n++; q.leg = n + 1; q.way = 0; ev('speakerOn', { n, x: S.x, y: foot, z: S.z }); throwOff(SPEAKER.on); for (const e of w.f) if (e.id && e.post === ISLE[HOMES[n]]) e.lives = min(e.lives, 1); const [x, y, z] = [[PLAZA[0] - 2.4, MARKET.y, PLAZA[1] - 2.4], [-22, ROAD.y, ROAD.z - 4.4], [-19, 22, -23]][n]; q.item('power', n ? 'repair' : 'quick', x, y, z); if (!p.blade) this.arm(p); else p.uses = 14;
+      q.n++; q.leg = n + 1; q.way = 0; ev('speakerOn', { n, x: S.x, y: foot, z: S.z }); throwOff(SPEAKER.on); for (const e of w.f) if (e.id && e.post === ISLE[HOMES[n]]) e.lives = min(e.lives, 1); const [x, y, z] = [[PLAZA[0] - 2.4, MARKET.y, PLAZA[1] - 2.4], [-22, ROAD.y, ROAD.z - 4.4], [-19, 22, -23]][n]; q.item('power', n ? 'repair' : 'quick', x, y, z); this.arm(p);
     } else { ev('ring', o); if (floor(q.lights[n] / 4) > floor(was / 4)) { ev('thump', { n, x: S.x, y: foot, z: S.z }); throwOff(SPEAKER.thump); } }
   },
   /* The buses. Anyone in the way is knocked aside; anyone on the roof goes along. */

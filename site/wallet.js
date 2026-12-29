@@ -8,6 +8,9 @@ export const ITEMS = { // [TEST] prices are first guesses
   sable: { name: 'Sable', hero: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
   rook: { name: 'Rook', hero: 1, price: 900, about: 'Hooded and masked. Wins by shaking the ground.' },
   juno: { name: 'Juno', hero: 1, price: 900, about: 'Brawler with one big shoulder guard. Wins with a star jump.' },
+  sword: { name: 'Sword', arm: 1, price: 300, about: 'Quick and wide. Starts every stop in your hand. World Tour only: it wears out, and comes back when you lose a heart.' },
+  hammer: { name: 'Hammer', arm: 1, price: 400, about: 'Slow and heavy, and sends rivals furthest. World Tour only: it wears out, and comes back when you lose a heart.' },
+  gun: { name: 'Stun gun', arm: 1, price: 500, about: 'Fires a short laser that stops rivals in their tracks. World Tour only: it wears out, and comes back when you lose a heart.' },
   laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
@@ -22,9 +25,9 @@ export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(K
 const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
 export class Wallet {
   constructor(store = onPhone, now = Date.now) {
-    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.saved = true;
+    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.saved = true;
   }
-  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, fits: this.fits, arm: this.arm, tour: this.tour }) !== false; }
+  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
   get bought() { return this.sum('bought'); }
