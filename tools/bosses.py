@@ -145,37 +145,52 @@ def freya():
     for y, z, r in ((1.56, -.244, .047), (1.26, -.267, .041), (.915, -.262, .033)): h.add('gold', lambda p, y=y, z=z, r=r: np.maximum(np.hypot(p[:, 0], p[:, 2] - z) - r, np.abs(p[:, 1] - y) - .014), (-.07, y - .03, z - .07), (.07, y + .03, z + .07), 120, ch, .005, False)
     h.lock('hair', ch[-1], [(0, .90, -.264), (0, .82, -.272), (0, .70, -.250)], .036, .026, ('v', 0, 0, -1), 5, 6, raw=True); return h
 
-# ---------- Oyama, Japan: the sumo in black armour [owner's picture: horned helmet, purple mask, laced plates, a rope belt] ----------
-def oyama():
-    h = Boss('oyama', False, dict(ua=(1.62, 1.62, 1.), fa=(1.55, 1.55, 1.), ha=(1.40, 1.40, 1.18), chest=(1.30, 1.22, 1.), spine=(1.18, 1.16, 1.), hips=(1.20, 1.14, 1.), th=(1.52, 1.46, 1.), sh=(1.36, 1.36, 1.), ft=(1.24, 1.16, 1.), neck=(1.9, 1.8, 1.)), .120, .062, (0, -.075, .035)); F = False
-    trousers = lambda p: smax(su(.05, leg(p, .006, .4), cone(mir(p), V(.10, .90, -.004), V(.128, .54, .0), .112, .096)), np.maximum(p[:, 1] - 1.0, .40 - p[:, 1]), .01); base(h, trousers=trousers)
-    belly = lambda p: su(.09, torso(p, F, .010), ell(p, V(0, 1.120, .055), (.262, .215, .240)), ell(p, V(0, 1.325, .006), (.226, .160, .142)), cone(mir(p), V(.02, 1.53, -.02), V(.19, 1.43, -.01), .060, .062))
-    def lames(e=.0, step=.080):  # rows of laced plates, each lapping the one below
-        def f(p): u = ((p[:, 1] - .955) / step) % 1; return belly(p) - .015 - e - .018 * (1 - u)
-        return f
-    B, HB = (-.36, .86, -.30), (.36, 1.64, .37); row = lames(); cut = lambda p: np.maximum(np.maximum(.955 - p[:, 1], p[:, 1] - 1.445 + 1.1 * np.clip(.10 - np.abs(p[:, 0]), 0, 1) * (p[:, 2] > 0) * .55), -cone(mir(p), SH + V(.015, -.005, 0), SH + V(.09, -.03, 0), .078, .092))
-    h.add('metal', lambda p: smax(row(p), cut(p), .008), B, HB, 4600, TOR, .0050); h.add('cloth', lambda p: smax(belly(p), p[:, 1] - 1.580, .012), B, HB, 800, TOR + ['neck'], .008)
-    for i in range(1, 7):  # the seams between rows, then the gold lacing
-        y = .955 + i * .080 - .003; k = np.interp(y, [1.12, 1.45], [1, .72]); h.ink('metal', lambda p: smax(row(p), cut(p), .008), [(np.sin(a) * .31 * k, y, np.cos(a) * .325 * k) for a in np.linspace(-1.35, 1.35, 13)], .0060, TOR, False)
+# ---------- Oyama, Japan: the samurai in black armour [owner's picture: horned helmet, purple mask, laced plates, a rope belt] ----------
+def oyama():  # [owner, Dec 29, 2026: taller, "a muscular but athletic frame, like modern Street Fighter characters": the big belly went]
+    h = Boss('oyama', False, dict(ua=(1.56, 1.56, 1.), fa=(1.42, 1.42, 1.), ha=(1.34, 1.34, 1.14), chest=(1.36, 1.24, 1.), spine=(1.12, 1.08, 1.), hips=(1.06, 1.04, 1.), th=(1.24, 1.22, 1.10), sh=(1.16, 1.16, 1.10), ft=(1.18, 1.12, 1.), neck=(1.62, 1.5, 1.)), .092, .022, (0, -.040, .020), .085); F = False
+    def legs(p):  # strong thighs under close-cut cloth
+        q = mir(p); d = leg(p, .0, 0.); d = su(.03, d, ell(q, V(.122, .720, .040), (.056, .150, .054)), ell(q, V(.085, .620, .032), (.038, .062, .044)), ell(q, V(.150, .700, .0), (.042, .150, .058)), ell(q, V(.100, .74, -.050), (.056, .14, .048))); return smax(smax(d + .030 * np.clip((.56 - p[:, 1]) / .10, 0, 1), p[:, 1] - 1.0, .01), .44 - p[:, 1], .01)
+    base(h, trousers=legs)
+    def body(p):  # the V: great shoulders and chest, wide back, six ridges, a narrow waist
+        q = mir(p); d = torso(p, F, .0)
+        d = su(.018, d, ell(q, V(.082, 1.350, .064), (.092, .066, .050)), cone(q, V(.156, 1.325, -.044), V(.098, 1.130, -.028), .062, .028), cone(q, V(.026, 1.560, -.030), V(.186, 1.440, -.018), .038, .052), cone(q, V(.100, 1.36, -.085), V(.050, 1.20, -.078), .046, .028))
+        for yy in (1.232, 1.178, 1.124): d = su(.012, d, ell(q, V(.034, yy, .068), (.034, .026, .030)))
+        return su(.012, d, ell(q, V(.092, 1.09, .046), (.026, .070, .034)))
+    B, HB = (-.32, .86, -.24), (.32, 1.64, .26); pec = lambda p: 1.292 - .30 * np.clip(.030 - np.abs(p[:, 0]), 0, 1) + .55 * np.clip(np.abs(p[:, 0]) - .115, 0, 1); hole = lambda p: -cone(mir(p), SH + V(.012, -.005, 0), SH + V(.09, -.03, 0), .070, .084)
+    h.add('cloth', lambda p: smax(smax(body(p), 1.36 - p[:, 1], .01), p[:, 1] - 1.60, .012), B, HB, 700, ['chest', 'neck', 'spine'], .006)
+    # [owner: "fully covered in his armour"] a throat guard of three lapped rings, up under the mask
+    def gorget(p): u = ((p[:, 1] - 1.425) / .045) % 1; return smax(neck(p, F) - .022 - .010 * (1 - u) - .10 * np.clip(1.47 - p[:, 1], 0, 1), np.maximum(1.425 - p[:, 1], p[:, 1] - 1.560), .005)
+    h.add('metal', gorget, (-.16, 1.40, -.17), (.16, 1.60, .15), 900, ['neck', 'chest'], .0050)
+    # the belly plates: narrow laced rows that follow the muscle, each lapping the one below
+    def row(p): u = ((p[:, 1] - .955) / .056) % 1; return body(p) - .008 - .013 * (1 - u) + .006 * np.exp(-(p[:, 0] / .009) ** 2) * (p[:, 2] > 0)
+    low = lambda p: np.maximum(.950 - p[:, 1], p[:, 1] - pec(p) - .012); h.add('metal', lambda p: smax(row(p), low(p), .006), B, HB, 3000, TOR, .0048)
+    for i in range(1, 6): y = .955 + i * .056 - .002; h.ink('metal', lambda p: smax(row(p), low(p), .006), [(np.sin(a) * .20, y, np.cos(a) * .19) for a in np.linspace(-1.3, 1.3, 13)], .0046, TOR, False)
     def ties(p):
-        a = np.arctan2(p[:, 0], p[:, 2]); u = ((p[:, 1] - .955) / .080) % 1; k = a / .33; return np.maximum(np.maximum(np.abs(row(p)) - .0065, np.abs(u - .52) * .080 - .0165), np.maximum(np.abs(np.abs(k - np.round(k)) * .33 * .25 - .0125) - .0052, cut(p) + .012))
-    h.add('gold', ties, B, HB, 1500, TOR, .0040, False)
-    h.add('gold', lambda p: np.maximum(np.abs(row(p) - .004) - .007, np.abs(cut(p) + .006) - .006) + (p[:, 1] < 1.30) * 1., (-.34, 1.25, -.26), (.34, 1.50, .30), 900, TOR, .0055, False)
-    h.add('gold', lambda p: smax(ell(p, V(0, 1.265, .248), (.054, .054, .024)), -9 + 0 * p[:, 0], .01), (-.07, 1.20, .19), (.07, 1.33, .30), 240, ['chest'], .0045); h.add('c2', lambda p: np.minimum(ell(p, V(0, 1.265, .266), (.034, .034, .014)), 9), (-.05, 1.22, .22), (.05, 1.31, .30), 150, ['chest'], .004)
+        a = np.arctan2(p[:, 0], p[:, 2]); u = ((p[:, 1] - .955) / .056) % 1; k = a / .40 - .5; return np.maximum(np.maximum(np.abs(row(p)) - .0060, np.abs(u - .52) * .056 - .0125), np.maximum(np.abs(np.abs(k - np.round(k)) * .40 * .15 - .0085) - .0040, np.maximum(low(p) + .010, .50 - np.abs(a))))  # none over the six ridges, so the muscle reads
+    h.add('gold', ties, B, HB, 900, TOR, .0040, False)
+    # the chest: one lacquered plate beaten to the shape of the muscle, a gold edge all round
+    throat = lambda p: .096 - np.hypot(p[:, 0], (p[:, 2] + .012) * .92) - .9 * np.clip(1.44 - p[:, 1], 0, 1)  # cut round the neck, and up over the shoulders
+    edge = lambda p: np.maximum(np.maximum(pec(p) - p[:, 1], throat(p)), np.maximum(hole(p), p[:, 1] - 1.530)); plate = lambda p: smax(body(p) - .020 + .006 * np.exp(-(p[:, 0] / .012) ** 2) * (p[:, 2] > 0) - .012 * np.exp(-((np.abs(p[:, 0]) - .085) / .050) ** 2 - ((p[:, 1] - 1.345) / .045) ** 2) * (p[:, 2] > 0), edge(p), .008); h.add('metal', plate, B, HB, 2200, TOR, .0050)
+    h.add('gold', lambda p: np.maximum(np.abs(body(p) - .022) - .0065, np.abs(edge(p) + .006) - .0062), B, HB, 1300, TOR, .0048, False)
+    h.ink('metal', plate, [(.018, 1.418, .2), (.075, 1.424, .2), (.140, 1.440, .15)], .0052, TOR); h.ink('metal', plate, [(0, 1.415, .2), (0, 1.375, .2), (0, 1.33, .2)], .0056, TOR, False); h.ink('metal', plate, [(0, 1.44, -.2), (.002, 1.36, -.2), (0, 1.30, -.2)], .0050, TOR, False)
+    h.add('gold', lambda p: ell(p, V(0, 1.290, .124), (.032, .032, .020)), (-.06, 1.24, .08), (.06, 1.34, .18), 200, ['chest'], .0042); h.add('c2', lambda p: ell(p, V(0, 1.290, .140), (.021, .021, .011)), (-.04, 1.25, .10), (.04, 1.33, .18), 130, ['chest'], .004)
     # the rope: two thick turns, knotted in front, its ends hanging
-    def rope(y, R):
-        def f(p): a = np.arctan2(p[:, 0], p[:, 2] - .03); r = np.hypot(p[:, 0] / 1.04, p[:, 2] - .03) - R; v = p[:, 1] - y - .010 * np.cos(a); t = np.arctan2(v, r); return np.hypot(r, v) - .031 - .0085 * np.abs(np.cos(1.5 * t + a * 13)) + .004
+    def rope(y, X, Z):
+        def f(p): a = np.arctan2(p[:, 0] / X, p[:, 2] / Z); r = (np.hypot(p[:, 0] / X, p[:, 2] / Z) - 1) * (X + Z) / 2; v = p[:, 1] - y - .008 * np.cos(a); t = np.arctan2(v, r); return np.hypot(r, v) - .024 - .0068 * np.abs(np.cos(1.5 * t + a * 10)) + .003
         return f
-    for y, R in ((1.018, .272), (.960, .262)): h.add('cream', rope(y, R), (-.38, .89, -.32), (.38, 1.10, .38), 1700, ['hips', 'spine'], .0055, False)
-    h.add('cream', lambda p: su(.012, ell(p, V(0, .990, .325), (.056, .050, .036)), ell(mir(p), V(.062, 1.008, .312), (.044, .036, .030))) - .004 * np.abs(np.sin(p[:, 0] * 120 + p[:, 1] * 90)), (-.14, .90, .24), (.14, 1.08, .40), 620, ['hips'], .0055, False)
-    for i, s in enumerate((1, -1)): ch = h.chain('kb%d' % i, 'hips', [(s * .030, .96, .340), (s * .045, .83, .352), (s * .055, .71, .352)]); h.lock('cream', ch, [(s * .02, .975, .337), (s * .045, .85, .364), (s * .06, .67, .354)], .024, .022, ('v', 0, 0, 1), 9, 7, lambda t: 1 + .10 * np.sin(t * 40) + (.45 if t > .90 else 0), raw=True)
-    # skirt: stiff laced panels all the way round
+    for y, X_, Z_ in ((1.018, .152, .118), (.972, .156, .122)): h.add('cream', rope(y, X_, Z_), (-.24, .91, -.20), (.24, 1.08, .20), 1400, ['hips', 'spine'], .0050, False)
+    h.add('cream', lambda p: su(.010, ell(p, V(0, .996, .162), (.040, .042, .030)), ell(mir(p), V(.056, 1.014, .150), (.036, .026, .024))), (-.12, .92, .09), (.12, 1.07, .22), 620, ['hips'], .0048, False)
+    for i, s in enumerate((1, -1)): ch = h.chain('kb%d' % i, 'hips', [(s * .024, .97, .172), (s * .036, .83, .206), (s * .044, .70, .226)]); h.lock('cream', ch, [(s * .016, .985, .172), (s * .036, .85, .212), (s * .050, .65, .234)], .019, .018, ('v', 0, 0, 1), 9, 7, lambda t: 1 + .10 * np.sin(t * 40) + (.45 if t > .90 else 0), raw=True)
+    # thigh plates: lapped rows round each leg
+    def cuisse(p): q = mir(p); u = ((p[:, 1] - .56) / .060) % 1; return smax(smax(legs(p) - .007 - .011 * (1 - u), np.maximum(.560 - p[:, 1], p[:, 1] - .860), .005), .016 - q[:, 0], .006)
+    h.add('metal', cuisse, (-.30, .53, -.16), (.30, .93, .20), 1700, ['thL', 'thR'], .0052)
+    # skirt: stiff laced panels all the way round, short enough to show the legs
     for i in range(8):
-        a = (i + .5) / 8 * 2 * np.pi; o = (np.sin(a), 0, np.cos(a)); x, z = o[0] * .262, o[2] * .240 + .030; k = [0, .5, 1]; ch = h.chain('sa%d' % i, 'hips', [(x * (1 + .28 * q), .965 - .33 * q, z * (1 + .28 * q)) for q in k]); cr = [(x * (1 + .30 * q), .985 - .36 * q, z * (1 + .30 * q)) for q in (0, .33, .66, 1)]
-        h.lock('metal', ch, cr, .092, .012, ('v', *o), 15, 6, lambda t: 1.02 + .20 * t + .11 * ((t * 5) % 1), raw=True)
-        for j in range(4):
-            q = (j + .62) / 5 * 1.; c = V(x * (1 + .30 * q), .985 - .36 * q, z * (1 + .30 * q)) + V(*o) * .013; b = ch[min(2, int(q * 3))]
-            for s in (-1, 1): e = c + V(o[2], 0, -o[0]) * s * .042; h.lock('gold', b, [tuple(e + V(0, .010, 0)), tuple(e), tuple(e - V(0, .010, 0))], .0065, .005, ('v', *o), 2, 5, lambda t: 1, raw=True)
+        a = (i + .5) / 8 * 2 * np.pi; o = (np.sin(a), 0, np.cos(a)); x, z = o[0] * .164, o[2] * .132; g = lambda q: 1 + .46 * q; k = [0, .5, 1]; ch = h.chain('sa%d' % i, 'hips', [(x * g(q), .970 - .25 * q, z * g(q)) for q in k]); cr = [(x * g(q), .988 - .28 * q, z * g(q)) for q in (0, .33, .66, 1)]
+        h.lock('metal', ch, cr, .060, .010, ('v', *o), 15, 6, lambda t: 1.02 + .34 * t + .11 * ((t * 4) % 1), raw=True)
+        for j in range(3):
+            q = (j + .62) / 4; c = V(x * g(q), .988 - .28 * q, z * g(q)) + V(*o) * .011; b = ch[min(2, int(q * 3))]
+            for s in (-1, 1): e = c + V(o[2], 0, -o[0]) * s * .030; h.lock('gold', b, [tuple(e + V(0, .009, 0)), tuple(e), tuple(e - V(0, .009, 0))], .0060, .005, ('v', *o), 2, 5, lambda t: 1, raw=True)
     # shoulders: five broad laced rows down the arm
     X = V(.905, -.425, 0); X = X / np.linalg.norm(X); N = V(.425, .905, 0); N = N / np.linalg.norm(N)
     def sode(p, e=0., gap=None):
@@ -187,14 +202,20 @@ def oyama():
     def sties(p):
         q = mir(p) - SH - V(-.020, .070, 0); a, b = q @ X, q[:, 2]; u = (a - .014) / .042; k = b / .046; return np.maximum(np.maximum(sode(p, .006), np.abs(u - np.floor(u) - .42) * .042 - .0085), np.maximum(np.abs(k - np.round(k)) * .046 - .0055, np.abs(b) - .10))
     h.add('gold', sties, (-.50, 1.14, -.17), (.50, 1.60, .17), 1000, ['uaL', 'uaR'], .0040, False)
-    s = sleeves(h, 'cloth', .010, .6, 900); arm_pens(h, 'cloth', s, False)
+    # powerful arms, plated to the wrist: the lapped rows follow the muscle
+    def A(p):
+        q = mir(p); o, up = V(0, 0, 1), V(.714, .70, 0); B_ = np.array([D, up, o]).T; d = arm(p, F); d = su(.014, d, ell((q - SH - .040 * D) @ B_, V(0, .008, 0), (.080, .058, .064)), ell((q - SH - .170 * D - .020 * o) @ B_, V(0, .004, 0), (.072, .036, .036)), ell((q - SH - .150 * D + .026 * o) @ B_, V(0, 0, 0), (.084, .036, .034))); return smax(d, .130 - np.abs(p[:, 0]), .01)
+    h.add('cloth', A, (-.62, .97, -.12), (.62, 1.54, .12), 900, ARM, .0052);
+    def upper(p): t = ((mir(p) - SH) @ D) / .285; u = (t * 5) % 1; return smax(A(p) - .010 - .012 * u, np.maximum(.10 - t, t - 1.02) * .285, .005)
+    h.add('metal', upper, (-.56, 1.08, -.17), (.56, 1.56, .17), 1700, ['uaL', 'uaR', 'faL', 'faR'], .0050)
+    h.add('gold', lambda p: np.maximum(np.maximum(np.abs(upper(p)) - .0055, np.abs((((mir(p) - SH) @ D) / .057) % 1 - .45) * .057 - .0110), np.abs(np.abs(p[:, 2] - .030) - .012) - .0045) + (p[:, 2] < 0) * 1., (-.56, 1.08, -.17), (.56, 1.56, .17), 420, ['uaL', 'uaR'], .0040, False)
     armplate(h, 'metal', lambda t: .018 + .010 * (1 - (t * 4 % 1)), .02, .96, tris=1000); armplate(h, 'gold', .031, .90, .99, tris=260); armplate(h, 'c2', .034, .0, .07, tris=260)
     h.add('metal', lambda p: smax(smax(hand(p) - .008, ((mir(p) - WR) @ D) - .070, .006), -((mir(p) - WR) @ V(.714, .70, 0)) + .004, .006), (-.72, .82, -.10), (.72, 1.12, .10), 520, ['haL', 'haR'], .0055)
     # shins and knees
     h.add('metal', lambda p: np.maximum(smax(boot(p, .014) , np.maximum(.095 - p[:, 1], p[:, 1] - .30), .008), -.045 - p[:, 2]), (-.26, .07, -.07), (.26, .33, .17), 700, ['shL', 'shR'], .0055)
-    h.add('metal', lambda p: np.maximum(smax(path(mir(p), [((.134, .44, .002), .098), ((.138, .26, -.010), .080)]) - .006 * ((p[:, 1] * 22) % 1), np.maximum(.24 - p[:, 1], p[:, 1] - .455), .008), -9.), (-.28, .22, -.14), (.28, .48, .16), 1100, ['shL', 'shR'], .0055)
-    h.add('metal', lambda p: np.maximum(ell(mir(p), V(.126, .520, .070), (.086, .080, .072)), .02 - p[:, 2]), (-.28, .42, .0), (.28, .62, .18), 460, ['thL', 'shL', 'thR', 'shR'], .0055)
-    for y in (.250, .445): h.add('gold', lambda p, y=y: np.maximum(path(mir(p), [((.134, .44, .002), .108), ((.138, .26, -.010), .091)]), np.abs(p[:, 1] - y) - .009), (-.28, y - .03, -.14), (.28, y + .03, .16), 220, ['shL', 'shR'], .0055, False)
+    h.add('metal', lambda p: np.maximum(smax(path(mir(p), [((.130, .44, .002), .086), ((.138, .26, -.010), .072)]) - .006 * ((p[:, 1] * 22) % 1), np.maximum(.24 - p[:, 1], p[:, 1] - .455), .008), -9.), (-.28, .22, -.14), (.28, .48, .16), 1100, ['shL', 'shR'], .0055)
+    h.add('metal', lambda p: np.maximum(ell(mir(p), V(.126, .520, .070), (.072, .078, .064)), .02 - p[:, 2]), (-.28, .42, .0), (.28, .62, .18), 460, ['thL', 'shL', 'thR', 'shR'], .0055)
+    for y in (.250, .445): h.add('gold', lambda p, y=y: np.maximum(path(mir(p), [((.130, .44, .002), .095), ((.138, .26, -.010), .082)]), np.abs(p[:, 1] - y) - .009), (-.28, y - .03, -.14), (.28, y + .03, .16), 220, ['shL', 'shR'], .0055, False)
     # the helmet: a ribbed bowl, a brim, laced neck guard, great horns; the mask below it
     def bowl(p): q = hp(p); a = np.arctan2(q[:, 0], q[:, 2] + .014); return smax(ell(q, V(0, 1.690, -.014), (.112, .128, .126)) - .004 * np.abs(np.cos(a * 6)) ** 6, 1.704 - q[:, 1] - .05 * np.clip(-q[:, 2], 0, 1), .006) * HS
     h.add('metal', bowl, (-.18, 1.66, -.20), (.18, 1.92, .18), 1500, ['head'], .005)
@@ -222,7 +243,7 @@ def oyama():
         for pts in ([(.030, 1.622, .1), (.060, 1.622, .09), (.082, 1.606, .05)], [(.056, 1.590, .09), (.066, 1.560, .08), (.050, 1.535, .08)]): h.ink('c2', mask, [((V(s * a, b, c) - HC) * HS + HC) for a, b, c in pts], .0050, ['head'], False)
     return h
 
-# ---------- Max Orbit, USA: the champion. Seven foot, lean and carved, silver hair to the waist, a long open coat, a slim blade, and boots that fly.
+# ---------- Severin (first called Max Orbit), USA: the champion. Seven foot, lean and carved, silver hair to the waist, a long open coat, a slim blade, and boots that fly.
 # An original [owner asked for the mood of a famous silver-haired swordmaster; nothing of that character's own is copied: no wing, no crossed straps, no layered pauldrons, no very long sword] ----------
 def orbit():
     h = Boss('orbit', False, dict(ua=(1.34, 1.34, 1.), fa=(1.22, 1.22, 1.), ha=(1.12, 1.12, 1.06), chest=(1.22, 1.16, 1.), spine=(1.02, 1.03, 1.), hips=(1.00, 1.02, 1.), th=(1.04, 1.08, 1.12), sh=(1.02, 1.04, 1.12), ft=(1.08, 1.08, 1.), neck=(1.26, 1.22, 1.), head=(.95, .95, .96)), .052, .010, (0, -.002, .006), .100); F = False
@@ -298,6 +319,11 @@ def orbit():
     bk = h.chain('br', 'head', [(0, 1.74, -.12), (0, 1.56, -.215), (0, 1.36, -.245), (0, 1.16, -.250), (0, .96, -.255), (0, .78, -.255)]); Q_ = lambda t: min(1, .60 + 1.6 * t) * (1 - t ** 3.2)
     for i in range(11):
         a = (i - 5) / 5; e = .74 + .055 * (i % 3) + .12 * abs(a); L('hair', bk, [(a * .070, 1.800 - .03 * a * a, -.060), (a * .125, 1.760, -.140 + .05 * a * a), (a * .150, 1.56, -.205 + .055 * a * a), (a * .150 + .012 * (-1) ** i, 1.28, -.245 + .045 * a * a), (a * .125, 1.02, -.250 + .035 * a * a), (a * .100 + .018 * (-1) ** i, e, -.245)], .036, .020, ('v', a * .9, .1, -1), seg=13, prof=Q_)
+    # a black cloth over the nose and mouth, wrapped round under the hair [owner, Dec 29, 2026]
+    def veil(p): q = hp(p); x = np.abs(q[:, 0]); f = .0016 * np.sin(q[:, 1] * 150 + x * 60); return smax(smax(head(p, F) - .012 - f, ell(q, V(0, 1.60, -.01), (.2, .2, .2)), .004), np.maximum(q[:, 1] - 1.640 + .16 * np.clip(x - .012, 0, 1) - .10 * np.clip(x - .07, 0, 1), 1.520 - q[:, 1]) * HS, .005)
+    h.add('cloth', veil, (-.15, 1.46, -.18), (.15, 1.74, .19), 1100, ['head', 'neck'], .0045)
+    onhead = lambda x, y, z: (V(x, y, z) - HC) * HS + HC
+    for q in ([(.062, 1.622, .09), (.040, 1.602, .11), (.014, 1.592, .12)], [(-.066, 1.606, .08), (-.044, 1.586, .10), (-.018, 1.578, .12)], [(.070, 1.590, .07), (.046, 1.570, .10), (.020, 1.562, .11)]): h.ink('cloth', veil, [onhead(*x) for x in q], .0032, ['head'], False)
     return h
 
 # ---------- Vento, Brazil: the kick dancer. All leg, barefoot, a mantle of macaw feathers on one shoulder, wide white trousers ----------

@@ -97,7 +97,7 @@ export const USA = {
   blocked(w, x, z, y, pad = -.5) { return w.isles.some(h => (h.house || h.wall || h.half) && h.state !== 'gone' && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > pad); },
   /* What to do next: a point for the marker and a short line. Mission control has no marker until you have looked for a while. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1), L = q.lean; return { x: T.x, y: T.y + 3.4, z: T.z, say: q.fly < FLIGHT.off ? 'Lift-off!' : L.st === 'warn' ? 'It is tipping! Run uphill' : 'Beat Max Orbit', thief: 1 }; }
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1), L = q.lean; return { x: T.x, y: T.y + 3.4, z: T.z, say: q.fly < FLIGHT.off ? 'Lift-off!' : L.st === 'warn' ? 'It is tipping! Run uphill' : 'Beat Severin', thief: 1 }; }
     const to = (k, say, up = 2.6) => { const I = at(w, k); return { x: I.x, y: I.y + up, z: I.z, say }; }, btn = (n, say) => { const b = q.buttons[n]; return { x: b.x, y: b.y + 2.8, z: b.z, say, speaker: 1 }; }, on = q.hold > .1 && q.n < 3;
     if (q.n > 2) { const s = `Board the rocket: ${ceil(q.count)}`; return q.at < P('h1') ? to('h1', s) : to(PATH[min(q.at, P('h3')) + 1], s); }
     if (on) return btn(q.n, 'Stay on it until the ring is full');

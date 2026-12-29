@@ -85,7 +85,7 @@ const HERO_U = { me: 'uTarn', tarn: 'uTarn', sable: 'uSable', rook: 'uRook', jun
 const both = (x, y, z, o = {}) => ({ L: [x, y, z], R: [-x, y, z], eL: [1, -.3, -.1], eR: [-1, -.3, -.1], ...o }), PUSH = { tL: [-1, .15, 0], tR: [1, .15, 0] };
 STANCE.zuma = F({ hp: [0, -.13, 0], hr: [.06, -.35, 0], sr: [.20, .05, 0], L: [.34, 1.18, .42], R: [-.36, 1.10, .30], FL: [.22, 0, .24, 0, .15], FR: [-.24, 0, -.24, .1, -.75], eL: [1, -.5, -.3], eR: [-1, -.5, -.3] });
 STANCE.freya = F({ hp: [0, -.10, .02], hr: [.04, -.55, 0], sr: [.12, .15, 0], L: [.16, 1.42, .40], R: [-.10, 1.32, .24], FL: [.13, .03, .26, .35, .05], FR: [-.15, .03, -.26, .45, -.7] });
-STANCE.oyama = F({ hp: [0, -.24, .0], hr: [.10, -.30, 0], sr: [.20, -.05, 0], hd: [.05, .15, 0], L: [.36, 1.14, .56], R: [-.62, 1.12, .20], W: [-2.35, .92, 0], two: 0, FL: [.34, 0, .20, 0, .5], FR: [-.36, 0, -.14, 0, -.7], eL: [1, -.4, -.2], eR: [-1, -.6, -.3], tL: [-1, .15, 0] }); // the great sword rests over the right shoulder, the open hand held out
+STANCE.oyama = F({ hp: [0, -.12, .0], hr: [.10, -.30, 0], sr: [.20, -.05, 0], hd: [.05, .15, 0], L: [.36, 1.14, .56], R: [-.62, 1.12, .20], W: [-2.35, .92, 0], two: 0, FL: [.30, 0, .20, 0, .5], FR: [-.32, 0, -.14, 0, -.7], eL: [1, -.4, -.2], eR: [-1, -.6, -.3], tL: [-1, .15, 0] }); // the great sword rests over the right shoulder, the open hand held out
 const Zu = o => P(o, STANCE.zuma), Fr = o => P(o, STANCE.freya), Oy = o => P(o, STANCE.oyama), LOWW = { FL: [.38, 0, .30, 0, .4], FR: [-.40, .02, -.26, .4, -.7] };
 Object.assign(MOVES, {
   zHook: { by: 'L', lead: .055, end: .03, a: Zu({ hp: [0, -.18, -.04], hr: [.05, .10, 0], sr: [.10, .85, .10], hd: [0, -.6, 0], L: [.62, 1.26, -.24], R: [-.30, 1.30, .34] }), s: [Zu({ hp: [0, -.16, .16], hr: [.08, -.25, 0], sr: [.18, .10, 0], L: [.62, 1.52, .62], R: [-.34, 1.28, .20], eL: [1, .3, 0], tL: [0, 1, 0], FL: [.22, 0, .44, 0, 0] }), Zu({ hp: [.02, -.18, .28], hr: [.12, -.65, 0], sr: [.26, -.95, 0], hd: [0, .9, 0], L: [-.20, 1.50, 1.05], R: [-.42, 1.18, .02], eL: [1, .4, 0], tL: [0, 1, 0], FL: [.20, 0, .52, 0, 0], FR: [-.22, .06, -.30, .8, -.4] })] },
@@ -116,7 +116,7 @@ Object.assign(MOVES, {
   oRun: { by: 'W', lead: .07, end: .04, a: Oy({ hp: [0, -.38, -.04], hr: [.24, -.6, 0], sr: [.40, -.45, 0], hd: [-.35, .7, 0], R: [-.66, .92, -.06], W: [-2.7, .0, H], two: 0, L: [.34, 1.14, .56] }), s: [Oy({ hp: [0, -.32, .36], hr: [.20, -.1, 0], sr: [.30, .0, 0], hd: [-.3, 0, 0], R: [-.12, 1.10, 1.02], W: [-.2, .0, 1.1], two: 1, FL: [.34, 0, .66, 0, .2], FR: [-.34, .08, -.36, .9, -.3] }), Oy({ hp: [0, -.30, .42], hr: [.14, .4, 0], sr: [.18, .60, 0], hd: [-.2, -.5, 0], R: [.44, 1.50, .74], W: [1.7, .75, 1.0], two: 1, FL: [.34, 0, .68, 0, .2], FR: [-.34, .10, -.38, 1.0, -.3], eR: [-.3, -1, .4] })] },
   oDrop: { by: 'W', air: 1, a: Oy({ hp: [0, .04, 0], hr: [-.15, 0, 0], sr: [-.40, 0, 0], hd: [.35, 0, 0], R: [-.06, 2.04, .06], W: [0, 2.5, 0], two: 1, FL: [.46, .40, .22, .4, .6], FR: [-.46, .40, .12, .4, -.6], eL: [1, 0, .4], eR: [-1, 0, .4] }), s: [Oy({ hp: [0, -.10, .08], hr: [.10, 0, 0], sr: [.15, 0, 0], R: [-.05, 1.60, .84], W: [0, .8, 0], two: 1, FL: [.42, .30, .36, 0, .5], FR: [-.42, .30, .10, .4, -.5] }), Oy({ hp: [0, -.52, .16], hr: [.26, 0, 0], sr: [.50, 0, 0], hd: [-.4, 0, 0], R: [-.05, .82, .90], W: [0, -.34, 0], two: 1, FL: [.46, 0, .46, 0, .5], FR: [-.46, 0, .06, 0, -.6] })] },
 });
-/* Max Orbit [owner, Dec 28, 2026]: calm, upright, one hand on the blade; the boots do the hurrying. */
+/* Severin [owner, Dec 28, 2026]: calm, upright, one hand on the blade; the boots do the hurrying. */
 STANCE.orbit = F({ hp: [0, -.05, 0], hr: [.0, -.42, 0], sr: [.02, .10, 0], hd: [.06, 0, 0], L: [.30, 1.06, .16], R: [-.46, 1.04, .10], W: [-2.55, -.32, H], two: 0, FL: [.13, 0, .20, 0, .15], FR: [-.16, 0, -.20, .05, -.65], eL: [1, -.5, -.6], eR: [-1, -.4, -.5] });
 const Or = o => P(o, STANCE.orbit), AIRY = { FL: [.13, .30, .18, .7, 0], FR: [-.13, .18, -.26, 1.2, 0] };
 Object.assign(MOVES, {
@@ -223,7 +223,7 @@ const WIN = { me: F({ hp: [0, -.02, 0], hr: [0, .1, 0], sr: [-.04, 0, 0], R: [-.
 Object.assign(WIN, {
   zuma: Zu({ hp: [0, -.04, 0], hr: [0, -.1, 0], sr: [-.12, 0, 0], hd: [-.1, 0, 0], ...both(.60, 1.84, .06, { eL: [1, -.6, 0], eR: [-1, -.6, 0], tL: [-1, 0, 0], tR: [1, 0, 0] }), FL: [.24, 0, .06, 0, .4], FR: [-.24, 0, -.06, 0, -.4] }),
   freya: Fr({ hp: [.03, -.03, 0], hr: [0, .25, .04], sr: [0, -.15, -.06], L: [.30, 1.92, .10], R: [-.24, 1.00, .06], eR: [-1, 0, -.6], eL: [1, 0, 0], tL: [-.5, 0, -1], FL: [.11, 0, .10, 0, .4], FR: [-.14, 0, -.06, 0, -.4] }),
-  oyama: Oy({ hp: [0, -.30, 0], hr: [.05, 0, 0], sr: [.05, 0, 0], ...both(.86, 1.42, .14, { tL: [0, 1, 0], tR: [0, 1, 0] }), R: [-.74, 1.62, .16], W: [-1.0, 1.20, 0], FL: [.42, 0, .10, 0, .7], FR: [-.42, 0, .10, 0, -.7] }),
+  oyama: Oy({ hp: [0, -.06, 0], hr: [.05, 0, 0], sr: [.05, 0, 0], ...both(.86, 1.42, .14, { tL: [0, 1, 0], tR: [0, 1, 0] }), R: [-.74, 1.62, .16], W: [-1.0, 1.20, 0], FL: [.32, 0, .10, 0, .6], FR: [-.32, 0, .06, 0, -.6] }),
   orbit: Or({ hp: [0, .0, 0], hr: [0, .25, 0], sr: [-.03, -.15, 0], hd: [.02, -.2, 0], R: [-.56, 1.10, .14], W: [-.9, -.62, 0], L: [.34, 1.02, .02], FL: [.12, 0, .08, 0, .3], FR: [-.13, 0, -.08, 0, -.4] }), // blade low at his side: he never doubted it
   vento: Ve({ hp: [.03, -.04, 0], hr: [0, .2, .04], sr: [-.10, -.1, -.05], hd: [-.1, 0, 0], L: [.62, 1.76, .10], R: [-.62, 1.70, .10], tL: [0, 0, 1], tR: [0, 0, 1], FL: [.14, 0, .10, 0, .4], FR: [-.16, .02, -.10, .3, -.5] }),
   trueno: Tr({ hp: [0, -.06, 0], hr: [0, 0, 0], sr: [-.16, 0, 0], hd: [-.2, 0, 0], ...both(.58, 1.88, .10, { eL: [1, -.6, 0], eR: [-1, -.6, 0] }), FL: [.24, 0, .06, 0, .4], FR: [-.24, 0, -.06, 0, -.4] }),
@@ -281,7 +281,7 @@ const snap = k => 1 - (1 - k) ** 2.4;
 function strikeAt(m, k, out) { const n = m.s.length, u = snap(clamp(k, 0, 1)) * n, i = min(n - 1, u | 0); return mixP(i ? m.s[i - 1] : m.a, m.s[i], u - i, out); }
 
 const OWN = { oyama: 'odachi', orbit: 'star', nefra: 'spear', sterling: 'foil' }; // a boss's own weapon: part of the body, so it never wears out and is never knocked away
-GUARD.oyama = Oy({ hp: [0, -.30, -.04], hr: [.05, -.2, 0], sr: [.18, 0, 0], R: [-.52, 1.18, .66], W: [1.35, .42, 0], two: 0, L: [.40, 1.40, .62], tL: [0, 1, -.3] }); // the blade across the body, the other hand behind it
+GUARD.oyama = Oy({ hp: [0, -.20, -.04], hr: [.05, -.2, 0], sr: [.18, 0, 0], R: [-.52, 1.18, .66], W: [1.35, .42, 0], two: 0, L: [.40, 1.40, .62], tL: [0, 1, -.3] }); // the blade across the body, the other hand behind it
 GUARD.vento = Ve({ hp: [0, -.36, -.06], hr: [.10, -.3, 0], sr: [.40, .1, 0], hd: [-.1, .1, 0], L: [.12, 1.36, .40], R: [-.14, 1.24, .42], eL: [.8, -.6, .4], eR: [-.8, -.6, .4] });
 GUARD.trueno = Tr({ hp: [0, -.28, -.04], hr: [.05, -.1, 0], sr: [.26, 0, 0], hd: [.05, 0, 0], ...both(.16, 1.42, .52, { eL: [.8, -1, .2], eR: [-.8, -1, .2] }) });
 GUARD.nefra = Ne({ hp: [0, -.20, -.04], hr: [.02, -.3, 0], sr: [.08, .05, 0], hd: [0, .2, 0], R: [-.34, 1.10, .52], W: [1.35, .30, 0] });
@@ -308,7 +308,7 @@ const orient = (q, a0, r0, a1, r1) => { basis(M1, a0, r0); basis(M2, a1, r1); re
 const euler = (q, x, y, z) => q.setFromEuler(E1.set(x, y, z, 'YXZ'));
 const DOWN = new THREE.Vector3(0, 0, -1);
 
-/* The flame under each of Max Orbit's boots: white inside, blue outside, two plain cones. */
+/* The flame under each of Severin's boots: white inside, blue outside, two plain cones. */
 let JET_G = null, JET_M = null; const JETS = new Set(['mKick', 'mPierce', 'mJet', 'mNova', 'mSky', 'mStar', 'fFly']);
 function jetShape() { const p = [], c = [], N = 8; for (const [r, l, a, b] of [[.044, .50, [.30, .62, 1], [.36, .85, 1]], [.026, .28, [1, 1, 1], [.75, .95, 1]]]) for (let i = 0; i < N; i++) { const t = i / N * 2 * PI, u = (i + 1) / N * 2 * PI; p.push(cos(t) * r, 0, sin(t) * r, cos(u) * r, 0, sin(u) * r, 0, -l, 0); c.push(...b, ...b, ...a); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; }
 export class Rig {
