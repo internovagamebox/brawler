@@ -1,5 +1,5 @@
 """Sculpts the World Tour's bosses, one file each in site/parts/ [owner, Dec 28, 2026: named, awesome, each a different build].
-Built like the heroes (sculpt.py), then every bone is made thicker or slimmer, so a bruiser and a sumo share the game's skeleton and moves. Run: python tools/bosses.py [zuma freya oyama orbit]"""
+Built like the heroes (sculpt.py), then every bone is made thicker or slimmer, so a bruiser and a sumo share the game's skeleton and moves. Run: python tools/bosses.py [zuma freya oyama orbit vento trueno nefra sterling]"""
 import base64, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import sculpt as S
@@ -8,6 +8,12 @@ from sculpt import *
 class Boss(S.Hero):
     """grow: bone -> (across the bone, front to back, along it). wide: how far the shoulders move out. """
     def __init__(s, name, fem, grow, wide=0., hipw=0., sink=(0, 0, 0), rise=0.): super().__init__(name, fem); s.rise = rise; s.grow, s.wide, s.hipw, s.sink = grow, wide, hipw, V(*sink)
+    def near(s, v, names, idx, bones):  # wide trousers: each leg follows its own bones only
+        W = super().near(v, names, idx, bones)
+        if s.name == 'vento':
+            for b in bones:
+                if b in ('thL', 'shL', 'ftL', 'thR', 'shR', 'ftR'): W[:, idx[b]] *= np.where((v[:, 1] < .80) & (v[:, 0] * (1 if b[2] == 'L' else -1) < 0), 1e-9, 1)
+        return W
     def build(s):
         k, d = super().build(); names = [b[0] for b in d['bones']]; old = {b[0]: V(*b[2:]) for b in d['bones']}; par = {b[0]: b[1] for b in d['bones']}; M, new = {}, {}
         own = lambda n: s.grow.get(n) or s.grow.get(n[:2]) if n[:2] in ('ua', 'fa', 'ha', 'th', 'sh', 'ft') else s.grow.get(n)
@@ -29,11 +35,11 @@ class Boss(S.Hero):
         N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; b64 = lambda a, ty: base64.b64encode(np.ascontiguousarray(a).astype(ty).tobytes()).decode()
         d['p'] = b64(np.round(P * 12000), '<i2'); d['n'] = b64(np.round(N * 127), 'i1'); d['bones'] = [[n, par[n], *np.round(new[n], 4).tolist()] for n in names]; return k, d
 
-def base(h, face=True, trousers=None, boots=True, glove='leather', looseness=1.):
+def base(h, face=True, trousers=None, boots=True, glove='leather', looseness=1., cloth=1900):
     F = h.fem
     if face: plain_head(F)(h)
     h.add('skin', lambda p: neck(p, F), (-.08, 1.39, -.1), (.08, 1.64, .07), 200, ['neck', 'head', 'chest'], .007)
-    f = trousers or (lambda p: smax(leg(p, 0, looseness), p[:, 1] - 1.0, .01)); h.add('cloth', f, (-.34, .14, -.20), (.34, 1.04, .22), 1900, LEG, .007)
+    f = trousers or (lambda p: smax(leg(p, 0, looseness), p[:, 1] - 1.0, .01)); h.add('cloth', f, (-.34, .14, -.20), (.34, 1.04, .22), cloth, LEG, .007)
     if boots: h.add('leather', boot, (-.24, -.02, -.13), (.24, .36, .23), 800, ['shL', 'ftL', 'shR', 'ftR'], .006); h.add('sole', lambda p: np.maximum(boot(p, .009), p[:, 1] - .026), (-.24, -.02, -.14), (.24, .05, .24), 260, ['ftL', 'ftR'], .006)
     h.add(glove, hand, (-.72, .82, -.09), (.72, 1.1, .09), 1500, ['haL', 'haR'], .0045); return f
 def spike(h, slot, bone, a, d, r, l, sides=7):  # a cone: from a, along d
@@ -294,7 +300,213 @@ def orbit():
         a = (i - 5) / 5; e = .74 + .055 * (i % 3) + .12 * abs(a); L('hair', bk, [(a * .070, 1.800 - .03 * a * a, -.060), (a * .125, 1.760, -.140 + .05 * a * a), (a * .150, 1.56, -.205 + .055 * a * a), (a * .150 + .012 * (-1) ** i, 1.28, -.245 + .045 * a * a), (a * .125, 1.02, -.250 + .035 * a * a), (a * .100 + .018 * (-1) ** i, e, -.245)], .036, .020, ('v', a * .9, .1, -1), seg=13, prof=Q_)
     return h
 
-BOSS = dict(zuma=zuma, freya=freya, oyama=oyama, orbit=orbit)
+# ---------- Vento, Brazil: the kick dancer. All leg, barefoot, a mantle of macaw feathers on one shoulder, wide white trousers ----------
+def carved(p, k=1.):  # a lean athlete's torso: square chest, six ridges, a narrow waist
+    q = mir(p); x, y = q[:, 0], p[:, 1]; d = torso(p, False, -.002)
+    d = su(.018, d, ell(q, V(.078, 1.350, .060), (.084, .056, .040)), cone(q, V(.145, 1.330, -.044), V(.094, 1.130, -.028), .052, .028), cone(q, V(.026, 1.555, -.030), V(.180, 1.432, -.018), .030, .042), cone(q, V(.098, 1.36, -.080), V(.048, 1.20, -.074), .042, .026))
+    for i, yy in enumerate((1.232, 1.178, 1.124)): d = su(.012, d, ell(q, V(.033, yy, .066 - i * .002), (.032, .026, .029 * k)))
+    d = su(.012, d, ell(q, V(.092, 1.09, .044), (.026, .070, .034)))
+    front = p[:, 2] > 0; d = d + front * (.007 * np.exp(-(x / .009) ** 2) * (y < 1.41) + .006 * np.exp(-((x - .072) / .011) ** 2) * (y < 1.265)); return smax(smax(d, .95 - y, .01), y - 1.60, .012)
+def carve_pens(h, slot='skin', body=carved):
+    I = lambda pts, w=.0048, both=True: h.ink(slot, body, pts, w, TOR, both)
+    I([(.012, 1.298, .16), (.060, 1.286, .16), (.120, 1.298, .14), (.156, 1.335, .10)], .0060); I([(0, 1.25, .16), (.002, 1.16, .16), (0, 1.07, .15)], .0040, False)
+    for y in (1.206, 1.152): I([(.010, y, .16), (.038, y - .004, .16), (.062, y + .006, .14)], .0036)
+    I([(.094, 1.255, .13), (.078, 1.18, .13)], .0036); I([(.020, 1.452, .09), (.075, 1.436, .09), (.135, 1.440, .06)], .0040); I([(0, 1.42, -.2), (.002, 1.25, -.2), (0, 1.05, -.2)], .0046, False); I([(.05, 1.40, -.2), (.115, 1.33, -.2), (.118, 1.20, -.18)], .0040)
+def feather(h, slot, bone, a, d, l, w, out, curl=0., seg=7, tip=None):  # one broad quill from a along d
+    a, d, o = V(*a), V(*d), V(*out); d = d / np.linalg.norm(d); pts = [a, a + d * l * .35 + o * .02 * l / .15, a + d * l * .75 + o * (.02 + curl), a + d * l + o * curl * 1.8]
+    h.lock(slot, bone, [tuple(q) for q in pts], w, .007, ('v', *out), seg, 5, lambda t: min(1, .45 + 2.4 * t) * (1 - t ** 3.4), raw=True)
+    if tip: h.lock(tip, bone, [tuple(q + o * .006) for q in (pts[1] * .4 + pts[2] * .6, pts[2] * .6 + pts[3] * .4, pts[3])], w * .80, .006, ('v', *out), 4, 5, lambda t: 1 - t ** 2.6, raw=True)
+def barefoot(h, wrap='cream'):
+    foot = lambda p: boot(p, -.005); h.add('skin', foot, (-.24, -.02, -.13), (.24, .36, .23), 1000, ['shL', 'ftL', 'shR', 'ftR'], .006)
+    for x in (.112, .138, .163, .185): h.ink('skin', foot, [(x, .060, .172), (x + .004, .040, .20), (x + .005, .024, .215)], .0032, ['ftL', 'ftR'])
+    if wrap:
+        f = lambda p: smax(boot(p, .005) - .0035 * np.abs(np.sin(p[:, 1] * 110 + 2 * np.sin(np.arctan2(mir(p)[:, 0] - .14, p[:, 2])))), np.maximum(.060 - p[:, 1] + .12 * np.clip(p[:, 2], 0, 1), np.maximum(p[:, 1] - .270, p[:, 2] - .115)), .006); h.add(wrap, f, (-.25, .02, -.14), (.25, .30, .16), 760, ['shL', 'ftL', 'shR', 'ftR'], .0055)
+def vento():
+    h = Boss('vento', False, dict(ua=(1.12, 1.12, 1.), fa=(1.12, 1.12, 1.), ha=(1.06, 1.06, 1.), chest=(1.10, 1.06, 1.), spine=(.94, .96, 1.), hips=(.96, .98, 1.), th=(1.0, 1.0, 1.12), sh=(1.0, 1.0, 1.12), neck=(1.12, 1.08, 1.)), .022, .006, (0, 0, 0), .100); F = False
+    def flare(p):  # high and close at the hip, wide as bells at the ankle
+        q = mir(p); a = np.arctan2(q[:, 0] - .134, q[:, 2] + .004); d = path(q, [((.080, .93, -.004), .099), ((.108, .72, .004), .092), ((.124, .50, .010), .086), ((.134, .33, .0), .106), ((.139, .165, .002), .140)], .05)
+        d = d + (.010 * np.sin(a * 6 + 1) + .004 * np.sin(a * 11)) * np.clip((.46 - p[:, 1]) * 3.4, 0, 1) + .004 * np.sin(p[:, 1] * 95 + a * 2) * np.exp(-((p[:, 1] - .53) / .08) ** 2)
+        d = smax(d, .016 - np.abs(p[:, 0]) - np.clip(p[:, 1] - .80, 0, 1) * 4, .012)  # two legs, never a skirt
+        return smax(smax(su(.05, d, ell(p, V(0, .955, -.002), (.140, .080, .100))), p[:, 1] - 1.0, .01), .170 - p[:, 1], .008)
+    base(h, trousers=flare, boots=False, glove='skin', cloth=1900 if S.DETAIL > .5 else 4200); barefoot(h)
+    for q in ([(.030, .885, .12), (.070, .855, .12), (.125, .862, .11)], [(.040, .585, .12), (.085, .560, .12), (.125, .572, .12)], [(.175, .545, .11), (.135, .520, .12), (.095, .525, .12)], [(.150, .44, .10), (.145, .34, .13), (.165, .20, .14)], [(.095, .42, .10), (.092, .32, .12), (.070, .20, .13)], [(.12, .46, -.12), (.13, .32, -.14), (.12, .20, -.15)]): h.ink('cloth', flare, q, .0040, LEG)
+    for s_, side in ((1, 'L'), (-1, 'R')): h.add('c2', lambda p, s_=s_: np.maximum(np.maximum(flare(p) - .006, np.abs(p[:, 1] - .192) - .020), .010 - s_ * p[:, 0]), (min(s_ * .004, s_ * .34), .14, -.20), (max(s_ * .004, s_ * .34), .25, .22), 220 if S.DETAIL > .5 else 420, ['sh' + side], .0062)
+    st = lambda p, e, w: np.maximum(np.maximum(flare(p) - e, np.abs(p[:, 2] - .002) - w), np.maximum(.112 - np.abs(p[:, 0]), p[:, 1] - .95))
+    Y_ = np.linspace(.145, .955, 8)  # the stripe in seven short pieces, so it bends with the knee; each is a thin skin on the cloth
+    for a, b in zip(Y_, Y_[1:]):
+        for c, e, w, t in (('c2', .006, .036, 130), ('gold', .011, .014, 80)): h.add(c, lambda p, a=a, b=b, e=e, w=w: np.maximum(np.maximum(st(p, e, w), -flare(p) - .010), np.maximum(a - .002 - p[:, 1], p[:, 1] - b - .002)), (-.32, a - .02, -.06), (.32, b + .02, .06), t if S.DETAIL > .5 else 260, LEG, .0052, False)
+    h.add('skin', carved, (-.30, .9, -.22), (.30, 1.64, .24), 2600, TOR + ['neck'], .0055); carve_pens(h)
+    A = lambda p: smax(arm(p, F), .130 - np.abs(p[:, 0]), .01); h.add('skin', A, (-.62, .97, -.12), (.62, 1.54, .12), 1500, ARM, .0052); arm_pens(h, 'skin', A, True)
+    bracer(h, .42, 1.0, 'cream', .007, 520)  # wrapped wrists, and thin bright bands above
+    for t, c in ((.40, 'c2'), (.33, 'gold')): bracer(h, t, t + .055, c, .012, 200)
+    armband(h, .56, .62, 'gold', .008, 180, side=-1); armband(h, .64, .70, 'c1', .008, 180, side=-1)
+    # the mantle: three rows of macaw feathers over the left shoulder, held by a cord across the chest
+    h.add('strap', lambda p: smax(smax(carved(p) - .013, slab(p, V(.02, 1.29, 0), V(-.60, .80, 0), .013), .005), 1.02 - p[:, 1], .01), (-.30, .95, -.22), (.30, 1.54, .24), 460, TOR, .0055)
+    for t, c in ((-.10, 'gold'), (-.055, 'c2'), (-.01, 'gold'), (.035, 'c2'), (.08, 'gold')):
+        x, y = .02 + t, 1.29 + t * .75; z = zat(lambda p: carved(p) - .013, x, y); h.add(c, lambda p, x=x, y=y, z=z: ell(p, V(x, y, z + .004), (.0125, .0125, .010)), (x - .02, y - .02, z - .02), (x + .02, y + .02, z + .03), 60, ['chest', 'spine'], .004, False)
+    pad = lambda p: smax(ell(p - SH - V(.014, .022, 0), V(0, 0, 0), (.098, .072, .100)), -.030 - (p - SH) @ V(.4, .9, 0), .01); h.add('c1', pad, (.06, 1.30, -.13), (.36, 1.54, .13), 460, ['uaL', 'chest'], .006)
+    X = V(.86, -.51, 0); U = V(.51, .86, 0)
+    for r, (off, l, w, n, c, tip) in enumerate([(.052, .235, .036, 8, 'c1', 'gold'), (.012, .185, .034, 8, 'c2', None), (-.034, .150, .032, 7, 'gold', None), (-.075, .120, .030, 6, 'c1', None)]):
+        for i in range(n):
+            a = (i - (n - 1) / 2) / ((n - 1) / 2); z = a * .098; o = V(0, 0, 1) * a * .95 + U * .7; o = o / np.linalg.norm(o); feather(h, c, 'uaL', SH + V(.010, .006, 0) + X * off + U * (.082 - .044 * a * a - r * -.004) + V(0, 0, z), X * .86 + V(0, -.30, 0) + V(0, 0, a * .55), l * (1 - .12 * a * a), w, tuple(o), .012, tip=tip)
+    for i, (a, l, c) in enumerate([(.1, .20, 'c1'), (.5, .24, 'c2'), (.9, .27, 'c1'), (1.3, .26, 'gold'), (1.7, .22, 'c1')]): feather(h, c, 'chest', (.135 + .02 * np.cos(a), 1.468, -.055 - .035 * np.sin(a)), (.38 * np.cos(a) + .10, .62, -.75 * np.sin(a)), l, .034, (np.cos(a) * .4, .3, -1), .02, tip='gold' if c != 'gold' else 'c1')
+    # belt: a woven sash with the quills of a long tail
+    belt(h, 1.000, .032, 'c2', e=.020, tris=420); belt(h, 1.000, .010, 'gold', e=.026, tris=280); h.add('gold', lambda p: ell(p, V(.0, 1.000, .118), (.034, .034, .016)), (-.05, .95, .09), (.05, 1.05, .15), 140, ['hips'], .0045); h.add('c1', lambda p: ell(p, V(.0, 1.000, .130), (.019, .019, .010)), (-.03, .97, .10), (.03, 1.03, .16), 90, ['hips'], .004)
+    for i, (x, z, o, l, c, tip) in enumerate([(.050, -.112, (.35, 0, -1), .52, 'c1', 'gold'), (-.050, -.112, (-.35, 0, -1), .52, 'c1', 'gold'), (.0, -.118, (0, 0, -1), .62, 'c2', 'gold'), (.105, -.085, (.8, 0, -.8), .42, 'gold', 'c1'), (-.105, -.085, (-.8, 0, -.8), .42, 'gold', 'c1')]):
+        o = V(*o) / np.linalg.norm(o); pt = lambda t: (x + o[0] * .16 * t, 1.0 - l * t, z + o[2] * .16 * t); ch = h.chain('st%d' % i, 'hips', [pt(0), pt(.33), pt(.66), pt(.98)])
+        h.lock(c, ch, [pt(0), pt(.33), pt(.7), pt(1.05)], .040, .008, ('v', *o), 9, 5, lambda t: (.45 + .75 * t) * (1 - t ** 7), raw=True); h.lock(tip, ch[-1], [tuple(V(*pt(q)) + o * .004) for q in (.78, .92, 1.03)], .036, .008, ('v', *o), 4, 5, lambda t: 1 - t ** 3, raw=True)
+    # short twists swept up and back, dipped in gold
+    scalp(h, .003, 1.728, 1.60, 1.655); C_ = V(0, 1.678, -.014)
+    for r, (el, n, l) in enumerate([(.42, 9, .062), (.78, 8, .080), (1.12, 6, .096), (1.46, 3, .104)]):
+        for i in range(n):
+            a = (i + .5 * (r % 2)) / n * 2 * np.pi + .2; g = V(np.sin(a) * np.cos(el), np.sin(el), np.cos(a) * np.cos(el))
+            if g[2] > .50 and el < .7: continue
+            b = C_ + g * V(.090, .102, .104); u = g * .62 + V(0, .62, -.30); u = u / np.linalg.norm(u); k = l * (1 + .15 * np.sin(i * 7 + r)); m = V(np.sin(i * 5.), 0, np.cos(i * 3.)) * .010
+            h.lock('hair', 'head', [tuple(b - g * .012), tuple(b + g * k * .30 + u * k * .2), tuple(b + u * k * .85 + m)], .0165, .0165, ('v', 0, .1, 1), 5, 6, lambda t: 1 - .30 * t); e = b + u * k * .62 + g * k * .10 + m; h.lock('gold', 'head', [tuple(e), tuple(e + u * k * .24), tuple(e + u * k * .46)], .0150, .0150, ('v', 0, .1, 1), 3, 6, lambda t: 1 - .75 * t ** 1.6)
+    for s in (1, -1): h.add('gold', lambda p, s=s: np.hypot(np.hypot(p[:, 1] - 1.592, p[:, 2] + .012) - .015, p[:, 0] - s * .104) - .0040, (min(s * .09, s * .12), 1.56, -.04), (max(s * .09, s * .12), 1.63, .02), 80, ['head'], .003, False)
+    return h
+
+# ---------- El Trueno, Mexico: the masked wrestler. A blue mask with gold lightning, a huge burning mane, claws of steel ----------
+def trueno():
+    h = Boss('trueno', False, dict(ua=(1.50, 1.50, 1.), fa=(1.55, 1.55, 1.), ha=(1.42, 1.42, 1.20), chest=(1.38, 1.28, 1.), spine=(1.18, 1.14, 1.), hips=(1.12, 1.10, 1.), th=(1.28, 1.28, .97), sh=(1.22, 1.22, .97), ft=(1.16, 1.12, 1.), neck=(1.75, 1.6, 1.)), .072, .024, (0, -.040, .028), -.020); F = False
+    def tights(p): q = mir(p); d = su(.03, leg(p, -.002, .25), ell(q, V(.124, .720, .034), (.056, .150, .052)), ell(q, V(.150, .700, .0), (.040, .150, .056))); return smax(smax(d, p[:, 1] - 1.0, .01), .425 - p[:, 1], .01)
+    base(h, trousers=tights, boots=False, glove='leather'); body = lambda p: carved(p, 1.2); h.add('skin', body, (-.30, .9, -.22), (.30, 1.64, .24), 2800, TOR + ['neck'], .0055); carve_pens(h, body=body)
+    A = lambda p: smax(arm(p, F), .130 - np.abs(p[:, 0]), .01); h.add('skin', A, (-.62, .97, -.12), (.62, 1.54, .12), 1500, ARM, .0052); arm_pens(h, 'skin', A, True)
+    zig = lambda u, n: np.abs(((u * n) % 1) * 2 - 1)
+    h.add('gold', lambda p: np.maximum(np.maximum(tights(p) - .006, np.abs(p[:, 2] - .012 - (zig(p[:, 1], 6.5) - .5) * .070) * .72 - .012), np.maximum(np.maximum(p[:, 1] - .92, .45 - p[:, 1]), .110 - np.abs(p[:, 0]))), (-.30, .42, -.07), (.30, .95, .09), 760, LEG, .0050, False)  # lightning down each leg
+    belt(h, 1.000, .042, 'strap', e=.024, tris=460); h.add('gold', lambda p: smax(ell(p, V(0, 1.000, .116), (.100, .072, .042)), .10 - p[:, 2], .006), (-.12, .91, .08), (.12, 1.09, .18), 440, ['hips'], .0045)
+    def bolt(c, k, z0, z1):  # a flat lightning bolt
+        P_ = np.array([(.10, 1.), (-.55, -.05), (-.05, -.05), (-.18, -1.), (.55, .18), (.05, .18), (.42, 1.)]) * k
+        def f(p):
+            q = p[:, :2] - np.array(c); d = np.full(len(p), 9.); ins = np.zeros(len(p), bool)
+            for i in range(len(P_)):
+                a, b = P_[i], P_[(i + 1) % len(P_)]; e = b - a; w = q - a; t = np.clip(w @ e / (e @ e), 0, 1); d = np.minimum(d, np.hypot(*(w - t[:, None] * e).T)); c1 = (a[1] > q[:, 1]) != (b[1] > q[:, 1]); ins ^= c1 & (q[:, 0] < (b[0] - a[0]) * (q[:, 1] - a[1]) / (b[1] - a[1] + 1e-12) + a[0])
+            return np.maximum(np.where(ins, -d, d), np.maximum(z0 - p[:, 2], p[:, 2] - z1))
+        return f
+    h.add('c1', bolt((0, 1.000), .058, .10, .170), (-.06, .93, .08), (.06, 1.07, .19), 240, ['hips'], .0038, False)
+    for s in (1, -1): h.add('gold', lambda p, s=s: ell(p, V(s * .130, 1.000, .084), (.034, .040, .036)), (min(s * .08, s * .18), .95, .03), (max(s * .08, s * .18), 1.05, .14), 150, ['hips'], .005)
+    for i, (x, z, o, w) in enumerate([(.152, .015, (1, 0, .15), .078), (-.152, .015, (-1, 0, .15), .078), (.0, -.120, (0, 0, -1), .105)]): tail(h, 'st%d' % i, x, z, o, w, .30, 'c1', 'gold', 1.0)
+    # tall laced boots, a knee pad with a bolt
+    def shell(p, e=0.): q = mir(p); d = path(q, [((.128, .47, .008), .092), ((.134, .35, -.004), .094), ((.139, .23, -.014), .072), ((.142, .12, -.018), .062)], .04); d = su(.03, d, cone(q, V(.143, .062, -.046), V(.150, .056, .070), .056, .060), cone(q, V(.150, .054, .080), V(.156, .042, .155), .058, .044)); return smax(smax(d - e, -(p[:, 1] - .004), .01), p[:, 1] - .455, .008)
+    h.add('c1', shell, (-.27, -.02, -.16), (.27, .50, .25), 1500, ['shL', 'ftL', 'shR', 'ftR'], .0058); h.add('sole', lambda p: np.maximum(shell(p, .010), p[:, 1] - .030), (-.27, -.02, -.16), (.27, .06, .26), 260, ['ftL', 'ftR'], .006)
+    h.add('gold', lambda p: np.maximum(shell(p, .010), np.abs(p[:, 1] - .440) - .016), (-.27, .40, -.15), (.27, .48, .16), 300, ['shL', 'shR'], .0055)
+    for y in (.14, .19, .24, .29, .34, .39): h.add('cream', lambda p, y=y: np.maximum(np.maximum(shell(p, .009), np.abs(p[:, 1] - y - (np.abs(mir(p)[:, 0] - .138) - .02) * .7) - .0055), np.maximum(np.abs(mir(p)[:, 0] - .138) - .034, -p[:, 2])), (-.20, y - .04, .0), (.20, y + .05, .16), 150, ['shL', 'shR'], .0045, False)
+    knee = lambda p, e=0.: smax(ell(mir(p), V(.124, .535, .030), (.088 + e, .092 + e, .094 + e)), .010 - p[:, 2], .006); h.add('leather', knee, (-.28, .42, .0), (.28, .65, .20), 520, ['thL', 'shL', 'thR', 'shR'], .0055)
+    for s in (1, -1): h.add('gold', lambda p, s=s: np.maximum(bolt((s * .124, .535), .050, .05, .3)(p), np.maximum(knee(p, .007), -knee(p, -.004))), (s * .124 - .05, .47, .05), (s * .124 + .05, .60, .16), 200, ['thL', 'shL'] if s > 0 else ['thR', 'shR'], .0040, False)
+    # gauntlets: fur at the elbow, blue steel, four claws on each hand
+    armplate(h, 'c1', lambda t: .016 + .016 * np.clip(.9 - t, 0, 1), .16, 1.02, tris=820); armplate(h, 'gold', .030, .88, .99, tris=280); armplate(h, 'gold', lambda t: .036, .16, .25, tris=280)
+    h.add('metal', lambda p: smax(smax(hand(p) - .008, ((mir(p) - WR) @ D) - .076, .006), -((mir(p) - WR) @ V(.714, .70, 0)) - .004, .006), (-.72, .82, -.10), (.72, 1.12, .10), 560, ['haL', 'haR'], .0055)
+    for s, b in ((1, 'haL'), (-1, 'haR')):
+        m = V(s, 1, 1)
+        for z in (-.032, .0, .032): a = WR + .070 * D + V(.714, .70, 0) * .034 + V(0, 0, z); h.lock('metal', b, [tuple(a * m), tuple((a + .050 * D + V(.714, .70, 0) * .022) * m), tuple((a + .135 * D + V(.714, .70, 0) * .010) * m), tuple((a + .185 * D - V(.714, .70, 0) * .040) * m)],   .0215, .017, ('v', s * .7, .7, 0), 7, 6, lambda t: 1.0 - .93 * t ** 1.5, raw=True)
+        for i in range(9): g = i / 9 * 2 * np.pi; r = V(.714, .70, 0) * np.cos(g) + V(0, 0, 1) * np.sin(g); a = EL + .035 * D + r * .052; h.lock('hair', 'faL' if s > 0 else 'faR', [tuple(a * m), tuple((a + r * .034 - .030 * D) * m), tuple((a + r * .046 - .085 * D) * m)], .024, .012, ('v', *(r * m)), 5, 5, lambda t: 1 - t ** 2, raw=True)
+    # the mask: close to the skin, open at the eyes and mouth, gold lightning flying back from the eyes
+    H = lambda p: head(p, F); ey = lambda p, r, q=1.: (np.hypot((mir(hp(p))[:, 0] - .038) / 1.38, (hp(p)[:, 1] - 1.651 - (mir(hp(p))[:, 0] - .038) * .22)) - r) * HS
+    def spike_(p):  # the gold flare: teeth pointing up and back
+        m = mir(hp(p)); x, y = m[:, 0] - .038, hp(p)[:, 1] - 1.651; a = np.arctan2(y, x); r = np.hypot(x / 1.38, y - x * .22); k = np.clip(np.cos(a - .75), 0, 1); return (r - .0245 - .017 * k * (1 - zig(a / (2 * np.pi) + .02, 9)) - .010 * k) * HS
+    mo = lambda p: ell(hp(p), V(0, 1.572, .10), (.032, .0165, .05)) * HS; shell_ = lambda p, e: smax(H(p) - e, np.maximum(-ey(p, .0205), -mo(p)) + (p[:, 2] < 0) * -9., .003)
+    h.add('c1', lambda p: smax(shell_(p, .0085), 1.500 - p[:, 1], .008), (-.15, 1.46, -.17), (.15, 1.88, .19), 2300, ['head'], .0042)
+    h.add('gold', lambda p: np.maximum(np.maximum(shell_(p, .0125), spike_(p)), .0 - p[:, 2]), (-.15, 1.58, .0), (.15, 1.82, .18), 900, ['head'], .0036, False)
+    h.add('gold', lambda p: np.maximum(np.maximum(H(p) - .0125, np.abs(mo(p) - .0045) - .0050), .02 - p[:, 2]), (-.08, 1.51, .02), (.08, 1.63, .18), 320, ['head'], .0034, False)
+    h.add('gold', lambda p: np.maximum(bolt((0, HC[1] + (1.722 - HC[1]) * HS), .042, .0, .3)(p), H(p) - .0135), (-.05, 1.69, .04), (.05, 1.82, .19), 260, ['head'], .0036, False)
+    h.add('c1', lambda p: smax(cone(p, V(0, 1.45, -.020), V(0, 1.57, -.010), .064, .062), np.maximum(1.478 - p[:, 1], p[:, 1] - 1.56), .008), (-.1, 1.44, -.11), (.1, 1.58, .08), 260, ['neck', 'head'], .006)
+    for s in (1, -1): h.lock('c1', 'head', [(s * .070, 1.752, .030), (s * .100, 1.800, .010), (s * .118, 1.872, -.010)], .024, .016, ('v', s, .3, 1), 6, 6, lambda t: 1 - .92 * t ** 1.4); h.lock('gold', 'head', [(s * .076, 1.762, .042), (s * .100, 1.800, .026), (s * .114, 1.848, .008)], .012, .010, ('v', s, .3, 1), 5, 5, lambda t: 1 - .92 * t ** 1.4)
+    # the mane: rows of great locks, up, out and far down the back
+    L = h.lock; pr = lambda t: min(1, .62 + 1.6 * t) * (1 - t ** 1.7); C_ = V(0, 1.680, -.030)
+    for r, (el, n, l, back) in enumerate([(1.30, 5, .27, .25), (.92, 9, .33, .45), (.52, 11, .37, .6), (.12, 11, .38, .7), (-.30, 10, .36, .7)]):
+        for i in range(n):
+            a = (i / (n - 1) - .5) * (3.6 if r else 2.6); g = V(np.sin(a) * np.cos(el), np.sin(el), -np.cos(a) * np.cos(el)); b = C_ + g * V(.094, .100, .100); k = l * (1 + .16 * np.sin(i * 5.1 + r * 2)); u = g + V(0, .30 - .16 * r, -.35 * back); u = u / np.linalg.norm(u); e = b + u * k + V(0, -k * .20, -.03)
+            L('hair' if (i + r) % 4 else 'c2', 'head', [tuple(b - g * .02), tuple(b + g * k * .40 + V(0, .045, 0)), tuple(b + u * k * .80 + V(0, .05, 0)), tuple(e)], .052, .023, ('v', *g), 9, 5, pr)
+    bk = h.chain('br', 'head', [(0, 1.66, -.16), (0, 1.48, -.25), (0, 1.28, -.28), (0, 1.08, -.27), (0, .90, -.25)])
+    for i in range(9): a = (i - 4) / 4; e = .86 + .07 * (i % 3) + .16 * abs(a); L('hair' if i % 3 else 'c2', bk, [(a * .10, 1.72 - .04 * a * a, -.130), (a * .20, 1.62, -.27 + .05 * a * a), (a * .22, 1.36, -.32 + .07 * a * a), (a * .19 + .02 * (-1) ** i, 1.10, -.28 + .05 * a * a), (a * .13, e, -.27)], .054, .030, ('v', a * .9, .1, -1), seg=12, prof=pr, raw=True)
+    for s in (1, -1):
+        for dy, l in ((.02, .20), (-.04, .22), (-.09, .20)): L('hair', 'head', [(s * .090, 1.660 + dy, -.020), (s * .150, 1.690 + dy, -.010), (s * .172, 1.620 + dy, .010), (s * .140, 1.660 + dy - l, .020)], .034, .020, ('v', s, 0, .4), 8, 6, pr)
+    return h
+
+def slimleg(p, e=0.):
+    q = mir(p); d = path(q, [((.080, .93, -.004), .094), ((.108, .72, .004), .083), ((.123, .52, .012), .064), ((.131, .37, -.006), .068), ((.137, .26, -.012), .052), ((.140, .13, -.018), .046)], .05); d = su(.06, d, ell(p, V(0, .955, -.002), (.138, .085, .098))); return smax(d - e, p[:, 1] - 1.0, .01)
+def slimboot(p, e=0.): q = mir(p); d = su(.03, cone(q, V(.137, .27, -.012), V(.141, .12, -.020), .056, .048), cone(q, V(.143, .060, -.044), V(.149, .052, .066), .044, .050), cone(q, V(.149, .050, .076), V(.154, .036, .158), .048, .030)); return smax(d - e, -(p[:, 1] - .002), .01)
+
+# ---------- Nefra, Egypt: the spear dancer. Tall, still, gold at the throat, a black braided bob hung with beads ----------
+def nefra():
+    h = Boss('nefra', True, dict(ua=(1.10, 1.10, 1.03), fa=(1.08, 1.08, 1.03), chest=(1.05, 1.02, 1.), spine=(.92, .94, 1.), hips=(1.0, .98, 1.), th=(.98, .98, 1.10), sh=(.94, .96, 1.10), neck=(1.0, 1.0, 1.)), .010, .0, (0, .012, 0), .095); F = True
+    base(h, trousers=lambda p: smax(slimleg(p, -.016 * np.clip((.60 - p[:, 1]) / .06, 0, 1)), .445 - p[:, 1], .008), boots=False, glove='skin'); h.add('gold', slimboot, (-.24, -.02, -.13), (.24, .33, .23), 900, ['shL', 'ftL', 'shR', 'ftR'], .0055); h.add('sole', lambda p: np.maximum(slimboot(p, .009), p[:, 1] - .026), (-.24, -.02, -.14), (.24, .05, .24), 240, ['ftL', 'ftR'], .006); f = vest(h, 'c1', low=.95); body_pens(h, 'c1', f, low=False)
+    A = lambda p: smax(arm(p, F), .150 - np.abs(p[:, 0]), .01); h.add('skin', A, (-.62, .97, -.1), (.62, 1.52, .1), 1100, ARM, .0055); arm_pens(h, 'skin', A, True)
+    # the broad collar: rows of gold, turquoise and red round the neck, with drops along its edge
+    R_ = lambda p: np.hypot(p[:, 0] * .92, p[:, 2] + .012 - (p[:, 1] - 1.45) * .0); ds = lambda p: np.linalg.norm((p - V(0, 1.480, -.020)) * V(.95, 1.15, 1.05), axis=1); skin_ = lambda p: np.minimum(torso(p, F, .012), arm(p, F, .010))
+    for i, (r0, r1, c) in enumerate([(.082, .098, 'gold'), (.098, .114, 'c2'), (.114, .124, 'gold'), (.124, .142, 'strap'), (.142, .152, 'gold'), (.152, .170, 'c2'), (.170, .184, 'gold')]):
+        h.add(c, lambda p, r0=r0, r1=r1, i=i: np.maximum(np.abs(skin_(p) - .004) - .006 - (.0025 if c == 'gold' else 0), np.maximum(r0 - ds(p), ds(p) - r1)), (-.24, 1.26, -.20), (.24, 1.52, .18), 520, ['chest'], .0048, i == 6)
+    for i in range(18):
+        a = (i + .5) / 18 * 2 * np.pi; g = V(np.sin(a), -.86 + .20 * abs(np.sin(a)), np.cos(a)); g = g / np.linalg.norm(g); t = np.linspace(.10, .24, 200); P_ = V(0, 1.480, -.020) + t[:, None] * g; e = P_[np.argmin(np.abs(ds(P_) - .186))]
+        for _ in range(8): gg, dd = grad(skin_, e[None]); e = e - gg[0] * (dd[0] - .008)
+        h.add('gold', lambda p, e=e: ell(p, e + V(0, -.006, 0), (.0085, .016, .0085)), tuple(e - .024), tuple(e + .024), 50, ['chest'], .004, False)
+    # gold on the arms, a gold belt, long white panels edged with turquoise
+    bracer(h, .30, .98, 'gold', .010, 480); bracer(h, .44, .52, 'c2', .016, 200); bracer(h, .72, .80, 'c2', .015, 200); armband(h, .46, .62, 'gold', .009, 260); armband(h, .51, .57, 'c2', .014, 180)
+    belt(h, 1.010, .034, 'gold', e=.018, tris=420); belt(h, 1.010, .012, 'c2', e=.024, tris=300)
+    h.add('gold', lambda p: np.maximum(ell(p, V(0, 1.008, .108), (.048, .050, .024)), -9.), (-.07, .94, .07), (.07, 1.07, .15), 200, ['hips'], .0045); h.add('strap', lambda p: ell(p, V(0, 1.008, .126), (.026, .030, .014)), (-.04, .97, .10), (.04, 1.05, .15), 120, ['hips'], .004)
+    for i, (x, z, o, w, l, c, e) in enumerate([(0, .108, (0, 0, 1), .072, .62, 'c1', 'c2'), (0, -.112, (0, 0, -1), .098, .66, 'c1', 'c2'), (.138, .01, (1, 0, .1), .060, .34, 'c2', 'gold'), (-.138, .01, (-1, 0, .1), .060, .34, 'c2', 'gold')]): tail(h, 'st%d' % i, x, z, o, w, l, c, e, 1.0)
+    Q_ = [(0, 1.0 - .62 * 1.05 * q, .120 + .09 * q) for q in (0, .32, .66, .98)]; h.lock('gold', ['st00', 'st01', 'st02', 'st03'], Q_, .017, .007, ('v', 0, 0, 1), 9, 5, lambda t: .8 + .5 * t, raw=True)  # a gold strip that hangs exactly as the cloth does
+    # greaves and sandals of gold
+    greave = lambda p, e=0.: np.minimum(slimleg(p, .013 + e), slimboot(p, .008 + e)); h.add('gold', lambda p: smax(greave(p) - .007 * np.exp(-((mir(p)[:, 0] - .133) / .012) ** 2) * (p[:, 2] > 0), np.maximum(.13 - p[:, 1], p[:, 1] - .500 - .55 * np.clip(p[:, 2], -.03, .1)), .008), (-.27, .10, -.17), (.27, .60, .17), 1500 if S.DETAIL > .5 else 2600, ['shL', 'shR'], .0050)
+    for y in (.20, .40): h.add('c2', lambda p, y=y: np.maximum(np.maximum(greave(p, .007), np.abs(p[:, 1] - y) - .010), -9.), (-.27, y - .03, -.17), (.27, y + .03, .17), 340, ['shL', 'shR'], .0048, False)
+    # hair: a black bob of fine braids with a straight fringe, beads at the ends, a gold band and a sun disc
+    cap(h, .015, 1.728, 1.60, tris=900); L = h.lock; Cc = V(0, 1.69, -.014)
+    for i in range(23):
+        a = -2.32 + 4.64 * i / 22 + np.pi; g = V(np.sin(a), 0, np.cos(a)); fr = np.clip(g[2], 0, 1); b = Cc + V(g[0] * .080, .070, g[2] * .092); e = Cc + V(g[0] * (.128 + .012 * (i % 2)), -.185 - .012 * (i % 2), g[2] * .128 - .004); m = Cc + V(g[0] * .136, -.020, g[2] * .138)
+        L('hair', 'head', [tuple(b), tuple(m + V(0, .080, 0)), tuple(m + V(0, -.05, 0)), tuple(e)], .0170, .0145, ('v', *g), 9, 6, lambda t: (min(1, .6 + 2 * t)) * (1 + .13 * np.sin(t * 44)), raw=False)
+        L('gold', 'head', [tuple(e + V(0, .016, 0)), tuple(e + V(0, .004, 0)), tuple(e + V(0, -.012, 0))], .0165, .0150, ('v', *g), 2, 6, lambda t: 1.0)
+    for i in range(7): x = (i - 3) * .0215; z = .103 - x * x * 6.; L('hair', 'head', [(x * .8, 1.785, .040), (x, 1.768, z + .002), (x * 1.06, 1.712, z + .010), (x * 1.08, 1.686 + abs(x) * .06, z + .006)], .0135, .010, ('v', x * 6, 0, 1), 7, 6, lambda t: 1.0 if t < .97 else .9)
+    def band(p): q = hp(p); return smax(ell(q, V(0, 1.690, -.014), (.121, .128, .134)), slab(q, V(0, 1.738, 0), V(0, 1, -.10), .0095), .003) * HS
+    h.add('gold', band, (-.18, 1.66, -.20), (.18, 1.86, .19), 620, ['head'], .0048, False)
+    h.add('gold', lambda p: np.maximum(np.hypot(hp(p)[:, 0], hp(p)[:, 1] - 1.782) - .030, np.abs(hp(p)[:, 2] - .112) - .007) * HS, (-.05, 1.76, .10), (.05, 1.86, .15), 200, ['head'], .0036, False); h.add('strap', lambda p: ell(hp(p), V(0, 1.782, .119), (.019, .019, .008)) * HS, (-.04, 1.78, .11), (.04, 1.85, .16), 120, ['head'], .0036, False)
+    for s in (1, -1): L('c2', 'head', [(s * .030, 1.752, .112), (s * .062, 1.795, .100), (s * .078, 1.862, .070)], .013, .006, ('v', s * .4, 0, 1), 6, 5, lambda t: (.6 + 1.1 * t) * (1 - t ** 4)); L('gold', 'head', [(s * .020, 1.752, .116), (s * .040, 1.800, .108), (s * .046, 1.850, .090)], .009, .006, ('v', s * .3, 0, 1), 5, 5, lambda t: (.6 + 1.1 * t) * (1 - t ** 4))
+    return h
+
+# ---------- Lady Sterling, England: the fencer. A racing-green tailcoat, a white cravat, tall boots, a small tilted top hat ----------
+def sterling():
+    h = Boss('sterling', True, dict(ua=(.96, .96, 1.), fa=(.96, .96, 1.), chest=(.98, .98, 1.), spine=(.86, .90, 1.), hips=(.94, .94, 1.), th=(.94, .94, 1.08), sh=(.92, .94, 1.08), neck=(.94, .94, 1.)), .0, .0, (0, .006, 0), .075); F = True
+    base(h, trousers=slimleg, boots=False, glove='cream')
+    def shell(p, e=0.): q = mir(p); d = path(q, [((.124, .510, .012), .077), ((.131, .37, -.006), .079), ((.137, .26, -.012), .062), ((.140, .13, -.018), .053)], .04); d = su(.03, d, cone(q, V(.143, .064, -.044), V(.149, .056, .066), .046, .052), cone(q, V(.149, .052, .076), V(.154, .036, .160), .050, .030)); return smax(smax(d - e, -(p[:, 1] - .004), .01), p[:, 1] - .470 - .55 * np.clip(p[:, 2], 0, .1), .008)
+    h.add('leather', shell, (-.26, -.02, -.15), (.26, .57, .24), 1500, ['shL', 'ftL', 'shR', 'ftR'], .0055); h.add('sole', lambda p: np.maximum(shell(p, .008), p[:, 1] - .026), (-.26, -.02, -.15), (.26, .05, .25), 240, ['ftL', 'ftR'], .006)
+    h.add('strap', lambda p: np.maximum(shell(p, .008), np.abs(p[:, 1] - .455 - .55 * np.clip(p[:, 2], 0, .1)) - .024), (-.26, .40, -.14), (.26, .57, .17), 380, ['shL', 'shR'], .0055); h.add('metal', lambda p: np.maximum(shell(p, .009), np.abs(p[:, 1] - .125 - .25 * p[:, 2]) - .010), (-.24, .06, -.13), (.24, .20, .12), 240, ['shL', 'shR', 'ftL', 'ftR'], .0055, False)
+    for q in ([(.150, .40, .10), (.146, .30, .10), (.150, .20, .08)], [(.100, .34, .10), (.120, .24, .08)]): h.ink('leather', shell, q, .0036, ['shL', 'shR'])
+    # waistcoat, coat with wide lapels and silver edges
+    w_ = vest(h, 'c2', low=.955); op = lambda p: np.interp(p[:, 1], [.96, 1.08, 1.18, 1.32, 1.46], [.105, .052, .040, .072, .100]); wa = lambda p, e=0.: smax(smax(torso(p, F, .023 + e) - .010 * np.exp(-((p[:, 1] - 1.12) / .05) ** 2) * 0, .985 - p[:, 1], .01), p[:, 1] - 1.470, .012)
+    J_ = lambda p: smax(wa(p), np.where(p[:, 2] > 0, op(p) - np.abs(p[:, 0]), -1), .006); h.add('c1', J_, LO, HI, 1700, TOR + ['neck'], .0060); I = lambda q, both=True: h.ink('c1', J_, q, .0040, TOR, both); I([(.150, 1.34, .08), (.125, 1.24, .10), (.112, 1.10, .10), (.128, 1.0, .10)]); I([(.13, 1.36, -.12), (.090, 1.24, -.13), (.066, 1.10, -.12), (.075, 1.0, -.12)]); I([(0, 1.44, -.13), (.002, 1.25, -.13), (0, 1.0, -.12)], False)
+    h.add('metal', lambda p: np.maximum(np.maximum(wa(p, .004), np.abs(np.abs(p[:, 0]) - op(p) - .002) - .0060), -p[:, 2] + .01), LO, HI, 460, TOR, .0048, False)
+    lap = lambda p: np.maximum(np.maximum(wa(p, .010), np.maximum(op(p) - np.abs(p[:, 0]), np.abs(p[:, 0]) - op(p) - .046 * np.clip((p[:, 1] - 1.17) / .20, 0, 1) - (.022 * (np.abs(p[:, 1] - 1.385) > .010)) * (p[:, 1] > 1.36))), np.maximum(1.17 - p[:, 1], p[:, 1] - 1.455)) + (p[:, 2] < 0) * 1.; h.add('c1dark', lap, (-.22, 1.15, -.01), (.22, 1.48, .18), 520, TOR, .0048, False)
+    for y in (1.075, 1.130): z = zat(lambda p: wa(p), .078, y); h.add('metal', lambda p, y=y, z=z: ell(mir(p), V(.078, y, z + .003), (.012, .012, .008)), (-.10, y - .02, z - .02), (.10, y + .02, z + .03), 110, TOR, .004, False)
+    for y in (1.02, 1.075, 1.13, 1.185): z = zat(w_, 0, y); h.add('gold', lambda p, y=y, z=z: ell(p, V(0, y, z + .002), (.0095, .0095, .007)), (-.02, y - .02, z - .02), (.02, y + .02, z + .03), 60, TOR, .004, False)
+    s = sleeves(h, 'c1', .012, .84, 1700); arm_pens(h, 'c1', s, False); bracer(h, .66, .84, 'c1dark', .021, 380); bracer(h, .81, .86, 'metal', .026, 240)
+    def frill(p): q = mir(p); t = ((q - EL) @ D) / .255; g = np.arctan2(q[:, 2], (q - EL) @ V(.714, .70, 0)); return np.maximum(np.abs(arm(p, F, .012 + .055 * np.clip(t - .84, 0, .2) / .2) + .005 * np.sin(g * 9)) - .006, np.maximum(.84 - t, t - 1.03) * .255)
+    h.add('cream', frill, (-.62, .94, -.12), (.62, 1.16, .12), 620, ['faL', 'faR'], .0055, False)
+    # the cravat: three falls of ruffles and a red stone
+    h.add('cream', lambda p: smax(cone(p, V(0, 1.44, -.018), V(0, 1.520, -.010), .058, .052), np.maximum(1.440 - p[:, 1], p[:, 1] - 1.520), .008), (-.09, 1.42, -.10), (.09, 1.54, .07), 220, ['neck', 'chest'], .006)
+    for i, (y, w, l) in enumerate([(1.330, .054, .085), (1.375, .048, .080), (1.420, .042, .075)]):
+        for x in (-1, 0, 1): z = zat(lambda p: torso(p, F, .020), 0, y); h.lock('cream', 'chest', [(x * w * .25, y + .030, z + .006 + i * .004), (x * w * .62, y, z + .020 + i * .004), (x * w * .92, y - l * .62, z + .012 + i * .002)], .026, .010, ('v', x * .4, 0, 1), 6, 6, lambda t: (.55 + .8 * t) * (1 if t < .93 else .8), raw=True)
+    h.add('gold', lambda p: ell(p, V(0, 1.448, .092), (.020, .020, .012)), (-.03, 1.42, .06), (.03, 1.48, .12), 100, ['chest'], .004, False); h.add('c2', lambda p: ell(p, V(0, 1.448, .101), (.0125, .0125, .009)), (-.02, 1.43, .08), (.02, 1.47, .12), 80, ['chest'], .0036, False)
+    # the tails, crimson inside, and a sword belt
+    belt(h, .985, .018, 'strap', e=.030, tris=360); h.add('gold', lambda p: box(p, V(0, .985, .128), (.024, .024, .010), .006), (-.04, .94, .09), (.04, 1.03, .16), 80, ['hips'], .0045)
+    for i, (x, z, w, o, end) in enumerate([(.074, -.104, .082, (.34, 0, -1), .30), (-.074, -.104, .082, (-.34, 0, -1), .30), (.148, -.028, .062, (1, 0, -.4), .52), (-.148, -.028, .062, (-1, 0, -.4), .52)]):
+        o = V(*o) / np.linalg.norm(o); T = [(0, 1.0), (.6, 1 - (1 - end) * .3), (1.2, 1 - (1 - end) * .68), (1.6, end)]; pt = lambda k, y, g=0.: tuple(V(x, y, z) + o * (.085 * k + g)); ch = h.chain('ct%d' % i, 'hips', [pt(k, y) for k, y in ((0, .98), (.55, 1 - (1 - end) * .28), (1.1, 1 - (1 - end) * .6), (1.45, end + .10))]); W = lambda t: (.95 + .28 * t) * (1 if t < .9 else 1 - (t - .9) * 5)
+        h.lock('c1', ch, [pt(*t) for t in T], w, .009, ('v', *o), 10, 6, W, raw=True); h.lock('c2', ch, [pt(*t, -.010) for t in T], w * .98, .005, ('v', *o), 10, 6, W, raw=True); h.lock('metal', ch, [pt(*t, .003) for t in T], w * 1.03, .005, ('v', *o), 10, 6, W, raw=True)
+    # copper hair: swept to one side, pinned up in a knot, one long curl; the hat tilted over the right eye
+    cap(h, .013, 1.722, 1.60, tris=800); L = h.lock; pr = lambda t: min(1, .7 + 1.4 * t) * (1 - t ** 3)
+    for a, b, c, d, w in [((-.030, 1.765, .068), (.030, 1.812, .100), (.090, 1.764, .062), (.099, 1.690, .016), .030), ((-.035, 1.770, .056), (.060, 1.822, .060), (.112, 1.730, .010), (.092, 1.620, -.050), .036), ((-.030, 1.760, .070), (-.070, 1.790, .075), (-.104, 1.735, .030), (-.094, 1.650, -.034), .028), ((-.03, 1.780, .03), (-.085, 1.800, .01), (-.112, 1.700, -.05), (-.05, 1.62, -.11), .036), ((.02, 1.79, .02), (.07, 1.80, -.07), (.08, 1.69, -.14), (.02, 1.62, -.125), .040), ((-.02, 1.79, .0), (-.05, 1.80, -.09), (-.07, 1.69, -.145), (-.01, 1.62, -.125), .040)]: L('hair', 'head', [a, b, c, d], w, .017, ('p', 0, 1.66, -.02), 9, 6, pr)
+    for x0, x1, y1, w in ((-.050, -.016, 1.694, .020), (-.030, .030, 1.690, .024), (-.010, .066, 1.684, .024), (.020, .084, 1.690, .018)): L('hair', 'head', [(x0, 1.772, .060), ((x0 + x1) / 2 - .01, 1.790, .112), (x1 * .9, 1.745, .116 - abs(x1) * .35), (x1 * 1.12, y1, .110 - abs(x1) * .55)], w, .011, ('p', 0, 1.66, -.02), 8, 6, lambda t: min(1, .6 + 2 * t) * (1 - t ** 2.4))
+    h.add('hair', lambda p: ell(hp(p), V(0, 1.640, -.140), (.052, .050, .044)) * HS - .004 * np.sin(np.arctan2(p[:, 0], p[:, 1] - 1.653) * 3 + np.hypot(p[:, 0], p[:, 1] - 1.653) * 90), (-.08, 1.57, -.24), (.08, 1.74, -.09), 420, ['head'], .005)
+    for s, n in ((1, 3), (-1, 2)):
+        for i in range(n): x = s * (.094 - i * .010); z = -.012 - i * .038; L('hair', 'head', [(x, 1.660, z), (x * 1.18, 1.600, z + .012), (x * .98, 1.545, z - .006), (x * 1.16, 1.490, z + .010), (x * 1.0, 1.435 - .03 * (i == 0), z)], .0155, .011, ('p', 0, 1.6, -.02), 11, 6, lambda t: (1 - t ** 3) * (1 + .15 * np.sin(t * 20)), thru=True)
+    B_ = rot(.10, 0, .36); HP = V(-.034, 1.765, .010); tq = lambda p: (hp(p) - HP) @ B_
+    h.add('c1', lambda p: smax(np.hypot(tq(p)[:, 0], tq(p)[:, 2]) - .066 - .12 * np.clip(tq(p)[:, 1] - .03, 0, 1), np.maximum(-tq(p)[:, 1], tq(p)[:, 1] - .105), .006) * HS, (-.26, 1.78, -.13), (.09, 2.06, .16), 620, ['head'], .0050)
+    h.add('c1', lambda p: np.maximum(np.hypot(tq(p)[:, 0] / 1.0, tq(p)[:, 2]) - .108, np.abs(tq(p)[:, 1] - .004 - 1.6 * tq(p)[:, 0] ** 2) - .0055) * HS, (-.26, 1.72, -.15), (.13, 1.96, .18), 520, ['head'], .0048, False)
+    h.add('c2', lambda p: np.maximum(np.hypot(tq(p)[:, 0], tq(p)[:, 2]) - .072, np.abs(tq(p)[:, 1] - .024) - .013) * HS, (-.24, 1.76, -.13), (.09, 1.98, .16), 300, ['head'], .0048, False)
+    c = HP + B_ @ V(.060, .026, .044)
+    for d, l, w, k in (((.35, 1, -.35), .20, .022, 'cream'), ((.6, .8, -.5), .15, .018, 'metal')): d = V(*d) / np.linalg.norm(d); L(k, 'head', [tuple(c), tuple(c + d * l * .5 + V(.02, .02, 0)), tuple(c + d * l * .9 + V(.03, 0, -.04)), tuple(c + d * l + V(.05, -.05, -.07))], w, .006, ('v', 1, 0, .8), 8, 5, lambda t: min(1, .3 + 2 * t) * (1 - t ** 3))
+    h.add('gold', lambda p: ell(hp(p), c, (.013, .013, .013)) * HS, tuple((c - HC) * HS + HC - .02), tuple((c - HC) * HS + HC + .02), 60, ['head'], .0036, False)
+    return h
+
+BOSS = dict(zuma=zuma, freya=freya, oyama=oyama, orbit=orbit, vento=vento, trueno=trueno, nefra=nefra, sterling=sterling)
 def one(n):
     S.DETAIL = .62; k, d = BOSS[n]().build()
     for key, det, keys in (('low', .09, ('p', 'f', 'bi', 'bw', 'head')), ('mid', .24, ('p', 'n', 'sa', 'uv', 'f', 'bi', 'bw', 'head'))): S.DETAIL = det; q = BOSS[n]().build()[1]; d[key] = {x: q[x] for x in keys}

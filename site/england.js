@@ -56,7 +56,7 @@ export const RIVALS = [
   { post: 'st1', bot: 'easy', lives: 1 }, { post: 'st2', bot: 'normal', lives: 1 }, { post: 'p2', bot: 'easy', lives: 1 },
   { post: 'works', at: [2, 1], bot: 'easy', lives: 1 }, { post: 'works', at: [6, 3], bot: 'normal', lives: 1 }, { post: 'works', at: [9, 7], bot: 'normal', lives: 1 }, { post: 'yard', bot: 'normal', lives: 1 },
   { post: 'dial', late: 1.5, bot: 'normal', lives: 1 }, { post: 'dial', late: 20, bot: 'normal', lives: 1 }, { post: 'dial', late: 38, bot: 'normal', lives: 1 }, { post: 'l3', bot: 'normal', lives: 1 },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1, zeal: 1.2, weapon: 'sword', champion: true },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1, zeal: 1.2, champion: true, boss: 'sterling' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -98,7 +98,7 @@ export const ENGLAND = {
   blocked(w, x, z, y, pad = -.5) { return w.isles.some(h => (h.house || h.wall) && h.state !== 'gone' && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > pad); },
   /* What to do next: a point for the marker and a short line. The winding key has no marker until you have looked for a while. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1); return { x: T.x, y: T.y + 2.7, z: T.z, say: q.bell.st === 'off' ? 'Beat the champion' : 'The bell! Jump the wave', thief: 1 }; }
+    const q = w.quest, p = w.f[0]; if (q.leg > 3) { const T = w.f.at(-1); return { x: T.x, y: T.y + 2.7, z: T.z, say: q.bell.st === 'off' ? 'Beat Lady Sterling' : 'The bell! Jump the wave', thief: 1 }; }
     const to = (k, say) => { const I = at(w, k); return { x: I.x, y: I.y + 2.6, z: I.z, say }; };
     if (!q.n) {
       if (q.at < IN) { const b = q.bridge; if (PATH[q.at] === 'p1') return to('p2', b.st === 'down' ? 'Cross now!' : 'Wait for the bridge to drop'); if (q.at === IN - 1) { const [x, z] = cell(5, 0); return { x, y: WORKS.y + 2.6, z, say: 'Go into the clockworks' }; } return to(PATH[q.at + 1], q.at === 1 || q.at === 3 ? 'Hop on the bus' : 'Make for the clock tower'); }
@@ -113,7 +113,7 @@ export const ENGLAND = {
     const up = p.st !== 'dead', here = up ? isleAt(w, p.x, p.z, p.y) : null, stood = up && p.grounded && here && here.state !== 'gone' && abs(p.y - here.y) < .35;
     if (stood && !here.leaf) {
       const key = here.house || here.wall ? 'works' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
-      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', {}); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
+      if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: w.f.length - 1 }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
     for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev); else if (hypot(p.x - b.x, p.z - b.z) > 1.6) b.idle = 0;

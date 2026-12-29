@@ -1,6 +1,6 @@
 // The drawn portraits, wearing each country's colours. The files come from tools/portraits.py.
 import { image, pack } from './packs.js';
-const HEROES = ['tarn', 'sable', 'rook', 'juno', 'zuma', 'freya', 'oyama', 'orbit'], N = 320, art = {}, made = {};
+const HEROES = ['tarn', 'sable', 'rook', 'juno', 'zuma', 'freya', 'oyama', 'orbit', 'vento', 'trueno', 'nefra', 'sterling'], N = 320, art = {}, made = {};
 /* One pack each. Until it arrives, the game shows its own picture of that hero. */
 for (const k of HEROES) pack('face-' + k, 25, () => image('art/face-' + k + '.webp').then(i => { art[k] = i; }, () => {})); // a missing picture is no reason to stop
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));

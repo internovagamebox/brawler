@@ -48,7 +48,7 @@ export const RIVALS = [
   { post: 's2', bot: 'easy', lives: 1 }, { post: 'drum1', bot: 'easy', lives: 2 },
   { post: 'town', at: [3, 5], bot: 'easy', lives: 1 }, { post: 'town', at: [7, 4], bot: 'easy', lives: 1 }, { post: 'drum2', bot: 'easy', lives: 2 }, { post: 'drum2', bot: 'easy', lives: 2 },
   { post: 'l3', bot: 'easy', lives: 1 }, { post: 'car', bot: 'easy', lives: 1 }, { post: 'drum3', bot: 'easy', lives: 2 }, { post: 'drum3', bot: 'normal', lives: 2 },
-  { post: 'peak', bot: 'normal', lives: 2, tough: 1.12, zeal: 1.6, weapon: 'hammer', champion: true },
+  { post: 'peak', bot: 'normal', lives: 2, tough: 1.12, zeal: 1.6, champion: true, boss: 'vento' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -89,7 +89,7 @@ export const BRAZIL = {
   blocked(w, x, z, y) { return w.isles.some(h => (h.house || h.gun) && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > -.5) || w.quest.pads.some(p => hypot(p.x - x, p.z - z) < 1.8); },
   /* What to do next: a point for the marker and a short line. */
   target(w) {
-    const q = w.quest, p = w.f[0]; if (q.leg > 3 || q.float.done) return { x: 0, y: PEAK + 2.6, z: 0, say: 'Beat the champion' }; const [leg, way] = q.pos && q.pos[0] * 9 + q.pos[1] < q.leg * 9 + q.way ? q.pos : [q.leg, q.way], k = LEGS[leg][way], line = LINES[leg];
+    const q = w.quest, p = w.f[0]; if (q.leg > 3 || q.float.done) return { x: 0, y: PEAK + 2.6, z: 0, say: 'Beat Vento' }; const [leg, way] = q.pos && q.pos[0] * 9 + q.pos[1] < q.leg * 9 + q.way ? q.pos : [q.leg, q.way], k = LEGS[leg][way], line = LINES[leg];
     if (!k) { const d = at(w, 'd' + leg); return { x: d.x, y: d.y + SUN.up + 2, z: d.z, say: 'Bounce on the drum and break the sun', sun: 1 }; }
     const b = q.pads.find(b => b.goal === leg && q.n >= b.need); if (b && !way && abs(p.y - b.y) < 6 && hypot(p.x - b.x, p.z - b.z) < 22) return { x: b.x, y: b.y + 2.4, z: b.z, say: 'Step on the booster' };
     if (k === 'roof') { const [x, z] = townAt('d'); return { x, y: TOWN.y + TOWN.roofs.d + 2.4, z, say: line }; } const I = at(w, k); return { x: I.x, y: (k === 'float' && !q.float.on ? at(w, 'drum3').y : I.y) + 2.6, z: I.z, say: k === 'drum2' ? 'Glide across to the second drum' : k === 'car' ? 'Hop on the cable car' : k === 'float' ? 'Hop on the carnival float' : line };
@@ -100,7 +100,7 @@ export const BRAZIL = {
     /* how far you have got */
     if (stood) {
       const key = here.drum !== undefined ? 'drum' + (here.drum + 1) : here.roof === 'd' ? 'roof' : here.key, L = LEGS[q.leg] || [], i = L.indexOf(key); { const a = here.house && !(here.roof === 'd') ? 'town' : key, l = LEGS.findIndex(e => e.includes(a)), n = l < 0 ? -1 : LEGS[l].indexOf(a) + 1; if (a === 'beach') q.pos = [0, 0]; else if (l >= 0) q.pos = n >= LEGS[l].length && l < q.n ? [l + 1, 0] : [l, n]; } // where you stand on the way, in case you dropped back
-      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'peak') { q.float.done = 1; q.leg = 4; ev('champion', {}); } }
+      if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'peak') { q.float.done = 1; q.leg = 4; ev('champion', { id: w.f.length - 1 }); } }
       const K = ISLE[key], order = ['beach', 'drum1', 'town', 'drum2', 'l1', 'drum3', 'peak']; if (order.includes(key) && order.indexOf(key) > order.indexOf(w.isles[q.check].key)) { q.check = K; ev('checkpoint', { isle: K }); }
       if (here.key === 'town' || here.house) q.town = 1;
     }

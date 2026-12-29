@@ -47,7 +47,7 @@ export function layout() {
 export const RIVALS = [
   { post: 's2', bot: 'easy', lives: 1 }, { post: 'patio', bot: 'easy', lives: 1 }, { post: 'patio', bot: 'normal', lives: 1 }, { post: 'town', at: [5, 3], bot: 'easy', lives: 1 }, { post: 'town', at: [6, 7], bot: 'easy', lives: 1 },
   { post: 'garden', bot: 'normal', lives: 1 }, { post: 'garden', bot: 'easy', lives: 1 }, { post: 'h4', bot: 'easy', lives: 1 }, { post: 'court', bot: 'normal', lives: 2 }, { post: 'court', bot: 'easy', lives: 1 },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1.25, zeal: 2, weapon: 'hammer', champion: true },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.05, zeal: 1.7, champion: true, boss: 'trueno' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -90,7 +90,7 @@ export const MEXICO = {
   blocked(w, x, z, y) { return w.isles.some(h => (h.house || h.wall || h.home) && h.state !== 'gone' && h.y - h.thick < y + .5 && y < h.y - .5 && margin(h, x, z) > -.5); },
   /* What to do next: a point for the marker and a short line. */
   target(w) {
-    const q = w.quest, p = w.f[0], K = q.key; if (q.leg > 3) { const T = at(w, 'top'); return { x: T.x, y: T.y + 2.6, z: T.z, say: 'Beat the champion' }; }
+    const q = w.quest, p = w.f[0], K = q.key; if (q.leg > 3) { const T = at(w, 'top'); return { x: T.x, y: T.y + 2.6, z: T.z, say: 'Beat El Trueno' }; }
     const seg = q.n * 2 + (K ? 1 : 0), end = PATH.indexOf(ENDS[seg]); if (K && K.by !== 0) return { x: K.x, y: K.y + 2.2, z: K.z, say: K.by > 0 ? 'A rival has the key. Hit them!' : K.home ? 'Pick up the key' : 'Get the key back', key: 1 };
     if (q.at < end) { const k = PATH[q.at + 1], I = at(w, k); if (k === 'town') { const [x, z] = cell(3, 0); return { x, y: I.y + 2.6, z, say: LINES[seg] }; } return { x: I.x, y: I.y + 2.6, z: I.z, say: LINES[seg] }; }
     if (K) { const L = lockAt(w, q.n); return { x: L.x, y: L.y + 3, z: L.z, say: q.n ? LINES[seg] : 'Find the gate in the old town', lock: 1 }; } const g = q.pins[q.n]; return { x: g.x, y: g.y + 1.6, z: g.z, say: 'Hit the piñata. Jump when it goes up', speaker: 1 };
@@ -132,7 +132,7 @@ export const MEXICO = {
   },
   unlock(w, q, p, L, ev) {
     const n = q.n++; q.key = null; q.leg = q.n > 2 ? 4 : q.n; ev('unlock', { n, ...L }); if (!n) { at(w, 'gate').state = 'gone'; q.check = ISLE.town; } for (const e of w.f) if (e.id && e.post === ISLE[HOMES[n]]) e.lives = min(e.lives, 1);
-    if (q.n === 1) { q.bullT = .5; return; } q.check = ISLE[n === 1 ? 'court' : 'top']; if (n === 2) { q.bullT = 6; for (const k of ['l5', 'l6']) at(w, k).state = 'gone'; /* the last two ledges drop away, so nobody can stand below the edge and hide */ ev('bell', L); ev('champion', {}); }
+    if (q.n === 1) { q.bullT = .5; return; } q.check = ISLE[n === 1 ? 'court' : 'top']; if (n === 2) { q.bullT = 6; for (const k of ['l5', 'l6']) at(w, k).state = 'gone'; /* the last two ledges drop away, so nobody can stand below the edge and hide */ ev('bell', L); ev('champion', { id: w.f.length - 1 }); }
   },
   /* The paper bull. Garden and clock yard while you are busy there, and the top of the tower in the last fight. */
   bulls(w, q, p, here, ev) {

@@ -3,12 +3,12 @@ import { ROSTER } from './roster.js';
 /* second: hearts for the others, when only the first has `lives`. pals: squadmates beside you. squads: rival squads. per: fighters in each. lives: hearts for each rival. */
 export const HEARTS = 3, SQUADMATE = 'normal';
 export const STOPS = [ // [TEST] every number here is a first guess, to be tuned with real players
-  { place: 'brazil', own: true, home: 'br', win: 80, note: 'Break the three golden suns above the drums, then beat the champion on the peak.', tip: 'press Jump just as you land on a drum to bounce higher and hit twice as hard.' }, // a stop with its own arena: place names the country, home is its flag
-  { place: 'mexico', own: true, home: 'mx', win: 85, note: 'Break the three piñatas, carry each key to its lock, then beat the champion by the bell.', tip: 'block when a rival is close. Get knocked down and you drop the key.' },
+  { place: 'brazil', own: true, home: 'br', win: 80, note: 'Break the three golden suns above the drums, then beat Vento on the peak.', tip: 'press Jump just as you land on a drum to bounce higher and hit twice as hard.' }, // a stop with its own arena: place names the country, home is its flag
+  { place: 'mexico', own: true, home: 'mx', win: 85, note: 'Break the three piñatas, carry each key to its lock, then beat El Trueno by the bell.', tip: 'block when a rival is close. Get knocked down and you drop the key.' },
   { place: 'nigeria', own: true, home: 'ng', win: 90, note: 'Switch on the three speakers, watch out for the buses, then beat Zuma on the top stage.', tip: 'keep hitting a speaker. If you stop, its lights go out one by one.' },
-  { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat the champion on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
+  { place: 'egypt', own: true, home: 'eg', win: 95, note: 'Find the golden key in the tomb, open the sun door, then beat Nefra on the pharaoh\'s crown.', tip: 'when the sandstorm blows, hold Block and you stand firm.' },
   { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief in the neon alleys and on the night train, then beat Oyama on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
-  { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat the champion beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
+  { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat Lady Sterling beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
   { place: 'iceland', own: true, home: 'is', win: 130, note: 'Carry fire to the three beacons, over breaking ice and through the ice cave, then beat Freya Storm on the volcano.', tip: 'the ice breaks soon after you stand on it, so keep moving.' },
   { place: 'usa', own: true, home: 'us', win: 200, note: 'Hold the three big buttons, board the rocket before the countdown ends, then beat Max Orbit on the way up to space.', tip: 'stay on a button until its ring is full. If you are hit, you wait a moment.' },
 ];

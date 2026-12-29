@@ -100,7 +100,7 @@ export class Show {
 }
 const { BRAZIL } = B; let styled = 0;
 export class Carnival extends Show {
-  constructor(o) { super(o, B, { title: 'Brazil', goal: 'Break the three golden suns above the drums, then beat the champion on the peak.', lost: q => `You broke ${q.n} of 3 suns. Press Jump just as you land on a drum: you bounce higher and hit twice as hard.`, icon: sunIcon, count: 'Suns broken', pads: 3 }); this.stage = BRAZIL; }
+  constructor(o) { super(o, B, { title: 'Brazil', goal: 'Break the three golden suns above the drums, then beat Vento on the peak.', lost: q => `You broke ${q.n} of 3 suns. Press Jump just as you land on a drum: you bounce higher and hit twice as hard.`, icon: sunIcon, count: 'Suns broken', pads: 3 }); this.stage = BRAZIL; }
   build({ g, isles, I, see, add, solid, lit, chunk, island, plus }) {
     this.squash = [0, 0, 0];
     { const b = I('beach'), top = new THREE.CircleGeometry(b.r, 56); top.rotateX(-PI / 2); const m = add(g, top, see(toonMat({ map: beachTop(), emissive: '#ffffff', emissiveIntensity: .05 })), false, true); m.position.set(b.x, b.y + .01, b.z);
