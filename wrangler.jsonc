@@ -4,8 +4,8 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./dist-online", "binding": "ASSETS" },
-  "durable_objects": { "bindings": [{ "name": "ARENA", "class_name": "ArenaRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ArenaRoom"] }],
+  "durable_objects": { "bindings": [{ "name": "ARENA", "class_name": "ArenaRoom" }, { "name": "DOOR", "class_name": "Door" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ArenaRoom"] }, { "tag": "v2", "new_sqlite_classes": ["Door"] }],
   "build": { "command": "node tools/build.mjs dist-online online" },
   "observability": { "enabled": true }
 }

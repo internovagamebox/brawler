@@ -22,10 +22,10 @@ export function fillTeams(teams, { pool, level, size = ROOM.squad, total = ROOM.
 }
 
 export class Lobby {
-  constructor({ rng = Math.random } = {}) { this.rng = rng; this.t = 0; this.rooms = new Map(); this.players = new Map(); this.rallies = new Map(); this.n = 0; }
+  constructor({ rng = Math.random, first = '' } = {}) { this.rng = rng; this.first = first; this.t = 0; this.rooms = new Map(); this.players = new Map(); this.rallies = new Map(); this.n = 0; }
 
   /* A code belongs to a rally room: it outlives one match, and can run several arenas at once when many friends arrive. */
-  newCode() { let c; do c = Array.from({ length: 5 }, () => LETTERS[this.rng() * LETTERS.length | 0]).join(''); while (this.rallies.has(c)); return c; }
+  newCode() { let c; do c = this.first + Array.from({ length: 5 - this.first.length }, () => LETTERS[this.rng() * LETTERS.length | 0]).join(''); while (this.rallies.has(c)); return c; }
   create(code = this.newCode()) {
     const r = { id: ++this.n, code, phase: 'gathering', startsAt: this.t + ROOM.gather, startedAt: 0, squads: Array.from({ length: ROOM.squads }, () => ({ flag: '', players: [], out: 0 })) };
     this.rooms.set(r.id, r); this.rallies.set(code, this.t); return r;

@@ -17,6 +17,8 @@ export const USUAL = { map: 'day', rivals: 'normal', sides: 'solo', time: 'norma
 export const clean = o => Object.fromEntries(Object.keys(CHOICES).map(k => { const v = String(o && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : ''); return [k, Object.hasOwn(CHOICES[k][1], v) ? v : USUAL[k]]; }));
 /* Rooms have a code that starts with A. Ordinary codes never do, so a link to a closed room can't open something else by mistake. */
 export const isRoom = code => code[0] === 'A';
+/* And those of a Fight with E: the doorman (server/match.js) hands them out. */
+export const MATCH = 'E', isMatch = code => code[0] === MATCH;
 /* Who fights whom. n: how many friends. Returns the squad of each friend, in the order they joined. */
 export function sides(r, n) {
   if (r.sides === 'solo') return Array.from({ length: n }, (_, i) => i);

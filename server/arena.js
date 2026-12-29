@@ -1,8 +1,8 @@
 // One arena: who is in it, the fight itself, and what each phone is told. It decides every hit; phones only send what the thumbs do.
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import * as S from '../site/sim.js';
-import { fillTeams, POOL } from '../site/rooms.js';
-import { SEATS, clean, sides, canStart, isRoom, worldRules } from '../site/custom.js';
+import { fillTeams, POOL, ROOM } from '../site/rooms.js';
+import { SEATS, clean, sides, canStart, isRoom, isMatch, worldRules } from '../site/custom.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
 export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, bot: 'normal' };
 /* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. slow: a host's Start waits this long for phones still loading. */
@@ -18,19 +18,25 @@ export class Arena {
   get level() { return this.rules && this.rules.rivals !== 'none' ? this.rules.rivals : RULE.bot; }
   set(p) { return p.ready === this.n && (!this.rules || p.at === this.rules.map); }
   get busy() { return this.here.length > 0; }
+  /* A Fight, booked by the doorman (match.js): who is coming, and for which country. Nobody else gets in, and whoever is late or lost is played by a computer until they are here.
+     n is the place, so every phone shows the same one. */
+  expect({ place = 0, teams = [] }) {
+    this.n = place; this.teams = []; let id = 0;
+    for (const t of teams.slice(0, ROOM.squads)) this.teams.push(t.players.slice(0, ROOM.squad).map(q => { const p = { key: q.key, id: id++, conn: null, flag: t.flag, look: q.look, fit: q.fit, cape: q.cape, ready: -1, at: '', queue: [], held: null, quiet: 99, seq: 0, said: 0 }; this.all.set(p.key, p); return p; }));
+  }
 
   /* ---------- who is here ---------- */
   hello(conn, m) {
-    const key = word(m.key, /^[\w-]{8,40}$/, ''); if (!key) return this.close(conn, 'hello'); let p = this.all.get(key); const own = isRoom(this.code);
+    const key = word(m.key, /^[\w-]{8,40}$/, ''); if (!key) return this.close(conn, 'hello'); let p = this.all.get(key); const own = isRoom(this.code); if (isMatch(this.code) && (!this.teams || !p)) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); }
     if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } this.rules = clean(m.make); this.owner = key; }
     if (!p) { if (this.all.size >= this.seats) { this.send(conn, JSON.stringify({ t: 'full' })); return this.close(conn, 'full'); } let id = 0; while ([...this.all.values()].some(q => q.id === id)) id++; p = { key, id }; this.all.set(key, p); }
     else if (p.conn && p.conn !== conn) { const old = p.conn; p.conn = null; this.send(old, JSON.stringify({ t: 'moved' })); this.close(old, 'moved'); }
-    Object.assign(p, { conn, flag: word(m.flag, /^[a-z]{2}$/, 'us'), look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0, ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: 0, seq: 0, said: 0 });
+    Object.assign(p, { conn, ...(this.teams ? {} : { flag: word(m.flag, /^[a-z]{2}$/, 'us'), look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0 }), ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: 0, seq: 0, said: 0 });
     this.tell(); if (this.phase === 'fight' && p.seat !== undefined) this.send(conn, this.go(p)); return p;
   }
   find(conn) { for (const p of this.all.values()) if (p.conn === conn) return p; }
-  gone(conn) { const p = this.find(conn); if (!p) return; p.conn = null; p.quiet = 99; if (this.phase !== 'fight' || p.seat === undefined) { this.all.delete(p.key); if (this.phase === 'count' && !(this.rules && canStart(this.rules, this.all.size))) this.phase = 'wait'; if (!this.rules || !canStart(this.rules, this.here.length)) this.wanted = 0; } this.tell(); }
-  tell() { const s = JSON.stringify({ t: 'room', code: this.code, n: this.n, phase: this.phase, left: this.left || 0, ...(this.rules ? { rules: this.rules, host: this.host?.id ?? -1, go: this.wanted ? 1 : 0 } : {}), players: [...this.all.values()].map(p => ({ id: p.id, flag: p.flag, look: p.look, fit: p.fit, here: !!p.conn, ...(this.rules ? { ok: this.set(p) } : {}) })) }); for (const p of this.here) this.send(p.conn, s.slice(0, -1) + `,"you":${p.id}}`); }
+  gone(conn) { const p = this.find(conn); if (!p) return; p.conn = null; p.quiet = 99; if (this.teams) return; if (this.phase !== 'fight' || p.seat === undefined) { this.all.delete(p.key); if (this.phase === 'count' && !(this.rules && canStart(this.rules, this.all.size))) this.phase = 'wait'; if (!this.rules || !canStart(this.rules, this.here.length)) this.wanted = 0; } this.tell(); }
+  tell() { const s = JSON.stringify({ t: 'room', code: this.code, n: this.n, phase: this.phase, left: this.left || 0, ...(this.teams ? { match: 1 } : {}), ...(this.rules ? { rules: this.rules, host: this.host?.id ?? -1, go: this.wanted ? 1 : 0 } : {}), players: [...this.all.values()].map(p => ({ id: p.id, flag: p.flag, look: p.look, fit: p.fit, here: !!p.conn, ...(this.rules ? { ok: this.set(p) } : {}) })) }); for (const p of this.here) this.send(p.conn, s.slice(0, -1) + `,"you":${p.id}}`); }
 
   message(conn, data) {
     const p = this.find(conn);
@@ -46,8 +52,8 @@ export class Arena {
 
   /* ---------- the fight ---------- */
   begin() {
-    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[((i / 3 | 0) + i % 3) % 4], crew = this.cast(P.map(p => [p]), {}, pick);
-    const w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1]) this.neighbours(w, 0, 1); this.open(w, crew, P);
+    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[((i / 3 | 0) + i % 3) % 4], crew = this.cast(this.teams ? this.teams.map(l => l.filter(p => this.all.has(p.key))).filter(l => l.length) : P.map(p => [p]), {}, pick);
+    const w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1] && !this.teams) this.neighbours(w, 0, 1); this.open(w, crew, P);
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
   cast(teams, o, pick) {
@@ -102,12 +108,14 @@ export class Arena {
   run(dt) {
     this.t += dt; if ((this.sec = (this.sec || 0) + dt) >= 1) { this.sec = 0; for (const p of this.all.values()) p.said = 0; }
     const P = this.here;
-    if (this.phase === 'wait') { this.idle += dt; if (this.wanted) this.wanted += dt; if (this.rules ? this.wanted && (P.every(p => this.set(p)) || this.wanted > RULE.slow) : P.length === RULE.players && P.every(p => p.ready === this.n)) { this.phase = 'count'; this.left = RULE.count; this.idle = 0; this.tell(); } else if (this.idle > RULE.wait) for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'idle' })); this.close(p.conn, 'idle'); } }
+    if (this.phase === 'wait' && this.teams) { this.idle += dt; if (P.length && (P.length === this.all.size && P.every(p => p.ready === this.n) || this.idle > RULE.slow)) { this.idle = 0; this.begin(); } }
+    else if (this.phase === 'wait') { this.idle += dt; if (this.wanted) this.wanted += dt; if (this.rules ? this.wanted && (P.every(p => this.set(p)) || this.wanted > RULE.slow) : P.length === RULE.players && P.every(p => p.ready === this.n)) { this.phase = 'count'; this.left = RULE.count; this.idle = 0; this.tell(); } else if (this.idle > RULE.wait) for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'idle' })); this.close(p.conn, 'idle'); } }
     else if (this.phase === 'count') { const was = ceil(this.left); this.left -= dt; if (this.left <= 0) this.begin(); else if (ceil(this.left) !== was) this.tell(); }
     else if (this.phase === 'fight' && this.hold > 0) this.hold -= dt;
     else if (this.phase === 'fight') {
       this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) this.over = 1; }
       if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again || p.seat === undefined)) { // on to the next arena
+        if (this.teams) { this.phase = 'done'; for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'done' })); this.close(p.conn, 'done'); } return; }
         for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; this.phase = 'wait'; this.idle = 0; this.tell(); } }
     }
   }

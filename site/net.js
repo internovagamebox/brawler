@@ -21,7 +21,7 @@ export class Net {
   say(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   note(m) {
     if (this.lostAt) { this.lostAt = 0; this.on.back(); }
-    if (['full', 'moved', 'closed', 'idle'].includes(m.t)) return this.end(m.t);
+    if (['full', 'moved', 'closed', 'idle', 'done'].includes(m.t)) return this.end(m.t);
     if (m.t === 'room') { this.room = m; this.on.room(m); }
     if (m.t === 'go') this.go(m);
   }
@@ -83,4 +83,19 @@ export class Net {
   /* A correction slides in over a few frames instead of jumping. */
   ease(dt) { const o = this.off, k = Math.exp(-dt * 14); o.x *= k; o.y *= k; o.z *= k; }
   shift(M, s) { const o = this.off, w = this.world; if (!w || w.over) return; for (const p of [w.f[0]]) { p.x += o.x * s; p.y += o.y * s; p.z += o.z * s; } M[0].px += o.x * s; M[0].py += o.y * s; M[0].pz += o.z * s; if (s > 0) for (let i = 1; i < M.length; i++) { const f = w.f[i]; M[i].px = f.x; M[i].py = f.y; M[i].pz = f.z; } }
+}
+
+/* The wait for a Fight: the doorman on the server says who you are with, then where the fight is. on: { spot(m), meet(m), end(why) }
+   A lost line comes back by itself to the same arena, as long as it is still filling. */
+export class Queue {
+  constructor({ url, key, code = '', hi, on }) { Object.assign(this, { url, key, code, hi, on, shut: false, tries: 0 }); this.open(); }
+  open() {
+    const ws = this.ws = new WebSocket(this.url); clearTimeout(this.slow); this.slow = setTimeout(() => ws.close(), 5000);
+    ws.onopen = () => { if (ws === this.ws) ws.send(JSON.stringify({ t: 'hi', key: this.key, code: this.code, ...this.hi() })); };
+    ws.onmessage = e => { if (ws !== this.ws || this.shut) return; const m = JSON.parse(e.data); clearTimeout(this.slow); if (m.t === 'spot') { this.tries = 0; this.code = m.code; this.on.spot(m); } else if (m.t === 'meet') { this.stop(); this.on.meet(m); } else if (m.t === 'moved') this.fail('moved'); else if (m.t === 'busy') { this.code = ''; ws.close(); } };
+    ws.onclose = () => { if (ws !== this.ws || this.shut) return; clearTimeout(this.slow); if (++this.tries > 5) return this.fail('lost'); this.retry = setTimeout(() => this.open(), 700); };
+  }
+  share() { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'share' })); }
+  fail(why) { this.stop(); this.on.end(why); }
+  stop() { if (this.shut) return; this.shut = true; clearTimeout(this.retry); clearTimeout(this.slow); const ws = this.ws; if (ws.readyState === 1) ws.send('{"t":"bye"}'); ws.close(); }
 }
