@@ -250,7 +250,7 @@ export function isleAt(w, x, z, y) {
   if (!w.tall) return flatAt(w, x, z); let b = null, s = -1e9; if (y === undefined) y = 99; // the floor you would land on; off the side, the rim you can still climb, or the nearest one below
   for (const i of w.isles) { if (i.state === 'gone') continue; const m = margin(i, x, z), up = i.y - y, q = m >= 0 ? up <= .4 ? 1000 + i.y : -1000 + m - up : up > 2.2 ? -1000 + m - up : m - (up > 0 ? up * .3 : -up * .08); if (q > s) { s = q; b = i; } } return b;
 }
-function flatAt(w, x, z) { let b = null, m = -1e9; for (const i of w.isles) if (i.state !== 'gone') { const q = margin(i, x, z); if (q > m) { m = q; b = i; } } return b || w.isles[0]; }
+function flatAt(w, x, z) { if (w.secrets && inRoom(x)) return ROOM; let b = null, m = -1e9; for (const i of w.isles) if (i.state !== 'gone') { const q = margin(i, x, z); if (q > m) { m = q; b = i; } } return b || w.isles[0]; }
 export const padOn = (w, p) => w.isles[p.from].state !== 'gone' && w.isles[p.to].state === 'safe';
 
 /* ---------- traps: a pirate ship that comes by with a great hammer, and rocks from the sky ---------- */
@@ -278,13 +278,44 @@ export function openVault(w, isle, at) { // six in ten open near somebody; never
 }
 /* How fast the log turns at this moment. */
 export const logTurn = q => q.t < LOG.rise || q.t > LOG.rise + LOG.spin ? 0 : LOG.turn[0] + (LOG.turn[1] - LOG.turn[0]) * (q.t - LOG.rise) / LOG.spin;
+/* ---------- secrets [preview, owner Dec 29, 2026: found by putting two things together] ----------
+   1. One stone block is cracked. A hammer chips it; a hammer with Power Gloves on breaks it, and a prize floats out.
+   2. Some vaults leak golden light. The alarm is the same, so everybody runs, but under that one lies a room with a treasure, and it throws you back up.
+   The room lies far off to the side, so the ordinary rules and the camera work in it. teach: a hammer and Gloves always turn up. */
+export const SECRET = { isle: 1, stone: 2, first: 9, every: 11, open: 4, room: { x: 400, z: 400, h: 6 }, top: 9, deep: -3.2, stay: 14, after: 1.7, warn: .9, lift: 27, up: 17 };
+export const openFor = q => q.gold ? SECRET.open : VAULT.open;
+const ROOM = { name: 'Vault', x: SECRET.room.x, z: SECRET.room.z, y: 0, r: 0, hole: 0, hx: SECRET.room.h, hz: SECRET.room.h, plats: [], springs: [], state: 'safe', t: 0 };
+export const inRoom = x => x > 300;
+function atStone(w, f, m) { // a swing that reaches the cracked stone; only a person's counts, so nobody gives it away by accident
+  const q = w.secrets.stone, p = q.p; if (q.gone || f.bot || inRoom(f.x) || f.hit.has('stone') || m.bolt) return; const d = hypot(p.x - f.x, p.z - f.z) - p.r; if (d > m.reach * .8 || d > .3 && abs(wrap(atan2(p.x - f.x, p.z - f.z) - f.yaw)) > 1.3 || f.y > p.h + 1) return;
+  f.hit.add('stone'); const a = atan2(f.x - p.x, f.z - p.z), at = { id: f.id, x: p.x + sin(a) * p.r, y: max(.5, min(p.h, f.y + .9)), z: p.z + cos(a) * p.r, dir: a }, hammer = f.weapon === 'hammer', strong = f.surgeT > 0;
+  if (!hammer) return void w.events.push({ type: 'stoneTap', strong, ...at });
+  if (!strong) { q.chips = min(2, q.chips + 1); return void w.events.push({ type: 'stoneChip', n: q.chips, ...at }); }
+  q.gone = 1; const I = w.isles[q.isle]; I.plats = I.plats.filter(o => o !== p); addItem(w, 'power', p.x, p.z, 1.5, 'limit'); w.items.at(-1).rise = 1; w.events.push({ type: 'stoneBreak', ...at, x: p.x, z: p.z });
+}
+function secrets(w) {
+  const Q = w.secrets, C = SECRET; if (!w.traps) slips(w);
+  if (!w.slip && !w.vault && (w.vaultT -= DT) <= 0) { w.vaultT = C.every; if (openVault(w, C.isle)) { w.slip.gold = Q.gold; Q.gold = Q.gold ? 0 : 1; } }
+  if (Q.teach && (Q.t = (Q.t || 0) - DT) <= 0) { Q.t = .5; const me = w.f[0]; if (me.st !== 'dead' && !inRoom(me.x)) { if (me.weapon !== 'hammer' && !w.items.some(i => i.kind === 'hammer')) { const p = spotOn(w, w.isles[C.isle]); addItem(w, 'weapon', p.x, p.z, .8, 'hammer'); } if ((Q.gloves = (Q.gloves ?? 5) - .5) <= 0 && !(me.surgeT > 0) && !w.items.some(i => i.kind === 'surge')) { Q.gloves = 9; const p = spotOn(w, w.isles[C.isle]); addItem(w, 'power', p.x, p.z, 2, 'surge'); } } }
+  const V = w.vault, h = C.room.h - .7; if (!V) return; let n = 0;
+  for (const f of w.f) { if (f.st === 'dead' || !inRoom(f.x)) continue; n++; f.x = max(ROOM.x - h, min(ROOM.x + h, f.x)); f.z = max(ROOM.z - h, min(ROOM.z + h, f.z));
+    if (V.got < 0 && !f.bot && f.y < 1.6 && hypot(f.x - ROOM.x, f.z - ROOM.z) < 1.7) { V.got = f.id; V.end = min(V.end, V.t + C.after + C.warn); w.events.push({ type: 'treasure', id: f.id, x: ROOM.x, y: 1.5, z: ROOM.z }); }
+    if (V.t >= V.end && f.st !== 'limit') { if (!f.up) { interrupt(f, 0); Object.assign(f, { up: 1, st: 'free', vx: 0, vz: 0, vy: C.lift, grounded: false, air: 1, inv: 1.5 }); f.y += .05; w.events.push({ type: 'vaultLift', id: f.id }); } else if (f.y > C.top - 1) { // back out of the doors you fell through
+      const I = w.isles[V.isle], J = I.state === 'gone' ? w.isles.find(i => i.state !== 'gone') : I, x = J === I ? V.x : J.x, z = J === I ? V.z : J.z, ev = { type: 'vaultOut', id: f.id, dx: x - f.x, dy: .4 - f.y, dz: z - f.z }; Object.assign(f, { x, y: .4, z, vx: 0, vz: 0, vy: C.up, up: 0, inv: 1.2 }); boost(w, f); w.events.push(ev); } }
+  }
+  const was = V.t; V.t += DT; if (was < V.end - C.warn && V.t >= V.end - C.warn) w.events.push({ type: 'vaultReady' }); if (!n && !w.slip) w.vault = null;
+}
+function intoRoom(w, f) {
+  const q = f.pit; w.vault ||= { isle: SECRET.isle, x: q.x, z: q.z, t: 0, end: SECRET.stay, got: -1 }; const to = { x: ROOM.x + (f.x - q.x) * .5, y: SECRET.top, z: ROOM.z - 3.6 + (f.z - q.z) * .3 }, ev = { type: 'vaultIn', id: f.id, dx: to.x - f.x, dy: to.y - f.y, dz: to.z - f.z };
+  Object.assign(f, to, { pit: null, trapT: 0, vx: 0, vz: 0, vy: -4, yaw: 0, up: 0, inv: 1, st: 'free', move: null }); w.events.push(ev);
+}
 function slips(w) {
   const q = w.slip; w.slipT -= DT;
   if (!q) { if (w.slipT <= 0) w.slipT = w.phase < 3 && w.t < w.clock.showdown - 12 && startSlip(w) ? between(w, SLIP.every) : 1; return; }
   const I = w.isles[q.isle]; q.t += DT; if (I.state === 'gone') { I.pit = null; w.slip = null; return; }
   if (q.kind === 'vault') {
-    const V = VAULT; if (!q.on && q.t >= V.warn) { q.on = 1; I.pit = { x: q.x, z: q.z, h: q.h }; w.events.push({ type: 'vaultOpen', x: q.x, z: q.z }); }
-    if (I.pit && q.t >= V.warn + V.open) { I.pit = null; w.events.push({ type: 'vaultShut', x: q.x, z: q.z }); } if (q.t >= V.warn + V.open + V.shut) w.slip = null; return;
+    const V = VAULT; if (!q.on && q.t >= V.warn) { q.on = 1; I.pit = { x: q.x, z: q.z, h: q.h, gold: q.gold || 0 }; w.events.push({ type: 'vaultOpen', gold: q.gold || 0, x: q.x, z: q.z }); }
+    if (I.pit && q.t >= V.warn + openFor(q)) { I.pit = null; w.events.push({ type: 'vaultShut', x: q.x, z: q.z }); } if (q.t >= V.warn + openFor(q) + V.shut) w.slip = null; return;
   }
   const v = logTurn(q), was = Math.floor(q.a / PI); q.a += v * q.side * DT; if (v && Math.floor(q.a / PI) !== was) w.events.push({ type: 'logTurn', x: q.x, z: q.z }); if (q.t > LOG.rise + LOG.spin + LOG.sink) { w.slip = null; return; } if (!v) return;
   const s = sin(q.a), c = cos(q.a); for (const e of w.f) { const dx = e.x - q.x, dz = e.z - q.z, along = dx * s + dz * c, across = dx * c - dz * s; if (abs(along) > .5 && abs(along) < q.long + .25 && abs(across) < LOG.r + .38 && e.y < LOG.clear && e.y > -1) { const k = Math.sign(along) * q.side; trapHit(w, e, LOG.hit, atan2(c * k, -s * k), 'log'); } }
@@ -408,12 +439,13 @@ const bladeUp = (w, f) => { if (w.blade && f && !f.id && !f.boss) armUp(f, w.bla
 export function armUp(f, item) { f.weapon = item === 'laser' ? 'sword' : item; f.blade = item === 'laser' ? item : ''; f.uses = RULES.bought; }
 /* The champion of a World Tour stage: the last on the list who is not your squadmate. */
 export const champOf = w => w.f.findLast(f => !f.pal);
-export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null, arms = true, clock = null, near = null, melee = timeline && !stage && !tour && !endless }) { // melee: the crowd rules, in every match but the World Tour's stages, whose difficulty was measured without them
+export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null, arms = true, clock = null, near = null, melee = timeline && !stage && !tour && !endless, secrets = null }) { // melee: the crowd rules, in every match but the World Tour's stages, whose difficulty was measured without them
 
   if (stage) timeline = hazards = false; const full = map === 'arena', tall = map === 'tower' || !!stage, L = stage ? stage.layout() : tall ? spire() : full ? layout() : { isles: [Object.assign(ARENA, { state: 'safe' })], pads: [] };
   const w = { melee, clock: clock ? { ...TIME, ...clock } : TIME, arms, near, moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
   if (stage) { w.stage = stage; w.posts = stage.posts || []; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
   if (tall && !stage && hazards && (w.full || tour)) { w.traps = 1; w.rollT = between(w, ROLL.first); w.ventT = between(w, VENT.first); w.wyrmT = between(w, WYRM.first); }
+  if (secrets && full) { w.secrets = { stone: { p: L.isles[SECRET.isle].plats[SECRET.stone], isle: SECRET.isle, chips: 0, gone: 0 }, gold: 0, teach: 0, ...secrets }; w.vaultT = SECRET.first; if (!w.traps) w.slipT = 1e9; }
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
@@ -459,7 +491,7 @@ function place(f, x, y, z) {
 
 export function groundAt(w, x, z, y = 99) {
   let g = null;
-  if (w.tall) { for (const i of w.isles) if (i.state !== 'gone' && y >= i.y - .4 && margin(i, x, z) >= 0 && (g === null || i.y > g)) g = i.y; return g; }
+  if (w.secrets && inRoom(x)) return 0; if (w.tall) { for (const i of w.isles) if (i.state !== 'gone' && y >= i.y - .4 && margin(i, x, z) >= 0 && (g === null || i.y > g)) g = i.y; return g; }
   for (const i of w.isles) { if (i.state === 'gone' || margin(i, x, z) < 0) continue; if (y >= -.4) g = 0; for (const p of i.plats) if (hypot(x - p.x, z - p.z) <= p.r && y >= p.h - .4 && (g === null || p.h > g)) g = p.h; break; }
   return g;
 }
@@ -591,7 +623,7 @@ function crowded(w) {
   }
 }
 function strike(w, f, m, inp) {
-  if (w.solo >= 0) return; const T = w.tune, R = RULES, at_ = max(0, f.t * T.atk - m.s), shotTo = m.bolt === 3 ? m.reach + .4 : 1.6 + BOLT_SPEED * at_; // a bolt reaches further each moment
+  if (w.solo >= 0) return; if (w.secrets) atStone(w, f, m); w.stage?.struck?.(w, f, m); const T = w.tune, R = RULES, at_ = max(0, f.t * T.atk - m.s), shotTo = m.bolt === 3 ? m.reach + .4 : 1.6 + BOLT_SPEED * at_; // a bolt reaches further each moment
   for (const e of w.f) {
     if (!isEnemy(f, e) || f.hit.has(e.id) || e.st === 'limit') { if (e.st === 'limit' && near(w, f, e) && isEnemy(f, e) && !f.hit.has(e.id) && horiz(e, f) < m.reach) { f.hit.add(e.id); damage(w, f, e, m.dmg * .5); } continue; }
     if (e.inv > 0 && !(e.juggle === f.id && e.st !== 'dodge')) continue;
@@ -785,7 +817,7 @@ export function step(w, inputs = {}) {
   const T = w.tune, R = RULES; T.push = w.push; w.t += DT; if (solo < 0) { if (w.stage) w.stage.step(w, inputs); if (w.full && !w.over) timeline(w); if (w.tour && w.t > w.tour.long) w.push = w.basePush * (1 + .1 * ceil((w.t - w.tour.long) / 10)); /* a slow fight ends itself: launches get stronger */ if (w.traps && !w.over) w.tall ? perils(w) : traps(w); if (w.drops) dropItems(w); if (w.orbs) { if (w.orbs.every) dropOrbs(w); if (w.shots.length) flyShots(w); } ageItems(w); }
   for (const f of w.f) {
     if (solo >= 0 && f.id !== solo) continue;
-    const inp = f.bot ? f.pal ? palThink(w, f) : w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || think(w, f) : { ...none(), ...inputs[f.id] }; if (f.bot && w.traps) wary(w, f, inp);
+    const inp = f.bot ? f.pal ? palThink(w, f) : w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || think(w, f) : { ...none(), ...inputs[f.id] }; if (f.bot && (w.traps || w.secrets)) wary(w, f, inp);
     if (f.st === 'dead') {
       f.t += DT; if (solo >= 0) continue;
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
@@ -883,7 +915,7 @@ export function step(w, inputs = {}) {
     const I = isleAt(w, f.x, f.z, f.y), B = I.y; for (const p of I.state === 'gone' ? [] : I.plats) if (f.y < p.h - .4) { const dx = f.x - p.x, dz = f.z - p.z, d = hypot(dx, dz), q = p.r + .4; if (d < q && d > .01) { f.x = p.x + dx / d * q; f.z = p.z + dz / d * q; } }
     let m = I.state === 'gone' ? -99 : margin(I, f.x, f.z); const [nx, nz] = inland(I, f.x, f.z);
     if (f.y < -.4 && !f.pit && I.pit && toPit(I.pit, f.x, f.z) < 0) { f.pit = I.pit; f.trapT = 5; } // down the vault: its walls are smooth, so only a quick jump gets you out
-    if (f.pit) { const q = f.pit, k = q.h - .35; if (f.y > -2.5) { f.x = max(q.x - k, min(q.x + k, f.x)); f.z = max(q.z - k, min(q.z + k, f.z)); } if (f.y > -.3) f.pit = null; }
+    if (f.pit) { const q = f.pit, k = q.h - .35; if (f.y > -2.5) { f.x = max(q.x - k, min(q.x + k, f.x)); f.z = max(q.z - k, min(q.z + k, f.z)); } if (f.y > -.3) f.pit = null; else if (q.gold && f.y < SECRET.deep) { intoRoom(w, f); continue; } }
     else if (!w.tall && f.y < -.4 && py < 0 && m > -.4) { f.x -= nx * (m + .4); f.z -= nz * (m + .4); m = -.4; } // the island's side
     const g = groundAt(w, f.x, f.z, max(py, f.y)), was = f.grounded;
     if (g !== null && f.y <= g && f.vy <= 0) {
@@ -905,6 +937,7 @@ export function step(w, inputs = {}) {
     if (solo >= 0) continue; const lost = f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone'; if (f.wings && !w.over && (lost || f.y < R.wingsAt && f.vy <= 0 && !f.flyT)) { saved(w, f); continue; }
     if (f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone') ko(w, f);
   }
+  if (w.secrets) secrets(w);
   if (w.melee && !w.over && solo < 0) crowded(w);
   for (let i = 0; i < w.f.length; i++) for (let j = i + 1; j < w.f.length; j++) {
     const a = w.f[i], b = w.f[j]; if (solo >= 0 && i !== solo && j !== solo) continue; if (a.st === 'dead' || b.st === 'dead' || abs(a.y - b.y) > 1.4 || a.st === 'dodge' || b.st === 'dodge' || a.move?.roller || b.move?.roller || w.ten && (a.st === 'limit' || b.st === 'limit') || a.juggle >= 0 || b.juggle >= 0 || (a.st === 'stun' && !a.grounded) || (b.st === 'stun' && !b.grounded)) continue;
@@ -1003,7 +1036,7 @@ export const wants = (f, kind) => !(kind === 'wings' && f.wings || kind === 'rep
 export function power(w, f, kind) {
   const R = RULES, timed = () => { f.shieldT = f.surgeT = f.quickT = 0; };
   if (kind === 'shield') { timed(); f.shield = R.shield; f.shieldT = R.shieldTime; } else if (kind === 'surge') { timed(); f.surgeT = R.surgeTime; } else if (kind === 'quick') { timed(); f.quickT = R.quickTime; }
-  else if (kind === 'repair') f.dmg = max(0, f.dmg - R.repair); else if (kind === 'wings') f.wings = 1;
+  else if (kind === 'repair') f.dmg = max(0, f.dmg - R.repair); else if (kind === 'wings') f.wings = 1; else if (kind === 'limit') { if (f.st !== 'limit' && fill(f, 100)) w.events.push({ type: 'full', id: f.id }); }
   else if (kind === 'rally') return w.f.filter(q => q.team === f.team && q.st !== 'dead' && (q === f || horiz(q, f) < R.rally.near && abs(q.y - f.y) < 5)).map(q => { q.dmg = max(0, q.dmg - R.rally.heal); q.quickT = max(q.quickT, R.rally.time); return q.id; });
   return [f.id];
 }
@@ -1029,7 +1062,7 @@ function pickAll(w, f) {
       }
       f.weapon = i.kind; f.blade = i.blade || ''; f.uses = uses; f.chainT = 0; }
     else if (i.type === 'orb') { if (f.slot) continue; i.gone = 1; openOrb(w, f, i); continue; }
-    else if (!wants(f, i.kind)) continue;
+    else if (i.rise && f.bot || !wants(f, i.kind)) continue; // a prize out of the stone is a person's
     const who = i.type === 'power' ? power(w, f, i.kind) : [f.id];
     i.gone = 1; w.events.push({ type: 'pickup', id: f.id, item: i, swap: fresh ? 1 : 0, who });
   }

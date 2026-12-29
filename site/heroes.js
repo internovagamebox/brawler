@@ -2,7 +2,7 @@
 // The sculpts are made by tools/sculpt.py. Weapons are built here.
 import * as THREE from 'three';
 import { HAIRS, made, read, looks } from './maker.js'; import { pack, part as fetchPart } from './packs.js';
-const { abs, max, hypot, atan2 } = Math;
+const { abs, max, hypot, atan2, sin, cos, PI } = Math;
 
 export const LOOKS = ['tarn', 'sable', 'rook', 'juno'];
 export const HERO = {
@@ -55,7 +55,7 @@ void main(){
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT; uniform vec3 fireC[4];
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 ${BURNT}
@@ -73,12 +73,12 @@ void main(){
   if (hide) { float q = n3(vP * 46.); c = mix(c * .80, c * 1.35 + .025, smoothstep(.35, .8, q * .5 + wash * .5)); }
   if (hair) { float st = n3(vec3(vP.x * 70., vP.y * 9., vP.z * 70.)), s2 = n3(vec3(vP.x * 26., vP.y * 5., vP.z * 26.)); c = mix(c * vec3(.86, .87, .93), c * 1.20 + .02, smoothstep(.30, .62, st * .4 + s2 * .6)); c = mix(c, min(c * 1.5 + .05, 1.), smoothstep(1.62, 1.95, vP.y) * .45); }
   }
-  if (!pen && !(hair && fire > .5)) { if (!own) { made = metal ? .68 : flesh || paint > .5 && s == 5 ? .84 : 1.; if (drawn < .5) { float gy = dot(c, vec3(.3, .59, .11)); c = mix(vec3(gy), c, flesh ? 1. : .80); c *= mix(vec3(.46, .42, .50), vec3(1.), a); if (metal) c = c * c * .55 + c * .32; else if (!flesh && !hair) c *= .90; } } // a painted model: its own colours and surface, with one soft drawn shadow over them and nothing else
+  if (!pen && !(hair && fire > .5)) { if (!own) { made = metal ? .68 : flesh || paint > .5 && s == 5 ? .84 : 1.; if (drawn < .5) { float gy = dot(c, vec3(.3, .59, .11)); c = mix(vec3(gy), c, flesh ? 1. : .80); c *= mix(vec3(.46, .42, .50), vec3(1.), a); if (metal) c = mix(c * c * .55 + c * .32, c * vec3(.98, .90, .80), gilt); else if (!flesh && !hair) c *= .90; } } // a painted model: its own colours and surface, with one soft drawn shadow over them and nothing else
     vec3 dx = dFdx(vW), dy = dFdy(vW), t = texture2D(bump, vUv2).xyz * 2. - 1.; vec2 ux = dFdx(vUv2), uy = dFdy(vUv2); vec3 p1 = cross(dy, n), p0 = cross(n, dx), T = p1 * ux.x + p0 * uy.x, B = p1 * ux.y + p0 * uy.y; float d = max(dot(T, T), dot(B, B)); vec3 m = n; if (own && d > 0.) m = normalize((T * t.x - B * t.y) * inversesqrt(d) + n * t.z);
     float q = dot(m, sun) * .5 + .5, lit = smoothstep(.36, .50, q), iron = 1. - smoothstep(.70, .82, made), sk = smoothstep(.76, .84, made) * (1. - smoothstep(.88, .97, made)), rm = 1. - max(dot(m, v), 0.);
     vec3 o = c * mix(mix(own ? vec3(.92, .92, 1.08) : vec3(.66, .65, .80), own ? vec3(1.12, .94, .88) : vec3(.82, .68, .64), sk), own ? vec3(1.42, 1.39, 1.32) : vec3(1.13, 1.11, 1.06), max(lit, drawn * .8)) * (.90 + .16 * smoothstep(.5, .95, q)); if (!own) o *= mix(.70 + .42 * smoothstep(.12, .92, q), 1., drawn) * mix(1., .80 + .24 * smoothstep(-.6, .7, m.y), 1. - drawn);
     o += airC * max(m.y, 0.) * .05 + floorC * max(-m.y, 0.) * .05; float sp = max(dot(m, normalize(sun + v)), 0.); o += vec3(1., .97, .9) * iron * (pow(sp, 40.) * .5 + pow(sp, 9.) * .14); o += (airC * .5 + c) * smoothstep(.55, .95, rm) * .22 * (.4 + .6 * lit) * (1. - drawn);
-    if (!own && metal) { vec3 r = reflect(-v, m); o = mix(o, mix(floorC * .5, airC * 1.15, smoothstep(-.25, .35, r.y)) * (c * 1.3 + .22), .45); } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
+    if (!own && metal) { vec3 r = reflect(-v, m); o = mix(o, mix(mix(floorC * .5, vec3(.62, .40, .16), gilt), mix(airC * 1.15, vec3(1.34, 1.20, .92), gilt), smoothstep(-.25, .35, r.y)) * (c * 1.3 + mix(.22, .10, gilt)), .45); if (gilt > .5) { float g = vP.y + vP.x * .5 + vP.z * .3, at = fract(fireT * .17) * 6. - .6; o += vec3(1., .93, .70) * smoothstep(.085, .0, abs(g - at)) * .55; } } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
     o = mix(o, glowC, glow * (.45 + .55 * rm)); o = mix(o, vec3(1.), flash); gl_FragColor = vec4(min(o, 1.), 1.); return; }
   vec3 sh = flesh ? c * vec3(.80, .64, .60) : c * vec3(.56, .54, .66) + vec3(.0, .002, .02), dk = flesh ? sh * vec3(.90, .84, .86) : sh * .84;
   vec3 o = mix(sh, c, smoothstep(.40 - e, .40 + e, l)); o = mix(dk, o, smoothstep(.215 - e, .215 + e, l));
@@ -121,7 +121,7 @@ ${BURNT}
 void main(){ if (vF > .5 && burnt(vP)) discard; gl_FragColor = vec4(vC, 1.); }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
 const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
-export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, ...AIR, ...NOFIRE } });
+export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
 export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, ...NOFIRE } });
 
 
@@ -132,6 +132,7 @@ const WHITE = { 2: '#efeaf0', 4: '#e6e0ec', 9: '#ffffff', 10: '#bdb4d4' }; // th
 const WOOL = { 2: '#e2512f', 3: '#2f62b8', 4: '#3d4468', 5: '#7a5138', 9: '#fff6e6', 10: '#ffc93a' }; // Iceland's: a red wool jumper with a cream and gold pattern, a blue bobble hat, fur boots
 const GUARD = { 2: '#e0242f', 3: '#24336e', 4: '#23253a', 5: '#171822', 9: '#ffffff', 10: '#a3142a', 11: '#20202b' }; // the royal guard's: a red coat, navy cuffs, white belt, black fur hat
 const FLIGHT = { 2: '#ff7a24', 3: '#2c57b8', 4: '#e8621a', 5: '#2b3157', 9: '#f7f8ff', 10: '#ffcf3a', 11: '#2b3157' }; // the USA's: an orange launch suit, white helmet and pack, navy boots and straps, a gold visor
+const GILT = { 4: '#232a56', 5: '#1b2146', 7: '#ffe596', 8: '#ffc224', 9: '#fffaf0', 10: '#232a5c', 11: '#1b2146' }; // the prize for every treasure: two golds over midnight blue. Its tails keep the country's own colour
 /* The flight captain: a white suit with a red stripe. */
 export const commander = pal => { for (const [k, v] of [[2, '#f4f6ff'], [3, '#d8343c'], [4, '#dfe4f6'], [5, '#24407e'], [9, '#d8343c'], [11, '#24407e']]) pal[k].copy(C(v)); };
 /* The captain of the guard: a white coat with red trim. */
@@ -143,7 +144,7 @@ export function palette(look, c1, c2, fit) {
   const H = HERO[look], light = q => { const v = C(q); return v.x * .3 + v.y * .6 + v.z * .1; }, rich = v => { const g = (v.x + v.y + v.z) / 3; return v.set(clamp1(g + (v.x - g) * 1.28), clamp1(g + (v.y - g) * 1.28), clamp1(g + (v.z - g) * 1.28)); }, top = light(c1) > .82 ? mixC(c1, '#dfe6f4', .35) : rich(C(c1)), trim = rich(C(c2));
   const pal = [C(H.skin), C(H.hair), top, trim, C('#343a4e'), C('#262733'), C('#14151c'), C('#c3cddb'), C('#f2bf45'), C('#ece4d4'), top.clone().multiplyScalar(.62), C('#6b4532')];
   if (fit === 'ninja') { const dull = v => v.x * .3 + v.y * .6 + v.z * .1 < .16; pal[9] = dull(trim) ? C('#ece4d4') : trim; pal[3] = dull(top) ? trim : top; for (const k in BLACK) pal[k] = C(BLACK[k]); }
-  if (fit === 'gi') { const plain = v => { const l = v.x * .3 + v.y * .6 + v.z * .1; return l > .8 || l < .1; }; pal[3] = plain(trim) ? plain(top) ? C('#d8343f') : top : trim; for (const k in WHITE) pal[k] = C(WHITE[k]); } if (fit === 'guard') for (const k in GUARD) pal[k] = C(GUARD[k]); if (fit === 'wool') for (const k in WOOL) pal[k] = C(WOOL[k]); if (fit === 'flight') for (const k in FLIGHT) pal[k] = C(FLIGHT[k]); return pal; // the belt is the country's own colour
+  if (fit === 'gi') { const plain = v => { const l = v.x * .3 + v.y * .6 + v.z * .1; return l > .8 || l < .1; }; pal[3] = plain(trim) ? plain(top) ? C('#d8343f') : top : trim; for (const k in WHITE) pal[k] = C(WHITE[k]); } if (fit === 'guard') for (const k in GUARD) pal[k] = C(GUARD[k]); if (fit === 'wool') for (const k in WOOL) pal[k] = C(WOOL[k]); if (fit === 'flight') for (const k in FLIGHT) pal[k] = C(FLIGHT[k]); if (fit === 'gold') for (const k in GILT) pal[k] = C(GILT[k]); return pal; // the belt is the country's own colour
 }
 
 /* ---------- faces: four expressions on one sheet ---------- */
@@ -189,7 +190,7 @@ const SHADE = new THREE.MeshBasicMaterial();
 const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 /* Each hero, head, hairstyle and outfit is its own file in site/parts/, fetched when somebody on screen needs it. An outfit comes in two builds, and only the one that fits is fetched. */
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
-export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight'];
+export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight', 'gold'];
 for (const k of [...LOOKS, ...BOSSES]) pack(k, BOSSES.includes(k) ? 420 : 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
 export const GEAR = ['gun', 'katana', 'hammer', 'sword']; for (const k of GEAR) pack('gear-' + k, 50, again => fetchPart('parts/gear-' + k + '.js', again).then(arm)); // weapons anyone can hold
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
@@ -250,6 +251,13 @@ function patchOf(s, side, down) {
 const flagTex = new WeakMap(); // one small picture of each flag, shared by everyone who wears it
 export function flagCloth(cv) { let t = flagTex.get(cv); if (t) return t; const c = document.createElement('canvas'); c.width = 384; c.height = 288; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 384, 288); x.strokeStyle = '#0d0f1c'; x.lineWidth = 12; x.strokeRect(0, 0, 384, 288); t = new THREE.CanvasTexture(c); t.anisotropy = 4; flagTex.set(cv, t); return t; }
 export const clothMat = (t, u, placed) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: t }, sun: u.sun, flash: u.flash }, vertexShader: 'varying vec2 u; varying vec3 n; void main(){ u = uv; ' + (placed ? 'n = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }' : 'n = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'), fragmentShader: 'uniform sampler2D t; uniform vec3 sun; uniform float flash; varying vec2 u; varying vec3 n; void main(){ vec3 q = normalize(n); if (!gl_FrontFacing) q = -q; float l = dot(q, sun) * .5 + .5; vec3 c = texture2D(t, u).rgb; vec3 s = c * vec3(.60, .60, .78); gl_FragColor = vec4(mix(mix(s, c, smoothstep(.42, .45, l)), vec3(1.), flash), 1.); }' });
+/* The eight cut stones on the golden armour, one for each country in the order of the tour, round a clear one. */
+const STONES = { m: .1233, f: .1241, of: ['#1fb457', '#18b9b4', '#f0532d', '#2c5be8', '#ff7ab8', '#9a4fe0', '#a8ecff', '#e0203c'] }; let STONE_M = null;
+function stonesShape() {
+  const P = [], K = [], tri = (a, b, c, k) => { P.push(...a, ...c, ...b); for (let i = 0; i < 3; i++) K.push(k.x, k.y, k.z); }, cut = (x, y, r, col, n) => { const z = q => .0225 - (x * x + y * y) * .9 + q, C0 = C(col), W = C('#ffffff'), at = (i, k, h) => { const a = (i + .5) / n * 2 * PI; return [x + sin(a) * r * k, y + cos(a) * r * k, z(h)]; };
+    for (let i = 0; i < n; i++) { const a = (i + 1) / n * 2 * PI, l = (cos(a) + sin(a) * -.6) * .5 + .5, side = C0.clone().multiplyScalar(.52 + .5 * l).lerp(W, max(0, l - .7) * 1.3); tri(at(i, 1, 0), at(i + 1, .58, r * .5), at(i, .58, r * .5), side); tri(at(i, 1, 0), at(i + 1, 1, 0), at(i + 1, .58, r * .5), side); tri(at(i, .58, r * .5), at(i + 1, .58, r * .5), [x, y, z(r * .5)], C0.clone().lerp(W, i < n / 2 ? .14 : .42)); } };
+  cut(0, 0, .024, '#fff4cf', 8); STONES.of.forEach((c, i) => { const a = i / 8 * 2 * PI; cut(sin(a) * .049, cos(a) * .049, .0165, c, 6); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); return g;
+}
 export function makeHero(look, c1, c2, fit = '', flag = null) {
   if (!fit && HERO[look].made) fit = hasFit('starter', look) ? 'starter' : FIT_NAMES.find(f => hasFit(f, look)) || 'starter'; /* whatever has been fetched: never nothing */ const kit = fit ? dressed(look, fit) : store[look], { g, mid, d, lg } = kit, by = {}, bones = [], rest = {};
   for (const [n, par, x, y, z] of d.bones) { const b = new THREE.Bone(); b.name = n; rest[n] = new THREE.Vector3(x, y, z); b.position.copy(rest[n]); if (par) { b.position.sub(rest[par]); by[par].add(b); } by[n] = b; bones.push(b); }
@@ -258,7 +266,8 @@ export function makeHero(look, c1, c2, fit = '', flag = null) {
   const ink = new THREE.SkinnedMesh(g, inkM); ink.bind(sk, new THREE.Matrix4()); ink.frustumCulled = false; body.add(ink);
   let patch = null; if (flag && !(kit.skin && HERO[look].wear) && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? (kit.skin && !fit ? .085 : .10) : look === 'sable' && !fit && kit.skin ? .085 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
   let back = null; if (fit === 'ninja' && mat) { back = new THREE.Group(); const p = palette(look, c1, c2, fit), geo = shapeCache.back ||= join(SHAPES.back()); back.add(new THREE.Mesh(geo, toon(p, null, false)), new THREE.Mesh(inkCache.back ||= weld(geo), inkMat(false, p))); back.position.set(.02, .10, -.178); back.rotation.set(0, 0, -.66); by.chest.add(back); }
-  const far = on => { const q = on ? mid : g; if (patch) patch.visible = !on; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; };
+  let stones = null; if (fit === 'gold') { mat.uniforms.gilt.value = 1; stones = new THREE.Mesh(shapeCache.stones ||= stonesShape(), STONE_M ||= new THREE.MeshBasicMaterial({ vertexColors: true })); stones.position.set(0, .08, HERO[look].fem ? STONES.f : STONES.m); by.chest.add(stones); }
+  const far = on => { const q = on ? mid : g; if (patch) patch.visible = !on; if (stones) stones.visible = !on; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; };
   return { root, body, mesh, ink, far, inkM, mat, bones: by, rest, chains: d.chains, look, patch, back, fit };
 }
 

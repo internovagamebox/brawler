@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    The thief runs a little slower than you, stops to look back, and moves on when you are `near`. `tired`: how long they stand still at the end of a run before they slip past you. */
@@ -28,6 +29,8 @@ export const CELL = 2.6, TOWN = { x: 30, y: 6, z: 10.4, wall: 4.2, step: 2.1, pl
   '#...#.....#',
   '#####.#####'] };
 export const cell = (i, j) => [TOWN.x + (i - 5) * CELL, TOWN.z + (j - 4) * CELL];
+/* The closed shop on the west side of the alleys, with the lucky cat inside. A dead sign hangs over the alley, wired to the shutter: a stun gun bolt lights it, and the shutter opens. t: how long the power has been on. */
+export const SHOP = { i: 0, j: 3, reach: 6.6, open: 1.2, blink: .8 };
 export const TOP = 27, HALF = 8, HUB = [-30, 6], ISLE = {}; // ISLE: name to number
 export const SIGNS = ['l1', 'l2']; // neon signs that light up, and hold you, once the thief has been caught on the train
 export const VIADUCT = { x: 31, y: 3.4, z: -17.4, hx: 24 };
@@ -72,6 +75,8 @@ export const JAPAN = {
       pads: [ // long throws across the open sky: from the hidden cove to the first roof, and off the shop roofs to the station once the thief has been caught there
         { x: at(w, 'cove').x - .2, y: -1.6, z: at(w, 'cove').z + 1.4, to: [at(w, 'a1').x, at(w, 'a1').y, at(w, 'a1').z], need: 0 }, { x: cell(10, 2)[0], y: TOWN.y + TOWN.wall, z: cell(10, 2)[1], to: [at(w, 'station').x + 1, at(w, 'station').y, at(w, 'station').z], need: 1 }],
       run: { way: 0, i: 0, st: 'stand', t: 0, bang: 1 }, bangs: [], bangT: 5, ex: { st: 'off', t: 0, x: 0, dir: 1, hit: new Set() }, exT: 1.6, train: { st: 'none', x: TRAIN.from, t: 0, hit: new Set() }, liftT: 0 };
+    q.shop = null; if (HUNT.on) { const [x, z] = cell(SHOP.i, SHOP.j), H = CELL / 2, S = w.isles.findIndex(I => I.house && abs(I.x - x) < .1 && abs(I.z - z) < .1); q.shop = { x, y: TOWN.y, z, cell: CELL, wall: TOWN.wall, isle: S, t: 0, blink: 0, open: 0 }; w.isles.push(isle('The Shop Roofs', x - H + .12, TOWN.y + TOWN.wall, z, { hx: .12, hz: H, thick: TOWN.wall, house: 1, low: 0 })); // the wall behind the shop stays when the shutter opens
+      Object.assign(q.coins[1], { x: x - .1, z, y: TOWN.y, shut: 1 }); q.coins.forEach((c, i) => { c.key = SETS.jp.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = q.shop.open = 9; w.isles[S].thick = .5; } }
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [wx, wz] = cell(9, 4), [hx, hz] = cell(7, 5); q.item('power', 'wings', wx, TOWN.y, wz); q.item('weapon', 'hammer', hx, TOWN.y, hz); q.item('weapon', 'gun', at(w, 'b2').x + 3.4, 4.8, at(w, 'b2').z + 2); q.item('weapon', 'sword', at(w, 'r1').x - 3, 14.5, 5.6); q.item('power', 'quick', at(w, 'a1').x + 3.4, 1.6, at(w, 'a1').z - 1.6);
   },
@@ -108,11 +113,22 @@ export const JAPAN = {
       const key = here.house ? 'town' : here.key, i = PATH.indexOf(key); if (i >= 0) q.at = i; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check);
       if (key === 'top' && q.n === 2) { q.n = 3; q.leg = 4; const c = champOf(w); if (c.y < TOP - .5 || c.st === 'leap') { const T = at(w, 'top'); Object.assign(c, { x: T.x, y: TOP, z: T.z, st: 'free', flyT: 0, vx: 0, vz: 0, vy: 0, grounded: true }); } this.master(w, c); c.inv = .3; for (const k of ['l4', 'l5']) at(w, k).state = 'gone'; ev('champion', { id: c.id }); } if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    if (q.shop) this.shop(w, q, ev); for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     if (q.leg < 4 && !w.over) this.thief(w, q, p, ev); this.bang(w, q, p, ev); this.express(w, q, p, ev);
     const K = w.isles[q.check].key, line = q.leg > 3 ? TOP - 5 : K === 'r2' ? 12 : K === 'stop' || K === 'station' ? 5.4 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
     if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+  },
+  shop(w, q, ev) {
+    const s = q.shop; s.blink = max(0, s.blink - DT); if (!s.t) return; s.t += DT; if (s.t < SHOP.open || s.open) return;
+    s.open = 1; w.isles[s.isle].thick = .5; delete q.coins[1].shut; ev('shopOpen', { x: s.x + CELL / 2, y: s.y + 1.2, z: s.z }); // only the roof is left of the block: you can walk in
+  },
+  /* A swing or a shot by the person playing. Anything but the stun gun only rattles the shutter, and the knock makes the sign blink: that is the clue. */
+  struck(w, f, m) {
+    const s = w.quest.shop; if (!s || s.t || f.id || f.hit.has('shop') || abs(f.y - s.y) > 2.4) return; const H = CELL / 2, door = [s.x + H, s.z], sign = [s.x + H + 1, s.z];
+    const see = ([x, z], far, wide) => { const dx = x - f.x, dz = z - f.z, d = hypot(dx, dz); let a = atan2(dx, dz) - f.yaw; a = abs(atan2(sin(a), cos(a))); return d < far && a < wide && !this.walled(w, f, { x: x + .05, y: f.y, z }); };
+    if (m.bolt) { if (!see(sign, SHOP.reach, .4) && !see(sign, 1.3, 1.6) && !see(door, 3.4, .7)) return; f.hit.add('shop'); s.t = DT; w.events.push({ type: 'shopPower', id: f.id, x: sign[0], y: s.y + 3, z: sign[1], from: [f.x, f.y + 1.3, f.z] }); }
+    else if (!m.cast && see(door, m.reach + .5, 1.1)) { f.hit.add('shop'); s.blink = SHOP.blink; w.events.push({ type: 'shopKnock', id: f.id, x: door[0], y: s.y + 1.2, z: s.z }); }
   },
   /* The thief hands the medal over and is gone: from here the same place in the list is Oyama's, fresh and unhurt. */
   master(w, c) { const m = RIVALS.at(-1).master; Object.assign(c, { boss: m.boss, bot: this.hard ? 'hard' : m.bot, tough: m.tough * BOSS[m.boss].tough, zeal: m.zeal, weapon: 'none', uses: 0, move: null, dmg: 0, gauge: 0, guard: 100, hurtT: 0, shrug: 0 }); },
@@ -179,3 +195,5 @@ export const JAPAN = {
 };
 const q0 = w => w.quest.n >= 2;
 export { stars } from './brazil.js';
+/* The treasure preview's short cut: on the roof before the alleys, with the stun gun a few steps away and the thief just ahead. */
+export function skip(w) { const b = at(w, 'b2'), p = w.f[0], c = champOf(w), q = w.quest; q.at = 4; q.check = ISLE.b1; Object.assign(p, { x: b.x - 1.5, y: b.y, z: b.z - 1, yaw: .4, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); Object.assign(q.run, { way: 0, i: 5, st: 'stand', t: 0 }); for (const f of w.f) if (f.post === ISLE.b2) { f.st = 'dead'; f.lives = 0; } const [x, z] = cell(1, 1); Object.assign(c, { x, y: TOWN.y, z, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); }

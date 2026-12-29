@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    lights: how many each speaker needs. wait: seconds without a hit before they start going out, `fade` a second. */
@@ -12,6 +13,8 @@ export const BUS = { speed: 15, every: 3.4, horn: 1.5, lane: 1.95, hx: 3, hz: 1.
 /* The bass: the wall hums for `hum` seconds, then a ring runs out along the ground. Jump over it. */
 export const BASS = { every: 4.6, top: 8, hum: 1.3, speed: 12, far: 17, high: .9, hit: { dmg: 4, kb: 10, gr: .015, lift: .35 }, soft: { dmg: 4, kb: 7, gr: .01, lift: .4 } };
 export const SLAB = { hold: 1.5, away: 3.2 }, BAR = { rise: 2.2, bob: .75, turn: 1.7 };
+/* The dark speaker beside the flyover (only when the treasures are on): too high for any jump from the road, near enough from the roof of a bus. */
+export const AMP = { x: 12, y: 20.6, z: 6.4, r: 3, w: 1.3, high: 3, front: 5.75, rear: 4.1, lights: 8, hum: 2.8, buzz: 1.1, near: 30, open: 1.1, stop: { x: [-27, -13], speed: 4.5 } };
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
 
 /* ---------- the market: # is two shop containers high, a and b are boxes to climb, dots are alleys ---------- */
@@ -61,6 +64,8 @@ export const NIGERIA = {
     const q = w.quest = { t: 0, n: 0, leg: 0, way: 0, check: ISLE.park, lights: [0, 0, 0], idle: 9, coins: [c('cove', at(w, 'cove').x, at(w, 'cove').z, -2), c('maze', ox, oz, MARKET.y), c('nook', at(w, 'nook').x, at(w, 'nook').z, 18.4)],
       buses: [0, 1].map(k => ({ k, lane: k ? -1 : 1, dir: k ? 1 : -1, st: 'off', x: 0, t: 0, hit: new Set() })), busT: 1.2, busN: 0, waves: [], bassT: 2.6, hum: 0, slabs: ['b2', 'b4'].map(k => ({ k, t: 0, st: 'up', y: at(w, k).y })), barT: 0,
       pads: [{ x: px, y: MARKET.y, z: pz, to: [P1.x, P1.y, P1.z], need: 1, goal: 1 }] };
+    q.shop = null; if (HUNT.on) { const A = AMP; w.isles.push(isle('The Old Speaker', A.x, A.y, A.z, { r: A.r, key: 'amp' })); const box = isle('Speaker', A.x, A.y + A.high, (A.front + A.rear) / 2, { hx: A.w, hz: (A.front - A.rear) / 2, thick: A.high, wall: 1 }); w.isles.push(box); q.shop = { ...A, most: A.lights, box, face: 0, t: 0, open: 0, lit: 0, idle: 9, hum: 1, buzz: 0 };
+      Object.assign(q.coins[1], { x: A.x, y: A.y, z: A.front - .72, shut: 1 }); q.coins.forEach((c, i) => { c.key = SETS.ng.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = 9; this.unlock(q); } }
     q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [sx, sz] = cell(4, 7); q.item('power', 'wings', wx, MARKET.y, wz); q.item('weapon', 'sword', sx, MARKET.y, sz); q.item('weapon', 'hammer', -8, ROAD.y, ROAD.z + 4.4); q.item('weapon', 'gun', -18, 22, -25);
   },
@@ -96,11 +101,19 @@ export const NIGERIA = {
       if (i >= q.way) { q.way = i + 1; if (q.leg === 3 && key === 'stage') { q.leg = 4; q.bassT = 5; ev('champion', { id: champOf(w).id }); } }
       const order = ['park', 'market', 'p1', 'toll', 'sound', 'stage'], K = key === 'plaza' ? 'market' : key; if (order.indexOf(K) > order.indexOf(w.isles[q.check].key) && q.n >= [0, 0, 1, 1, 2, 3][order.indexOf(K)]) { /* never ahead of a speaker you still have to switch on */ q.check = ISLE[K]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    if (q.shop) this.amp(w, q, p, ev); for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.speakers(w, q, p, ev); this.bass(w, q, p, here, ev);
     /* leaving the stage in the last fight is a fall, even with a ledge below: otherwise the fight could never end */
     const champ = champOf(w); if (q.leg > 3 && !w.over) for (const f of [p, champ]) if (f.st !== 'dead' && f.y < TOP - 5 && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); } if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+  },
+  /* The front swings open: only the back of the speaker still stands in the way. */
+  unlock(q) { const s = q.shop; s.open = 1; s.box.hz = .1; s.box.z = s.rear + .1; delete q.coins[1].shut; },
+  amp(w, q, p, ev) {
+    const s = q.shop, o = { x: s.x, y: s.y + 1.4, z: s.front }, up = p.st !== 'dead'; if (s.t) { s.t += DT; if (s.t >= AMP.open && !s.open) { this.unlock(q); ev('shopOpen', { ...o, y: s.y }); } return; } s.buzz = max(0, s.buzz - DT / AMP.buzz); if (!s.lit && up && (s.hum -= DT) <= 0) { s.hum = AMP.hum; if (hypot(p.x - s.x, p.z - s.z, p.y - s.y) < AMP.near) { s.buzz = 1; ev('ampHum', o); } }
+    s.idle += DT; if (s.idle > SPEAKER.wait && s.lit > 0) { const was = Math.ceil(s.lit); s.lit = max(0, s.lit - DT * SPEAKER.fade); if (Math.ceil(s.lit) < was) ev('ampFade', o); }
+    const at = ['attack', 'dive'].includes(p.st); if (!p.armed || !at) p.rangA = 0; if (!at || p.rangA || margin(s.box, p.x, p.z) < -SPEAKER.reach || p.y < s.y - 1 || p.y > s.y + 3.4) return; const X = max(s.x - s.w, min(s.x + s.w, p.x)), Z = max(s.rear, min(s.front, p.z)), to = atan2(X - p.x, Z - p.z); if (!p.armed) { p.yaw = to; return; } if (cos(p.yaw - to) < .2 || p.st === 'dive' && !p.grounded) return;
+    p.rangA = 1; s.idle = 0; s.lit = min(s.most, Math.ceil(s.lit) + (p.kind === 'light' ? 1 : 2)); ev('ampHit', { x: X, y: p.y + 1.1, z: Z, lit: s.lit, most: s.most }); if (s.lit >= s.most) { s.t = DT; ev('ampOn', o); }
   },
   speakers(w, q, p, ev) {
     const n = q.n; if (n > 2 || w.over) return; const S = w.isles.find(i => i.speaker === n), most = SPEAKER.lights[n], foot = S.y - S.thick, near = p.st !== 'dead' && margin(S, p.x, p.z) > -SPEAKER.reach && p.y > foot - 1 && p.y < foot + 3.4, px = max(S.x - S.hx, min(S.x + S.hx, p.x)), pz = max(S.z - S.hz, min(S.z + S.hz, p.z)), to = atan2(px - p.x, pz - p.z);
@@ -118,7 +131,7 @@ export const NIGERIA = {
     const on = p.st !== 'dead' && p.y > ROAD.y - 3 && p.y < ROAD.y + 9 && abs(p.z - ROAD.z) < 9 && q.leg < 4; if (on && (q.busT -= DT) <= 0) { const b = q.buses[q.busN % 2]; if (b.st === 'off') { q.busN++; q.busT = BUS.every; b.st = 'horn'; b.t = 0; b.x = b.dir > 0 ? BUS.to : BUS.from; b.hit.clear(); ev('horn', { k: b.k, x: p.x, y: ROAD.y, z: ROAD.z + b.lane * BUS.lane }); } }
     for (const b of q.buses) {
       const I = w.isles.find(i => i.bus === b.k); if (b.st === 'off') { I.state = 'gone'; continue; } b.t += DT; if (b.st === 'horn') { if (b.t > BUS.horn) { b.st = 'go'; I.x = b.x; I.y = ROAD.y + BUS.high; I.z = ROAD.z + b.lane * BUS.lane; } continue; }
-      const wasX = I.x, wasY = I.y; b.x += b.dir * BUS.speed * DT; let hop = 0; for (const g of [22, -2.5]) { const u = (b.x - g) / 5.5; if (abs(u) < 1) hop = BUS.hop * (1 - u * u); } const off = b.dir > 0 ? b.x - 46 : -29 - b.x; const y = ROAD.y + BUS.high + hop - (off > 0 ? off * off * .04 : 0);
+      const wasX = I.x, wasY = I.y; b.slow = q.shop && b.dir > 0 && b.x > AMP.stop.x[0] && b.x < AMP.stop.x[1] && p.st !== 'dead' && p.y > ROAD.y + 2 && hypot(p.x + 17, p.z - ROAD.z) < 2.6 ? 1 : 0; /* with somebody waiting on top of the toll gate's speaker, the bus going back slows down like at a stop */ b.x += b.dir * (b.slow ? AMP.stop.speed : BUS.speed) * DT; let hop = 0; for (const g of [22, -2.5]) { const u = (b.x - g) / 5.5; if (abs(u) < 1) hop = BUS.hop * (1 - u * u); } const off = b.dir > 0 ? b.x - 46 : -29 - b.x; const y = ROAD.y + BUS.high + hop - (off > 0 ? off * off * .04 : 0);
       const riders = w.f.filter(f => f.st !== 'dead' && f.grounded && abs(f.y - wasY) < .3 && margin(I, f.x, f.z) > -.05); I.x = b.x; I.y = y; for (const f of riders) { f.x += I.x - wasX; f.y = y; } I.state = w.f.some(f => f.st !== 'dead' && f.y > y - 1 && hypot(f.x - I.x, f.z - I.z) < 7) ? 'safe' : 'gone'; if (riders.some(f => !f.id) && !b.rode) { b.rode = 1; ev('ride', {}); }
       if (off < 1) for (const f of w.f) if (f.st !== 'dead' && !b.hit.has(f.id) && f.y < y - .7 && f.y > y - BUS.high - 1 && margin(I, f.x, f.z) > -.38) { const side = f.z > I.z ? 1 : -1; if (trapHit(w, f, BUS.hit, atan2(b.dir, side * .45), 'bus')) b.hit.add(f.id); }
       if (b.dir > 0 ? b.x > BUS.from + 4 : b.x < BUS.to - 4) { b.st = 'off'; b.rode = 0; I.state = 'gone'; }
@@ -148,3 +161,5 @@ export const NIGERIA = {
   },
 };
 export { stars } from './brazil.js';
+/* The preview's short cut: at the toll gate with the first speaker on, nobody near, facing back along the flyover. */
+export function skip(w) { const q = w.quest, p = w.f[0], I = w.isles[ISLE.toll]; q.n = q.leg = 1; q.lights[0] = SPEAKER.lights[0]; q.way = 4; q.check = ISLE.toll; q.pos = [1, 4]; Object.assign(p, { x: I.x + 2.5, y: I.y, z: I.z + 4, yaw: PI / 2, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); for (const f of w.f) if (f.id && ['toll', 'rB'].includes(w.isles[f.post].key)) { f.st = 'dead'; f.lives = 0; } }

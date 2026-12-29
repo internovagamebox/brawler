@@ -18,9 +18,9 @@ export function arrive(place, R) { for (const s of STOPS) if (s.place === place)
 export const LIFE_BONUS = 10, AGAIN = .5; // coins for each heart you have left; a stop you have already won pays half
 /* Eight rival nations, never your own. Stop 7 has two squads, so a ninth joins it. */
 export function rivals(all, mine, rng = Math.random) { const q = all.filter(f => f !== mine); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } return settle(q, mine).slice(0, STOPS.length + 1); }
-/* A stop with its own arena is always against that country, unless it is yours: then it is a home game against someone else. Tours saved before the arena existed are put right too. */
+/* A stop with its own arena is always against that country, even if it is yours [owner, Dec 29: the map must look the same for everybody]. Then the rivals wear its colours the other way round. Older saved tours are put right too. */
 export const homeOf = (home, mine) => home === mine || home === 'en' && mine === 'gb'; // England has its own flag, and is the home game for players who picked the UK's
-export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || homeOf(s.home, mine) || q[n] === s.home) return; let at = q.indexOf(s.home); if (at < 0 && s.home === 'en') at = q.indexOf('gb'); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
+export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || q[n] === s.home) return; let at = q.indexOf(s.home); if (at < 0 && s.home === 'en') at = q.indexOf('gb'); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
 /* The Hard Tour [owner, Dec 29, 2026] opens once you have won the World Tour. Every rival is one step cleverer and their Limit Break fills faster; nobody gets more health or hits harder. [TEST]
    The squadmate [owner, Dec 29, 2026] is offered free after STUCK losses in a row at the same stop: they always come back, stay with you, and cannot do the task for you. */
 export const HARD = { up: { easy: 'normal', normal: 'hard', hard: 'hard' }, zeal: 1.25, pay: 1.5 }, STUCK = 3;

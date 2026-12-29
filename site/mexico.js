@@ -3,6 +3,7 @@
 import { POSTS } from './posts.js';
 import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
+import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
 /* Every number here is a first guess, to be tuned with real players.
    hits: how many each piñata takes (a heavy attack counts two). It hangs low for `low` seconds, then is pulled up out of reach of the ground for `high`. */
@@ -12,6 +13,8 @@ export const KEY = { life: 12, wait: .5, thief: 1.1, r: 1.25, lock: 1.9 };
 /* The paper bull: smoke at the rim and a red lane, then it charges straight across and off the other side. */
 export const BULL = { every: 6, court: 7.5, top: 9, warn: 1.4, speed: 14, r: 1.15, high: 1.7, hit: { dmg: 7, kb: 10, gr: .02, lift: .75 } };
 export const POT = { every: 2.6, fall: 1.15, r: 1.1, hit: { dmg: 5, kb: 6, gr: .01, lift: .6 } }, FOUNT = { rest: 2.4, warn: 1.1, on: 1.1, high: 3.4, hit: { dmg: 5, kb: 5, gr: .01, lift: 1.3 } };
+/* The clay piñata in the garden (only when the treasures are on). Your own hits only ring on it: a rival knocked into it, or the paper bull, cracks it, and the second knock breaks it. a: which way it is from the middle. fast: how hard a rival must fly. luck: the bull only runs into it when you stand this close. */
+export const LONE = { a: .75, d: 5.7, r: .95, up: 1.45, high: 2.5, knocks: 2, fast: 3.2, rest: .7, near: 4.6, open: .5, dmg: 6, board: { a: 1.2, d: 6.7 } };
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
 
 /* ---------- the old town: # is a house, a is a stack of crates to climb, g is the locked gate, dots are alleys ---------- */
@@ -68,6 +71,8 @@ export const MEXICO = {
       bull: { st: 'off', t: 0, x: 0, y: 0, z: 0, a: 0, hit: new Set() }, bullT: 1.6, pots: [], potT: 1.4, potN: 0, founts: ['l2', 'l4'].map((k, i) => ({ k, st: 'rest', t: i * 1.8, hit: new Set() })),
       pads: [ // long throws across the open sky: from the hidden cove past the first stepping stone, and from the garden over the roofs, which lights up once you hold the second key
         { x: at(w, 'cove').x + .9, y: -2, z: at(w, 'cove').z + 1.1, to: [at(w, 's1').x, at(w, 's1').y, at(w, 's1').z], need: 0 }, { x: 12.5, y: 11.8, z: 24.4, to: [at(w, 'h4').x, at(w, 'h4').y, at(w, 'h4').z], need: 9 }] };
+    q.shop = null; if (HUNT.on) { const G = at(w, 'garden'), L = LONE, B = L.board; q.shop = { x: G.x + sin(L.a) * L.d, y: G.y, z: G.z + cos(L.a) * L.d, a: L.a, up: L.up, face: L.a + PI, t: 0, knocks: 0, rest: 0, board: { x: G.x + sin(B.a) * B.d, z: G.z + cos(B.a) * B.d, a: B.a } };
+      Object.assign(q.coins[1], { x: q.shop.x, y: G.y, z: q.shop.z, shut: 1 }); q.coins.forEach((c, i) => { c.key = SETS.mx.list[i].key; c.got = HUNT.has(c.key) ? 1 : 0; }); if (q.coins[1].got) { q.shop.t = 9; delete q.coins[1].shut; } }
     for (const g of q.pins) this.hang(w, g); q.item = (type, kind, x, y, z) => { const i = { id: w.nextItem++, type, kind, wait: 0, x, y, z }; w.items.push(i); return i; };
     const [wx, wz] = cell(1, 7), [sx, sz] = cell(3, 3), G = at(w, 'garden'), C = at(w, 'court'); q.item('power', 'wings', wx, TOWN.y, wz); q.item('weapon', 'sword', sx, TOWN.y, sz); q.item('weapon', 'hammer', G.x - 4.5, G.y, G.z - 4); q.item('weapon', 'gun', C.x + 4.6, C.y, C.z + 2.6);
   },
@@ -102,7 +107,7 @@ export const MEXICO = {
       const key = here.house || here.wall ? 'town' : here.under || here.key, i = PATH.indexOf(key); if (i >= 0) q.at = here.under ? i - 1 : i;
       if (margin(here, p.x, p.z) > .7) q.foot = { x: p.x, y: p.y, z: p.z }; const now = STOPS.findIndex(s => s[0] === key), was = STOPS.findIndex(s => ISLE[s[0]] === q.check); if (now > was && q.n >= STOPS[now][1]) { q.check = ISLE[key]; ev('checkpoint', { isle: q.check }); }
     }
-    for (const c of q.coins) if (!c.got && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
+    if (q.shop) this.lone(w, q, p, ev); for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     q.pads[1].need = q.n > 1 || q.n === 1 && q.key?.by === 0 ? 1 : 9;
     for (const b of q.pads) if (q.n >= b.need && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
     this.pinatas(w, q, p, ev); this.keys(w, q, p, ev); this.bulls(w, q, p, stood && here, ev); this.potfall(w, q, p, stood && here, ev); this.fountains(w, q, ev);
@@ -118,6 +123,15 @@ export const MEXICO = {
     if (p.rang || d > PIN.reach || abs(p.y + 1.1 - g.y) > 1.4 || d > .5 && cos(p.yaw - to) < .2) return; p.rang = 1; g.left -= p.kind === 'light' ? 1 : 2; g.hit = 1; if (g.left > 0) { ev('pin', { n: g.n, x: g.x, y: g.y, z: g.z, left: g.left }); return; }
     g.left = 0; const A = pinAt(w, g.n); ev('pinBreak', { n: g.n, x: g.x, y: g.y, z: g.z }); q.key = { by: -1, home: 1, t: 0, x: A.x, y: A.y, z: A.z, from: [g.x, g.y, g.z] }; q.item('power', ['quick', 'repair', 'shield'][g.n], A.x - 2.6, A.y, A.z - 1.4); this.arm(p);
   },
+  /* The clay piñata: solid, and deaf to fists. */
+  lone(w, q, p, ev) {
+    const s = q.shop, L = LONE; if (s.t) { s.t += DT; if (s.t > L.open) delete q.coins[1].shut; return; } s.rest = max(0, s.rest - DT); const o = { x: s.x, y: s.y + s.up, z: s.z };
+    for (const f of w.f) { const dx = f.x - s.x, dz = f.z - s.z, d = hypot(dx, dz) || .01; if (f.st === 'dead' || d > L.r + .3 || f.y > s.y + L.high || f.y < s.y - 1.2) continue;
+      const v = hypot(f.vx, f.vz), into = -(f.vx * dx + f.vz * dz) / d; if (f.team && f.st === 'stun' && into > L.fast && !s.rest) { f.vx = dx / d * v * .35; f.vz = dz / d * v * .35; f.vy = max(f.vy, 3); f.dmg = min(999, f.dmg + L.dmg); this.knock(q, { ...o, id: f.id }, ev); if (s.t) return; }
+      f.x = s.x + dx / d * (L.r + .3); f.z = s.z + dz / d * (L.r + .3); }
+    const at_ = ['attack', 'dive'].includes(p.st); if (!p.armed || !at_) p.rangL = 0; if (!p.armed || !at_ || p.rangL) return; const d = hypot(s.x - p.x, s.z - p.z), to = atan2(s.x - p.x, s.z - p.z); if (d > L.r + 1.5 || abs(p.y - s.y) > 2.2 || cos(p.yaw - to) < .2) return; p.rangL = 1; ev('loneRing', { x: s.x - sin(to) * L.r, y: p.y + 1.1, z: s.z - cos(to) * L.r });
+  },
+  knock(q, o, ev) { const s = q.shop; s.rest = LONE.rest; s.knocks++; if (s.knocks < LONE.knocks) return ev('loneCrack', o); s.t = DT; ev('loneBreak', o); },
   /* The key: in somebody's hands, or lying where it fell. */
   keys(w, q, p, ev) {
     const K = q.key; if (!K || w.over) return; K.t += DT; const spot = (x, y, z, o = {}) => Object.assign(K, { by: -1, home: 0, t: 0, from: [K.x, K.y + 1.4, K.z], x, y, z, ...o }), home = () => { const A = pinAt(w, q.n); if (K.home && K.by < 0) return; spot(A.x, A.y, A.z, { home: 1 }); ev('keyHome', { x: A.x, y: A.y, z: A.z }); };
@@ -136,10 +150,10 @@ export const MEXICO = {
   },
   /* The paper bull. Garden and clock yard while you are busy there, and the top of the tower in the last fight. */
   bulls(w, q, p, here, ev) {
-    const b = q.bull, k = q.leg > 3 ? 'top' : q.n === 1 ? 'garden' : q.n === 2 ? 'court' : '', I = k && at(w, k);
-    if (b.st === 'off') { if (!I || here !== I || w.over || (q.bullT -= DT) > 0) return; q.bullT = k === 'top' ? BULL.top : k === 'court' ? BULL.court : BULL.every; const a = w.rng() * 2 * PI, r = I.r - .6, x = I.x + sin(a) * r, z = I.z + cos(a) * r; if (hypot(p.x - x, p.z - z) < 5) { q.bullT = .2; return; } Object.assign(b, { st: 'warn', t: 0, x, y: I.y, z, a: atan2(p.x - x, p.z - z), isle: ISLE[k], drop: 0 }); b.hit.clear(); ev('bull', { x, y: I.y, z }); return; }
+    const b = q.bull, s = q.shop && !q.shop.t ? q.shop : null, k = q.leg > 3 ? 'top' : s && q.n === 2 && here === at(w, 'garden') ? 'garden' /* the bull stays in the garden until the clay piñata is broken */ : q.n === 1 ? 'garden' : q.n === 2 ? 'court' : '', I = k && at(w, k);
+    if (b.st === 'off') { if (!I || here !== I || w.over || (q.bullT -= DT) > 0) return; q.bullT = k === 'top' ? BULL.top : k === 'court' ? BULL.court : BULL.every; const by = s && k === 'garden' && hypot(p.x - s.x, p.z - s.z) < LONE.near, a = by ? s.a + PI + (w.rng() - .5) : w.rng() * 2 * PI /* stand by the clay piñata and it comes from across the garden */, r = I.r - .6, x = I.x + sin(a) * r, z = I.z + cos(a) * r; if (hypot(p.x - x, p.z - z) < 5) { q.bullT = .2; return; } if (s && k === 'garden' && hypot(p.x - s.x, p.z - s.z) > LONE.near) { const u = atan2(p.x - x, p.z - z), t = (s.x - x) * sin(u) + (s.z - z) * cos(u); if (t > -2 && abs((s.x - x) * cos(u) - (s.z - z) * sin(u)) < BULL.r + LONE.r + .3) { q.bullT = .1; return; } } /* never by luck alone */ Object.assign(b, { st: 'warn', t: 0, x, y: I.y, z, a: atan2(p.x - x, p.z - z), isle: ISLE[k], drop: 0 }); b.hit.clear(); ev('bull', { x, y: I.y, z }); return; }
     b.t += DT; if (b.st === 'warn') { if (b.t > BULL.warn) { b.st = 'go'; b.t = 0; ev('bullGo', { x: b.x, y: b.y, z: b.z }); } return; }
-    b.x += sin(b.a) * BULL.speed * DT; b.z += cos(b.a) * BULL.speed * DT; if (margin(w.isles[b.isle], b.x, b.z) < 0 && b.t > .3) { b.drop += DT; b.y -= 26 * b.drop * DT; if (b.drop > .9) { b.st = 'off'; ev('bullPop', { x: b.x, y: b.y, z: b.z }); } return; }
+    b.x += sin(b.a) * BULL.speed * DT; b.z += cos(b.a) * BULL.speed * DT; if (s && k === 'garden' && !b.drop && hypot(b.x - s.x, b.z - s.z) < BULL.r + LONE.r) { b.st = 'off'; ev('bullPop', { x: b.x, y: b.y, z: b.z }); this.knock(q, { x: s.x, y: s.y + s.up, z: s.z, bull: 1 }, ev); return; } if (margin(w.isles[b.isle], b.x, b.z) < 0 && b.t > .3) { b.drop += DT; b.y -= 26 * b.drop * DT; if (b.drop > .9) { b.st = 'off'; ev('bullPop', { x: b.x, y: b.y, z: b.z }); } return; }
     for (const f of w.f) if (f.st !== 'dead' && !b.hit.has(f.id) && f.y < b.y + BULL.high && f.y > b.y - 1 && hypot(f.x - b.x, f.z - b.z) < BULL.r + .35) { const side = (f.x - b.x) * cos(b.a) - (f.z - b.z) * sin(b.a) >= 0 ? .7 : -.7; if (trapHit(w, f, BULL.hit, b.a + side, 'bull')) b.hit.add(f.id); }
   },
   /* Flower pots tip off the balconies above the alleys. */
@@ -161,4 +175,6 @@ export const MEXICO = {
     return null;
   },
 };
+/* The preview's short cut: in the garden with the first lock open, the two rivals there and the bull about. */
+export function skip(w) { const q = w.quest, p = w.f[0], G = at(w, 'garden'); q.n = q.leg = 1; q.pins[0].left = 0; at(w, 'gate').state = 'gone'; q.check = ISLE.garden; q.at = PATH.indexOf('garden'); q.bullT = 5; Object.assign(p, { x: G.x - 5, y: G.y, z: G.z - 1.2, yaw: 1.35, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); }
 export { stars } from './brazil.js';
