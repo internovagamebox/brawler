@@ -1,6 +1,6 @@
 // Custom rooms: the rules a host can choose. No drawing and no browser calls: the match server checks every choice with this same file.
 // Hosting is part of All-access; joining a friend's room is always free [owner].
-export const SEATS = 8, LENGTH = { short: 150, normal: 210, long: 300 }; // friends in one room; seconds until the hard stop
+export const SEATS = 24, LENGTH = { short: 150, normal: 210, long: 300 }; // players in one room: as many as an arena holds; seconds until the hard stop
 /* key: [name, { value: what the button says }] in the order the screen shows them. The arenas are the three online ones [owner: "use the existing arenas"]; World Tour stages have a boss and a goal, so they don't fit a free-for-all. */
 export const CHOICES = {
   map: ['Arena', { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire' }],
@@ -25,6 +25,8 @@ export function sides(r, n) {
   if (r.rivals === 'none') { const t = Math.max(2, Math.ceil(n / 3)); return Array.from({ length: n }, (_, i) => i % t); } // friends only: even squads
   return Array.from({ length: n }, (_, i) => i / 3 | 0); // against the computer: fill one squad, then the next
 }
+/* How big a team is once computer fighters have filled the gaps: 3 as always, fewer when a crowd all fight for themselves, so there are never more than 24. */
+export const teamSize = teams => Math.max(1, Math.min(3, Math.floor(SEATS / teams)));
 /* Without computer rivals somebody else has to be there. */
 export const canStart = (r, n) => n > 0 && (r.rivals !== 'none' || n > 1);
 /* The world these rules make. fighters: how many there are, so islands still fall as the arena empties. */

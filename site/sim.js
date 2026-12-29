@@ -19,6 +19,7 @@ export const RULES = {
   down: .45, rise: .35, // after an uppercut: time flat on the back, then getting up. Nobody can hit them meanwhile.
   quickTime: 8, quickRun: 1.25, quickDodge: .5, repair: 40, unhurt: 5, rally: { heal: 15, time: 3, near: 8 }, wingsAt: -4.5, wingsInv: 1,
   powers: { surge: .20, quick: .195, shield: .18, repair: .18, wings: .125, rally: .12 }, // how often each one lands
+  save: { below: -.8, up: 11, over: 1.4, fast: 13, again: 10, bots: { easy: 0, normal: .3, hard: .75 } }, // the last chance: with both air jumps gone, Jump once more throws you back at solid ground. up: from how far down it still reaches. again: seconds before it works a second time
   gaugeDeal: .6, gaugeTake: .4, gaugeBlock: 2,
   weaponEvery: 10, powerFirst: 15, powerEvery: 20, powerWarn: 5,
 };
@@ -466,23 +467,23 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
 function meetUp(w, teams, spot) { [...w.near, ...teams.filter(t => !w.near.includes(t))].forEach((t, k) => w.home[t] = spot(k)); }
 /* Two squads on opposite sides of each outer island, never two from the same country. */
 function startSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = { a: k % 4 + 1, side: k < 4 ? 1 : -1 }); if (w.near) meetUp(w, teams, k => ({ a: (k >> 1) + 1, side: k % 2 ? -1 : 1 })); }
-  const h = w.home[f.team], I = w.isles[h.a], n = all.slice(0, i).filter(c => c.team === f.team).length - 1, d = I.hx ? 9.5 : I.hole ? 7 : I.r - 3, ns = h.a % 2; // squads face each other across the middle
+  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = { a: k % 4 + 1, side: k < 4 ? 1 : -1 }); if (w.near) meetUp(w, teams, k => ({ a: (k >> 1) % 4 + 1, side: k % 2 ? -1 : 1 })) /* a big room can have more than 8 teams: they share a side */; }
+  const h = w.home[f.team], I = w.isles[h.a], n = all.slice(0, i).filter(c => w.home[c.team].a === h.a && w.home[c.team].side === h.side).length - 1, d = I.hx ? 9.5 : I.hole ? 7 : I.r - 3, ns = h.a % 2; // squads face each other across the middle
   const x = I.x + (I.hx ? d * h.side + (n ? .8 * h.side : 0) : ns ? d * h.side : n * 1.7), z = I.z + (I.hx ? n * 1.8 : ns ? n * 1.7 : d * h.side); place(f, x, 0, z); const g = groundAt(w, x, z); if (g) f.y = g; f.yaw = I.hole ? atan2(I.x + 7 * ns - x, I.z - z) : atan2(I.x - x, I.z - z);
 }
 
 /* The Spire: two squads on each big floor, one on the West and one on the Low Perch. Squads from one country start on different floors. */
 const PERCHES = [[0, .4], [1, 1], [2, 0], [3, 0], [0, .4 + PI], [1, 1 + PI], [2, PI], [5, 0]];
 function perchSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); if (w.near) meetUp(w, teams, k => PERCHES[(k >> 1) + (k % 2 ? 4 : 0)]); }
-  const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => c.team === f.team).length, d = I.r > 5 ? I.r - 2.2 : 1.6, step = I.r > 5 ? .3 : .8, way = (t, m) => t + (m - 1) * step, clear = t => [0, 1, 2].every(m => w.pads.every(p => p.from !== k || hypot(I.x + sin(way(t, m)) * d - p.x, I.z + cos(way(t, m)) * d - p.z) > PAD.r + .2));
+  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); if (w.near) meetUp(w, teams, k => PERCHES[(k >> 1) % 4 + (k % 2 ? 4 : 0)]); }
+  const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => w.home[c.team].join() === w.home[f.team].join()).length, d = I.r > 5 ? I.r - 2.2 : 1.6, step = I.r > 5 ? .3 : .8, way = (t, m) => t + (m - 1) * step, clear = t => [0, 1, 2].every(m => w.pads.every(p => p.from !== k || hypot(I.x + sin(way(t, m)) * d - p.x, I.z + cos(way(t, m)) * d - p.z) > PAD.r + .2));
   let t = turn; for (let q = 1; q < 64 && !clear(t); q++) t = turn + (q % 2 ? 1 : -1) * ceil(q / 2) * .1; const b = way(t, n); /* nobody starts on a booster */ place(f, I.x + sin(b) * d, I.y, I.z + cos(b) * d); f.grounded = true; f.yaw = I.r > 5 ? b + PI + (I.core ? 1.3 : 0) : atan2(-I.x, -I.z);
 }
 
 function place(f, x, y, z) {
   Object.assign(f, {
     x, y, z, vx: 0, vy: 0, vz: 0, yaw: f.yaw || 0, dmg: 0, st: 'free', t: 0, move: null, kind: '', idx: 0, set: '', hit: null, aim: -1, lag: 0,
-    chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, airDone: 0, inv: 0, stun: 0, noAtk: 0,
+    chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, saveT: 0, airDone: 0, inv: 0, stun: 0, noAtk: 0,
     dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
     slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0,
@@ -543,6 +544,16 @@ function fromBlock(w, f, inp) {
 const toLand = f => f.flyT - .1 - f.t; // seconds until a thrown fighter touches down
 export const canRoll = f => LANDING.on && f.st === 'leap' && f.flyT > 0 && !f.roller && hypot(f.vx, f.vz) > LANDING.fast && toLand(f) < LANDING.early;
 function rollOut(w, f, inp) { const yaw = f.yaw; f.roller = 0; f.rollT = 0; f.buf = ''; begin(w, f, ROLLER, 'heavy', 'heavy', 0, { mx: 0, mz: 0, target: inp.target }); if (f.aim < 0) f.yaw = yaw; f.chain = 0; f.inv = max(f.inv, LANDING.inv); f.vx = sin(f.yaw) * ROLLER.lunge; f.vz = cos(f.yaw) * ROLLER.lunge; if (f.held === 1) f.held = 2; }
+/* Where a rescue takes you: the edge you are nearest to in an arena, the last ground you stood on in a World Tour stage, so it never opens a short cut. */
+const ledge = (w, f) => {
+  if (w.stage) return f.stood && gnd(w, f.stood[0], f.stood[2], f.stood[1] + .5) !== null ? f.stood : null;
+  const I = isleAt(w, f.x, f.z, f.y); if (!I || I.state === 'gone' || I.wall) return null; const m = margin(I, f.x, f.z), [nx, nz] = inland(I, f.x, f.z), k = max(0, 1.3 - m); return [f.x + nx * k, I.y, f.z + nz * k];
+};
+export const canSave = (w, f) => { if (f.grounded || f.jumps > 0 || f.leap || f.sky || f.pit || f.zk || w.t < f.saveT || f.st !== 'free' || f.vy > 2) return false; const g = ledge(w, f); return !!g && f.y < g[1] + RULES.save.below && f.y > g[1] - RULES.save.up; };
+function rescue(w, f) {
+  const R = RULES.save, G = w.tune.gravity, [x, y, z] = ledge(w, f), h = y - f.y + R.over, vy = sqrt(2 * G * h), time = vy / G + sqrt(2 * R.over / G), d = hypot(x - f.x, z - f.z), v = min(R.fast, d / time), a = d > .05 ? atan2(x - f.x, z - f.z) : f.yaw;
+  Object.assign(f, { saveT: w.t + R.again, yaw: a, vx: sin(a) * v, vz: cos(a) * v, vy, st: 'leap', t: 0, buf: '', back: 0, move: null }); w.events.push({ type: 'save', id: f.id }); return true;
+}
 function act(w, f, inp, inCombo) {
   const T = w.tune, b = f.buf; if (!b) return false;
   if ((b === 'light' || b === 'heavy' || b === 'limit') && f.noAtk > 0) return false;
@@ -554,7 +565,7 @@ function act(w, f, inp, inCombo) {
       const dir = hypot(inp.mx, inp.mz) > .3 ? atan2(inp.mx, inp.mz) : f.yaw;
       f.leap = 0; f.yaw = dir; f.vy = sqrt(2 * T.gravity * RULES.leap); f.vx = sin(dir) * T.run * 1.1; f.vz = cos(dir) * T.run * 1.1; f.st = 'leap'; f.t = 0; f.buf = '';
       w.events.push({ type: 'leap', id: f.id }); return true;
-    } else return false;
+    } else if (canSave(w, f)) return rescue(w, f); else return false;
     f.grounded = false; f.st = 'free'; f.move = null; w.events.push({ type: 'jump', id: f.id });
   } else if (b === 'limit') {
     if (f.gauge < 100 || !f.grounded) return false;
@@ -656,7 +667,7 @@ function strike(w, f, m, inp) {
     if (m.trip && !again) { // feet gone: a short drop onto their back
       const sx = sin(dir), sz = cos(dir), v_ = groundAt(w, e.x + sx, e.z + sz, e.y) === null ? 0 : 1.6; e.driven = 0; interrupt(e, .5); fling(e, dir, v_, 4.4); e.back = 1; e.tripT = w.t + PULL.again;
     } else if (m.spike) { // straight down: onto the floor if there is one, otherwise into the void
-      v = launchSpeed(m, e.dmg, T, f.surgeT > 0); e.driven = 0; interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, 1.2, -v); e.back = gnd(w, e.x, e.z, e.y) === null ? 0 : 1; e.inv = R.afterLaunch;
+      v = launchSpeed(m, e.dmg, T, f.surgeT > 0); e.driven = 0; interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, 1.2, -v); e.saveT = max(e.saveT, w.t + 3); /* no last chance from a smash straight down: it stays deadly at high damage */ e.back = gnd(w, e.x, e.z, e.y) === null ? 0 : 1; e.inv = R.afterLaunch;
     } else if (m.burst === 1) { // off their feet, straight into the rising hit
       (f.prey ||= new Set()).add(e.id); e.driven = 0; interrupt(e, .6); fling(e, to + PI, 1, 5);
     } else if (!m.fin && e.boss && BOSS[e.boss].grit && e.grounded && (e.st === 'attack' || e.st === 'charge') && (e.shrugT <= w.t || e.shrug < BOSS[e.boss].grit)) { // a boss with grit swings straight through a light hit or two
@@ -932,6 +943,7 @@ export function step(w, inputs = {}) {
       Object.assign(f, { st: 'climb', t: 0, cx: f.x, cy: f.y, cz: f.z, cb: B, tx: f.x + nx * (.8 - m), tz: f.z + nz * (.8 - m), vx: 0, vy: 0, vz: 0, move: null, inv: max(f.inv, .32), yaw: atan2(nx, nz) });
       w.events.push({ type: 'climb', id: f.id });
     }
+    if (w.stage && f.grounded && I.state !== 'gone' && margin(I, f.x, f.z) > .6) (f.stood ||= [0, 0, 0]).splice(0, 3, f.x, f.y, f.z);
     if (solo < 0) pickUp(w, f); if (f.grounded) ride(w, f, I);
     if (w.tall) { hiding(w, f); if (!f.grounded && !f.air && f.st === 'free' && f.vy < -4 && (w.stage ? !f.bounce : f.y > w.isles[SPIRE.from].y + 3) && above(w, f) > 3) { boost(w, f); f.glideT = w.stage ? 2.6 : SPIRE.glide; } } // off a high floor there is a short glide, enough to reach the next one down
     if (solo >= 0) continue; const lost = f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone'; if (f.wings && !w.over && (lost || f.y < R.wingsAt && f.vy <= 0 && !f.flyT)) { saved(w, f); continue; }
@@ -1104,7 +1116,8 @@ function think(w, f) {
   }
   if (gnd(w, f.x, f.z, f.y) === null || f.y < -.4) { // get back to the island
     o.mx = inX; o.mz = inZ; const vy = f.vy; if ((w.tall || f.sky) && f.air) o.hold = 1;
-    if (f.st === 'free' && vy < -2 && f.y < I.y + 1.5 && (f.jumps > 0 || vy < -5)) o.jump = 1; a.drop = null; return o;
+    if (f.jumps || f.leap) a.save = undefined; else a.save ??= rnd() < (RULES.save.bots[f.bot] ?? .3); // not every computer fighter keeps their head
+    if (f.st === 'free' && vy < -2 && f.y < I.y + 1.5 && (f.jumps > 0 || vy < -5) && (f.jumps || f.leap || a.save)) o.jump = 1; a.drop = null; return o;
   }
   if (f.bot === 'still') { if (m < 6 && I.r) { o.mx = inX * .5; o.mz = inZ * .5; } return o; }
   a.wait -= DT; a.guardT -= DT;
