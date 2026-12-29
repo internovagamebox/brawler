@@ -1,19 +1,23 @@
 // Which arena each player goes to. No drawing and no browser calls, so the match server can run this file unchanged.
 // Times are in seconds. Numbers follow arena_match_flow.md and country_links_scoring.md.
-import { NEAR } from './flags-data.js';
-export const ROOM = { size: 24, squads: 8, squad: 3, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8 };
+import { NEAR, LIST } from './flags-data.js';
+export const ROOM = { size: 24, squads: 8, squad: 3, few: 4, spare: 2, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8 };
 
 export const POOL = NEAR; // computer teams play for any of these, drawn when the fight starts, never before
 const LETTERS = 'BCDFGHJKMNPQRSTVWXYZ23456789'; // no vowels, so no words; no lookalikes such as 0 and O
 export const readCode = text => { const t = String(text || '').trim(), m = t.match(/[?&]room=([^&#\s]+)/i); const c = (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
 
 /* Who fights for whom. teams: up to 8 of { flag, seats: [fighter or nothing, …] }. Computer fighters take the empty places in a country's team, and
-   countries nobody is playing for fill the empty teams. pool: the flags to draw those from. Two teams of one country become A and B. */
+   countries nobody is playing for fill the empty teams. pool: the flags to draw those from. Several teams of one country are told apart by a colour, the flag's own first: Nigeria Green, Nigeria Gold. Never White or Black, which could be read as being about people. */
+export const TEAM_COLOURS = { Gold: '#f6c81f', Blue: '#2a5bc0', Red: '#d8343c', Purple: '#7b46c9', Orange: '#f07a1e', Green: '#0a8a4f', Silver: '#b9c4d0', Pink: '#ff6fae' };
+const named = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b), h = 60 * (!d ? 0 : hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d); return d < .15 ? '' : h < 14 ? h < -60 ? 'Purple' : 'Red' : h < 36 ? 'Orange' : h < 68 ? 'Gold' : h < 170 ? 'Green' : h < 255 ? 'Blue' : 'Purple'; };
+const OWN = Object.fromEntries(LIST.map(([id, , a, b]) => [id, [named(a), named(b)].filter(Boolean)]));
+export const teamNames = flag => [...new Set([...(OWN[flag] || []), ...Object.keys(TEAM_COLOURS)])];
 export function fillTeams(teams, { pool, level, size = ROOM.squad, total = ROOM.squads, rng = Math.random }) {
   const used = new Set(teams.flatMap(t => [t.flag, ...t.seats.map(s => s?.flag)]).filter(Boolean)), left = pool.filter(f => !used.has(f)), all = teams.map(t => ({ ...t }));
   while (all.length < total) all.push({ flag: '', seats: [] }); for (const t of all) t.flag ||= left.splice(rng() * left.length | 0, 1)[0];
   const n = f => all.filter(t => t.flag === f).length, seen = {};
-  return all.flatMap((t, team) => { const tag = n(t.flag) > 1 ? 'ABCDEFGH'[seen[t.flag] = (seen[t.flag] ?? -1) + 1] : ''; return Array.from({ length: Math.max(size, t.seats.length) }, (_, i) => ({ team, flag: t.flag, bot: level, ...(t.seats[i] || { cpu: 1 }), ...(tag ? { tag } : {}) })); });
+  return all.flatMap((t, team) => { const tag = n(t.flag) > 1 ? teamNames(t.flag)[seen[t.flag] = (seen[t.flag] ?? -1) + 1] : ''; return Array.from({ length: Math.max(size, t.seats.length) }, (_, i) => ({ team, flag: t.flag, bot: level, ...(t.seats[i] || { cpu: 1 }), ...(tag ? { tag } : {}) })); });
 }
 
 export class Lobby {
@@ -27,15 +31,18 @@ export class Lobby {
   }
   count(r) { return r.squads.reduce((s, q) => s + q.players.length, 0); }
   open(r) { return r.phase === 'gathering' || r.phase === 'fighting' && this.t - r.startedAt < ROOM.late; }
-  /* Anyone from anywhere can come in; at most 3 players from one country in an arena [owner, Dec 29, 2026]. They are one team, so you never fight your own flag.
-     No country is chosen beforehand: an empty team is for whoever comes first, and a fourth player from a country, or a ninth country, gets another arena at once. */
+  /* Anyone from anywhere can come in, and no country is chosen beforehand: an empty team is for whoever comes first. At most 3 players from one country,
+     unless too few countries are playing [owner, Dec 29, 2026]: with fewer than `few` in the arena, a 4th player from a country starts a second team there, so real
+     people meet instead of being spread over arenas full of computer fighters. `spare` teams always stay open for other countries. */
   seat(r, flag, friend) { // seats beside someone who sent an invite are kept for friends while the arena gathers
     const own = r.squads.find(q => q.flag === flag && (friend || !q.held || r.phase !== 'gathering') && q.players.length + q.out < ROOM.squad); if (own) return own;
-    return r.squads.some(q => q.flag === flag) ? undefined : r.squads.find(q => !q.players.length && !q.out);
+    const free = r.squads.filter(q => !q.players.length && !q.out);
+    if (this.extra(r, flag) && (new Set(r.squads.map(q => q.flag).filter(Boolean)).size >= ROOM.few || free.length <= ROOM.spare)) return; return free[0];
   }
-  /* Gathering arenas before running ones, fullest first, so arenas fill up instead of spreading players thinly. */
+  extra(r, flag) { const l = r.squads.filter(q => q.flag === flag); return l.length > 0 && l.every(q => q.players.length + q.out >= ROOM.squad || q.held); } // would they need another team of a country that is already there?
+  /* Gathering arenas before running ones, then those where the country's cap holds, fullest first, so arenas fill up instead of spreading players thinly. */
   best(flag, ok = () => true, friend = false) {
-    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.count(b) - this.count(a) || a.id - b.id)[0];
+    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.extra(a, flag) - this.extra(b, flag) || this.count(b) - this.count(a) || a.id - b.id)[0];
   }
   /* One way in. room: chosen from the list. code: from a link or typed. Neither: the best open arena, or a new one. */
   enter(id, { flag, room, code, avoid } = {}) {
