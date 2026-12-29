@@ -13,11 +13,12 @@ export const HERO = {
 };
 /* The World Tour's bosses [owner, Dec 28, 2026]: their own body, colours and moves (rules in sim.js, BOSS). They never join LOOKS, so no online cast or shop shelf picks them.
    size: how big the whole figure stands. wear: their own colours, whatever country they fight for. Sculpts: tools/bosses.py. */
-export const BOSSES = ['zuma', 'freya', 'oyama'];
+export const BOSSES = ['zuma', 'freya', 'oyama', 'orbit'];
 Object.assign(HERO, {
   zuma: { name: 'Zuma', skin: '#6b3f28', hair: '#191114', eye: '#ffb52e', brow: '#120b0c', face: 'sharp', size: 1.22, wear: ['#0f8f56', '#f3f0e4', '#24453a', '#3a2a24', '#15120f', '#6d7a92', '#f5b431', '#efe6d2', '#0a5a37', '#5a3422'] },
   freya: { name: 'Freya Storm', skin: '#f3cdb4', hair: '#f3e6b8', eye: '#37b6ff', brow: '#b99a58', fem: 1, face: 'sharp', size: 1.06, wear: ['#2f6fd6', '#c9293e', '#27365c', '#4a3a3c', '#1a1a22', '#9db3d0', '#f0bd48', '#fbfaf6', '#1d4796', '#6d4630'] },
   oyama: { name: 'Oyama', skin: '#d9a27a', hair: '#15131a', eye: '#ffd23a', brow: '#15131a', mask: 1, face: 'sharp', size: 1.14, wear: ['#3d3d58', '#6d34bd', '#34304a', '#2a2a3a', '#14141c', '#3a3d56', '#f0b83f', '#efe0ba', '#26263a', '#573624'] },
+  orbit: { name: 'Max Orbit', skin: '#e2b08c', hair: '#e3e9f6', eye: '#4fdcff', brow: '#8f9bb8', face: 'sharp', size: 1.32, wear: ['#1d1e2a', '#343748', '#191a24', '#13141c', '#0c0d13', '#3b3f50', '#c3cddf', '#c3cddf', '#14151e', '#0f1017'] }, // all in black, silver at the edges [owner]
 });
 export const sizeOf = look => HERO[look]?.size || 1;
 /* A character a player made joins the list under its code. `kin` is the name to look up moves and colours by. */
@@ -98,6 +99,9 @@ const BLACK = { 2: '#22232f', 4: '#191a24', 5: '#111219', 10: '#15161f', 11: '#3
 const WHITE = { 2: '#efeaf0', 4: '#e6e0ec', 9: '#ffffff', 10: '#bdb4d4' }; // the karate uniform's cloth
 const WOOL = { 2: '#e2512f', 3: '#2f62b8', 4: '#3d4468', 5: '#7a5138', 9: '#fff6e6', 10: '#ffc93a' }; // Iceland's: a red wool jumper with a cream and gold pattern, a blue bobble hat, fur boots
 const GUARD = { 2: '#e0242f', 3: '#24336e', 4: '#23253a', 5: '#171822', 9: '#ffffff', 10: '#a3142a', 11: '#20202b' }; // the royal guard's: a red coat, navy cuffs, white belt, black fur hat
+const FLIGHT = { 2: '#ff7a24', 3: '#2c57b8', 4: '#e8621a', 5: '#2b3157', 9: '#f7f8ff', 10: '#ffcf3a', 11: '#2b3157' }; // the USA's: an orange launch suit, white helmet and pack, navy boots and straps, a gold visor
+/* The flight captain: a white suit with a red stripe. */
+export const commander = pal => { for (const [k, v] of [[2, '#f4f6ff'], [3, '#d8343c'], [4, '#dfe4f6'], [5, '#24407e'], [9, '#d8343c'], [11, '#24407e']]) pal[k].copy(C(v)); };
 /* The captain of the guard: a white coat with red trim. */
 export const captain = pal => { for (const [k, c] of [[2, '#f6f1ea'], [3, '#d41f2f'], [4, '#7a1424'], [9, '#ffd23a'], [10, '#cfc4b8']]) pal[k].copy(C(c)); };
 /* The champion's uniform: black, with a red belt. */
@@ -107,7 +111,7 @@ export function palette(look, c1, c2, fit) {
   const H = HERO[look], light = q => { const v = C(q); return v.x * .3 + v.y * .6 + v.z * .1; }, rich = v => { const g = (v.x + v.y + v.z) / 3; return v.set(clamp1(g + (v.x - g) * 1.28), clamp1(g + (v.y - g) * 1.28), clamp1(g + (v.z - g) * 1.28)); }, top = light(c1) > .82 ? mixC(c1, '#dfe6f4', .35) : rich(C(c1)), trim = rich(C(c2));
   const pal = [C(H.skin), C(H.hair), top, trim, C('#343a4e'), C('#262733'), C('#14151c'), C('#c3cddb'), C('#f2bf45'), C('#ece4d4'), top.clone().multiplyScalar(.62), C('#6b4532')];
   if (fit === 'ninja') { const dull = v => v.x * .3 + v.y * .6 + v.z * .1 < .16; pal[9] = dull(trim) ? C('#ece4d4') : trim; pal[3] = dull(top) ? trim : top; for (const k in BLACK) pal[k] = C(BLACK[k]); }
-  if (fit === 'gi') { const plain = v => { const l = v.x * .3 + v.y * .6 + v.z * .1; return l > .8 || l < .1; }; pal[3] = plain(trim) ? plain(top) ? C('#d8343f') : top : trim; for (const k in WHITE) pal[k] = C(WHITE[k]); } if (fit === 'guard') for (const k in GUARD) pal[k] = C(GUARD[k]); if (fit === 'wool') for (const k in WOOL) pal[k] = C(WOOL[k]); return pal; // the belt is the country's own colour
+  if (fit === 'gi') { const plain = v => { const l = v.x * .3 + v.y * .6 + v.z * .1; return l > .8 || l < .1; }; pal[3] = plain(trim) ? plain(top) ? C('#d8343f') : top : trim; for (const k in WHITE) pal[k] = C(WHITE[k]); } if (fit === 'guard') for (const k in GUARD) pal[k] = C(GUARD[k]); if (fit === 'wool') for (const k in WOOL) pal[k] = C(WOOL[k]); if (fit === 'flight') for (const k in FLIGHT) pal[k] = C(FLIGHT[k]); return pal; // the belt is the country's own colour
 }
 
 /* ---------- faces: four expressions on one sheet ---------- */
@@ -153,7 +157,7 @@ const SHADE = new THREE.MeshBasicMaterial();
 const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 /* Each hero, head, hairstyle and outfit is its own file in site/parts/, fetched when somebody on screen needs it. An outfit comes in two builds, and only the one that fits is fetched. */
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
-export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool'];
+export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight'];
 for (const k of [...LOOKS, ...BOSSES]) pack(k, BOSSES.includes(k) ? 420 : 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
 for (const [h] of HAIRS) if (h !== 'none') pack('hair-' + h, 36, keep1('hair-' + h));
@@ -207,7 +211,7 @@ export function makeHero(look, c1, c2, fit = '', flag = null) {
   const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(by.hips, mesh); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(bones); mesh.bind(sk, new THREE.Matrix4()); mesh.frustumCulled = false; const shade = new THREE.SkinnedMesh(lg, SHADE); shade.bind(sk, new THREE.Matrix4()); shade.castShadow = true; shade.frustumCulled = false; body.add(shade); shade.onBeforeShadow = () => lg.setDrawRange(0, Infinity); shade.onBeforeRender = () => lg.setDrawRange(0, 0); // seen by the sun, never by the camera
   const ink = new THREE.SkinnedMesh(g, inkM); ink.bind(sk, new THREE.Matrix4()); ink.frustumCulled = false; body.add(ink);
-  let patch = null; if (flag) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? .10 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
+  let patch = null; if (flag && look !== 'orbit') { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? .10 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
   let back = null; if (fit === 'ninja' && mat) { back = new THREE.Group(); const p = palette(look, c1, c2, fit), geo = shapeCache.back ||= join(SHAPES.back()); back.add(new THREE.Mesh(geo, toon(p, null, false)), new THREE.Mesh(inkCache.back ||= weld(geo), inkMat(false, p))); back.position.set(.02, .10, -.178); back.rotation.set(0, 0, -.66); by.chest.add(back); }
   const far = on => { const q = on ? mid : g; if (patch) patch.visible = !on; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; };
   return { root, body, mesh, ink, far, inkM, mat, bones: by, rest, chains: d.chains, look, patch, back, fit };
@@ -231,6 +235,8 @@ const SHAPES = {
     return [part(flat(prism([[.26, -.030], [1.00, -.022], [1.44, .020], [1.60, .062], [1.40, .052], [.98, .022], [.26, .014]], .010, .008, .012)), 7), part(flat(prism([[.26, .010], [.98, .018], [1.40, .048], [1.42, .058], [.97, .034], [.26, .026]], .022, .003)), 10), part(cyl(.075, .075, .022, 12), 3, 0, 0, .235, [Q, 0, 0]), part(cyl(.024, .026, .44, 10), 10, 0, 0, .0, [Q, 0, 0]), part(cyl(.030, .030, .03, 10), 3, 0, 0, -.22, [Q, 0, 0]), ...[-.13, -.04, .05, .14].map(z => part(cyl(.029, .029, .022, 10), 9, 0, 0, z, [Q, 0, 0]))]; },
   odachi: () => { const flat = g => { g.rotateY(-Q); return g; }; // Oyama's sword: broad and curved, with a wave along the edge. Little longer than a found one, because it is drawn at Oyama's size [owner: the first was too long]
     return [part(flat(prism([[.27, -.052], [.70, -.052], [1.08, -.018], [1.32, .040], [1.42, .088], [1.27, .078], [1.04, .036], [.70, .012], [.27, .016]], .016, .012, .018)), 7), part(flat(prism([[.28, .008], [.70, .006], [1.04, .030], [1.25, .070], [1.23, .084], [1.02, .050], [.70, .028], [.28, .034]], .026, .004)), 4), part(cyl(.105, .105, .030, 8), 3, 0, 0, .24, [Q, 0, 0]), part(cyl(.062, .062, .05, 8), 8, 0, 0, .27, [Q, 0, 0]), part(cyl(.033, .037, .60, 10), 9, 0, 0, -.06, [Q, 0, 0]), part(cyl(.046, .040, .06, 8), 3, 0, 0, -.38, [Q, 0, 0]), ...[-.28, -.18, -.08, .02, .12, .19].map(z => part(cyl(.042, .042, .026, 10), 10, 0, 0, z, [Q, 0, 0]))]; },
+  star: () => { const flat = g => { g.rotateY(-Q); return g; }; // Max Orbit's blade: slim and straight, a line of light down the middle, a silver ring and two small moons for a guard
+    return [part(flat(prism([[.24, -.026], [1.03, -.021], [1.22, .024], [1.01, .023], [.24, .026]], .012, .009, .012)), 7), part(flat(prism([[.30, -.006], [.92, -.005], [.98, .001], [.92, .006], [.30, .006]], .030, .002)), 9), part(new THREE.TorusGeometry(.105, .015, 6, 18), 3, 0, 0, .20, [0, .42, 0]), part(new THREE.SphereGeometry(.030, 8, 6), 8, 0, .105, .20), part(new THREE.SphereGeometry(.030, 8, 6), 8, 0, -.105, .20), part(cyl(.040, .030, .07, 8), 3, 0, 0, .21, [Q, 0, 0]), part(cyl(.022, .024, .42, 10), 10, 0, 0, -.02, [Q, 0, 0]), part(cyl(.030, .024, .05, 8), 3, 0, 0, -.24, [Q, 0, 0]), ...[-.16, -.06, .04, .13].map(z => part(cyl(.027, .027, .018, 10), 4, 0, 0, z, [Q, 0, 0]))]; },
   back: () => [part(box(.060, .74, .034), 10, 0, -.14, 0), part(box(.070, .04, .044), 3, 0, -.50, 0), part(box(.070, .04, .044), 3, 0, .10, 0), part(cyl(.058, .058, .020, 12), 3, 0, .245, 0), part(cyl(.021, .022, .26, 10), 10, 0, .385, 0), ...[.31, .38, .45].map(y => part(cyl(.026, .026, .020, 10), 9, 0, y, 0)), part(cyl(.027, .027, .03, 10), 3, 0, .52, 0)], // sheathed across the back
   gun: () => [part(prism([[-.10, .03], [.10, .13], [.52, .13], [.60, .08], [.60, -.02], [.18, -.05], [-.06, -.03]], .085, .014).rotateY(-Q), 9), part(prism([[-.04, -.02], [.05, -.02], [.0, -.20], [-.08, -.18]], .05, .008).rotateY(-Q), 5), part(cyl(.062, .062, .10, 12), 7, 0, .055, .63, [Q, 0, 0]), part(cyl(.040, .040, .16, 12), 5, 0, .055, .72, [Q, 0, 0]), part(box(.125, .035, .30), 2, 0, .10, .32), part(box(.09, .03, .26), 7, 0, .155, .30)],
 };
@@ -240,8 +246,9 @@ function weld(geo) { // hard-edged shapes need shared corners so the ink line ha
   for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone().normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; }
 export function weaponMesh(kind, c1 = '#3b6fd4', ninja = false) {
   const g = new THREE.Group(); if (!SHAPES[kind]) return g; const key = ninja && kind === 'sword' ? 'katana' : kind, geo = shapeCache[key] ||= join(SHAPES[key]()), p = palette('tarn', '#33415e', c1); p[7] = C(kind === 'hammer' ? '#8d9bb0' : '#d5dfeb'); if (kind === 'gun') p[2] = C('#f0782a'); if (kind === 'odachi') { p[3] = C('#f0b83f'); p[8] = C('#c98a2b'); p[4] = C('#8494ae'); p[7] = C('#eef4fb'); p[9] = C('#6d34bd'); p[10] = C('#1d1c2b'); }
+  if (kind === 'star') { p[3] = C('#c3cddf'); p[8] = C('#58c8ff'); p[4] = C('#c3cddf'); p[7] = C('#eef4fc'); p[9] = C('#58c8ff'); p[10] = C('#14151e'); }
   const m = new THREE.Mesh(geo, toon(p, null, false)); m.castShadow = true; g.add(m, new THREE.Mesh(inkCache[key] ||= weld(geo), inkMat(false, p))); g.mat = m.material;
   if (kind === 'gun') { const pl = new THREE.MeshBasicMaterial({ color: '#5df2ff' }); for (const z of [.20, .32, .44]) { const q = new THREE.Mesh(box(.13, .05, .05), pl); q.position.set(0, .06, z); g.add(q); } const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), pl); b.position.set(0, .055, .79); g.add(b); }
   return g;
 }
-export const TIP = { sword: [.32, 1.60], odachi: [.38, 1.40], laser: [.20, 1.36], hammer: [.75, 1.30], gun: [.5, .8] }; // where the light streak starts and ends along the weapon
+export const TIP = { sword: [.32, 1.60], odachi: [.38, 1.40], star: [.34, 1.22], laser: [.20, 1.36], hammer: [.75, 1.30], gun: [.5, .8] }; // where the light streak starts and ends along the weapon

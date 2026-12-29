@@ -10,9 +10,9 @@ export const STOPS = [ // [TEST] every number here is a first guess, to be tuned
   { place: 'japan', own: true, home: 'jp', win: 100, note: 'Catch the medal thief in the neon alleys and on the night train, then beat Oyama on the tower roof.', tip: 'on the train, jump the low signs and stay down for the high ones.' },
   { place: 'england', own: true, home: 'en', win: 110, note: 'Wind the great clock, stay on its face for a minute, then beat the champion beside the bell.', tip: 'near the middle of the clock the hands are slower and easier to jump.' },
   { place: 'iceland', own: true, home: 'is', win: 130, note: 'Carry fire to the three beacons, over breaking ice and through the ice cave, then beat Freya Storm on the volcano.', tip: 'the ice breaks soon after you stand on it, so keep moving.' },
-  { place: 'tower', floor: 0, per: 3, lives: 1, pals: 2, level: 'normal', hazards: true, win: 200, champion: { lives: 2, tough: 1.2, zeal: 2, level: 'hard' }, note: 'The final. Their champion is hard to knock back.' },
+  { place: 'usa', own: true, home: 'us', win: 200, note: 'Hold the three big buttons, board the rocket before the countdown ends, then beat Max Orbit on the way up to space.', tip: 'stay on a button until its ring is full. If you are hit, you wait a moment.' },
 ];
-for (const id in ROSTER) STOPS.find(s => s.place === ROSTER[id].place).boss = id; // who waits at the end
+for (const id in ROSTER) { const s = STOPS.find(s => s.place === ROSTER[id].place); if (s) s.boss = id; } // who waits at the end. A boss whose stop is not in the tour yet is left out
 /* An arena of its own is fetched when it is needed (packs.js). This hands its rules to the stop. */
 export function arrive(place, R) { for (const s of STOPS) if (s.place === place) { s.stage = R[place.toUpperCase()]; s.crew = R.lineup; s.stars = R.stars; } }
 export const LIFE_BONUS = 10, AGAIN = .5; // coins for each heart you have left; a stop you have already won pays half

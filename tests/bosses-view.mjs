@@ -1,4 +1,4 @@
-// The bosses' preview: every move of each, the name card, and a fight. node tests/bosses-view.mjs 844 390 phone zuma|freya|oyama|play
+// The bosses' preview: every move of each, the name card, and a fight. node tests/bosses-view.mjs 844 390 phone zuma|freya|oyama|orbit|play
 import fs from 'fs'; const s = fs.readFileSync('tests/match.mjs', 'utf8'), [,, W, H, tag, part = 'zuma'] = process.argv, keys = tag === 'laptop', f = 'tests/_bo' + tag + part + '.mjs';
 fs.writeFileSync(f, s.slice(0, s.indexOf('// a real 24')).replace("r.end(fs.readFileSync(p));", "const z = fs.readFileSync(p); r.end(p.endsWith('index.html') ? z.toString().replace('<html lang=\"en\">', '<html lang=\"en\" data-view=\"bosses\">') : z);").replace('width: 844, height: 390 }, hasTouch: true, isMobile: true', `width: ${W}, height: ${H} }, hasTouch: ${!keys}, isMobile: ${!keys}`) + `
 p.setDefaultTimeout(8000); let bad = 0; const errs = [], ok = (n, c, x = '') => { bad += !c; console.log((c ? 'ok   ' : 'FAIL ') + n, x); }; p.on('pageerror', e => errs.push(e.message));

@@ -115,6 +115,11 @@ export const BOSS = {
     heavy: big('oCleave', .46, 13, { reach: 2.8, hy: .8, ...go(7.8, .080, .9) }), max: max_('oCharge', .30, .16, .02, .56, 20, 2.8, 240, 5.6, .095, { lunge: 14.5 }),
     rush: rush('oRun', .18, 6.5, 2.3), riposte: answer('oBack', .15, 9.5, 2.4), dive: { ...DIVE, anim: 'oSeat', dmg: 13, reach: 2.8 },
     ten: { gap: 1.75, stand: 1.9, end: ['oDrop', 3.2], hits: [['oCut', 2, .11, 0], ['oBack', 2, .15, 0], ['oBelly', 3, .24, 0, 1], ['oRise', 1, .18, 0, 0, 4], ['oCut', 1, .16, 30], ['oSweep', 3, .26, 0, 1], ['oBack', 2, .16, -30], ['oRise', 2, .14, 0], ['oStomp', 4, .30, 0, 1, 6]] } },
+  orbit: { name: 'Max Orbit', run: 1.05, tough: 1.05, grit: 0, wide: .05, // the champion [owner: about 7 ft, muscular and athletic, black coat and silver hair]: the longest reach, boots that fly, and in his Limit Break one move from each boss before him (Oyama's sweep, Freya's flying knee, Zuma's pound). He pays with light cuts and a slow recovery
+    combo: [hit('mCut', .075, .07, .05, .19, 3.1, 2.6, 120, HIGH), hit('mBack', .075, .07, .05, .19, 3.1, 2.6, 130, HIGH), hit('mKick', .095, .07, .04 + G, .21, 3.9, 2.2, 110, HIGH), hit('mRise', .095, .07, .04, .22, 4.1, 2.5, 110, HIGH), hit('mSky', .225, .09, .02, .40, 6.7, 2.5, 300, { ...go(8.1, .066, .75), step: 10, hy: 1.8 })],
+    heavy: hit('mPierce', .40, .10, .02, .46, 13.5, 3.2, 60, { ...go(8.2, .085, .35), lunge: 9, step: 13, hy: 1.1 }), max: max_('mNova', .34, .16, .02, .58, 20, 3.1, 360, 5.5, .104, { lunge: 6 }),
+    rush: rush('mJet', .14, 6, 2.2), riposte: answer('mBack', .13, 9, 2.6), dive: { ...DIVE, dmg: 12, reach: 2.6 },
+    ten: { gap: 1.6, stand: 1.7, end: ['mStar', 3.8], hits: [['mCut', 2, .10, 0], ['mBack', 2, .14, 0], ['oSweep', 3, .26, 0, 1], ['mKick', 1, .16, 40], ['mRise', 1, .15, 0], ['fFly', 3, .26, 0, 1, 7.5], ['mBack', 2, .15, -40], ['mCut', 2, .14, 30], ['zPound', 4, .30, 0, 1, -12]] } },
 };
 const hands = f => f.boss && f.weapon === 'none' ? BOSS[f.boss] : null;
 const lit = f => f.blade === 'laser' && f.weapon === 'sword', kitOf = (f, k, d) => lit(f) ? LASER[k] : hands(f)?.[k] || d;

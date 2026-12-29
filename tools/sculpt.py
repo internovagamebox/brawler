@@ -9,6 +9,7 @@ import numpy as np
 from skimage import measure
 import fast_simplification as fs
 DETAIL = .56  # share of the full triangle count kept, to stay inside the phone budget
+FINE = 1.  # the higher-detail trial (tarnhd) is cut from a finer grid and has rounder locks
 
 V = lambda *a: np.array(a, float)
 SLOT = dict(skin=0, hair=1, c1=2, c2=3, cloth=4, leather=5, sole=6, metal=7, gold=8, cream=9, c1dark=10, strap=11)
@@ -107,7 +108,7 @@ def neck(p, fem): f = .84 if fem else 1; return cone(p, V(0, 1.43, -.022), V(0, 
 
 # ---------- meshing ----------
 def polygonise(f, lo, hi, res, tris):
-    tris = max(60, int(tris * DETAIL))
+    tris = max(60, int(tris * DETAIL)); res = res * FINE
     lo, hi = V(*lo), V(*hi); n = np.ceil((hi - lo) / res).astype(int) + 1; ax = [lo[i] + np.arange(n[i]) * res for i in range(3)]
     P = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3); d = np.concatenate([f(c) for c in np.array_split(P, max(1, len(P) // 400000))]).reshape(n)
     v, t, _, _ = measure.marching_cubes(d, 0, spacing=(res,) * 3); v = v + lo
@@ -173,16 +174,17 @@ class Hero:
         c = [np.array(q, float) for q in ctrl]; o = out
         if not raw: c = [(q - HC) * HS + HC for q in c]; w *= HS; th *= HS; o = ('p', *((np.array(out[1:]) - HC) * HS + HC)) if out[0] == 'p' else out
         if DETAIL < .5: seg, sides = min(seg, 4 if DETAIL > .2 else 3), min(sides, 4)
+        if FINE < 1: seg, sides = seg * 2, 12 if slot == 'hair' else 10
         b = loft(c, w, th, o, seg, sides, prof, twist, thru); s.parts.append(('loft', slot, b, bone, shade))
         if slot == 'hair' and w > .044 and DETAIL > .5:  # one pen line along the lock
-            v, _, nr, ts = b; r = np.arange(1, seg - 1) * sides; q = np.concatenate([np.stack([v[r + 1] * (1 - k) + v[r + 2] * k for k in (.30, .36)], 1).reshape(-1, 3)]); m = np.repeat((nr[r + 1] + nr[r + 2]) / 2, 2, 0); m /= np.linalg.norm(m, axis=1, keepdims=True); q = q + m * .0012
+            v, _, nr, ts = b; r = np.arange(1, seg - 1) * sides; q = np.concatenate([np.stack([v[r + (1 if FINE == 1 else 2)] * (1 - k) + v[r + (2 if FINE == 1 else 3)] * k for k in ((.30, .36) if FINE == 1 else (.46, .53))], 1).reshape(-1, 3)]); m = np.repeat((nr[r + 1] + nr[r + 2]) / 2, 2, 0); m /= np.linalg.norm(m, axis=1, keepdims=True); q = q + m * .0012
             t = np.array([x for i in range(len(r) - 1) for x in ([i * 2, i * 2 + 1, i * 2 + 2], [i * 2 + 1, i * 2 + 3, i * 2 + 2])]); cr = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); t = t[:, ::-1] if np.einsum('ij,ij->i', cr, m[t[:, 0]]).sum() < 0 else t
             s.parts.append(('loft', 'sole', (q, t, m, np.repeat(ts[r], 2)), bone, 0.))
-    def ink(s, slot, f, pts, w, bones, both=True):
+    def ink(s, slot, f, pts, w, bones, both=True, use='sole', lift=.0024):
         """A thin black pen line lying on the last part added with this slot. f: that part's solid. pts: a rough path, pulled onto the surface."""
         if DETAIL < .5: return
         at = max(i for i, q in enumerate(s.parts) if q[0] == 'sdf' and q[1] == slot)
-        for m in ((1, -1) if both else (1,)): s.parts.append(('ink', at, f, [V(*q) * V(m, 1, 1) for q in pts], w, bones))
+        for m in ((1, -1) if both else (1,)): s.parts.append(('ink', at, f, [V(*q) * V(m, 1, 1) for q in pts], w, bones, use, lift))
     def chain(s, name, parent, pts):
         names = [f'{name}{i}' for i in range(len(pts))]
         for i, q in enumerate(pts): s.bones[names[i]] = V(*q); s.par[names[i]] = names[i - 1] if i else parent
@@ -200,9 +202,9 @@ class Hero:
         made = {}; own = {'head'} | {n for c in s.chains if s.par[c[0]] == 'head' for n in c}; heads = []  # which stretches of points and triangles are the head and hair
         for at, part in enumerate(s.parts):
             if part[0] == 'ink':
-                _, on, f, pts, w, bones = part; r = pen(f, *made[on], pts, w)
+                _, on, f, pts, w, bones, use, lift = part; r = pen(f, *made[on], pts, w, lift=lift)
                 if r is None: print(s.name, 'line missed', np.round(pts[0], 2)); continue
-                v, t, n = r; slot, shade = 'sole', 0.; W = s.near(v, names, idx, bones)
+                v, t, n = r; slot, shade = use, 0. if use == 'sole' else 1.; W = s.near(v, names, idx, bones)
             elif part[0] == 'sdf':
                 _, slot, f, lo, hi, tris, bones, res, shade = part; v, t, n = polygonise(f, lo, hi, res, tris); made[at] = (v, t); W = s.near(v, names, idx, bones)
             else:
@@ -435,7 +437,49 @@ def gi(h):  # a karate uniform: crossed jacket, wide trousers, a knotted belt, b
     for s in (1, -1): ch = h.chain('kb%d' % (s > 0), 'spine', [(s * .012, 1.02, .150), (s * .040, .92, .175), (s * .062, .80, .185)]); h.lock('c2', ch, [(s * .010, 1.03, .152), (s * .036, .93, .180), (s * .068, .76 + .03 * s, .190)], .024, .009, ('v', 0, 0, 1), 7, 6, lambda t: .95, raw=True)
     for i, (x, z, o, w, d) in enumerate([(.066, .110, (.2, 0, 1), .070, .20), (-.066, .110, (-.2, 0, 1), .070, .20), (.150, .0, (1, 0, 0), .084, .20), (-.150, .0, (-1, 0, 0), .084, .20), (.066, -.114, (.25, 0, -1), .076, .21), (-.066, -.114, (-.25, 0, -1), .076, .21)]): tail(h, 'st%d' % i, x, z, o, w, d, 'c1', 'c1dark', 1.0)
 
-FITS = dict(gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
+def wool(h):  # a thick wool jumper with a patterned yoke, a bobble hat, mittens and fur boots [Iceland's rivals wear it]
+    F = h.fem; knit = lambda p, k=1.: .0026 * k * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 34) * np.sin(p[:, 1] * 150)
+    J_ = lambda p: smax(smax(torso(p, F, .030) - knit(p), .905 - p[:, 1], .012), p[:, 1] - 1.470, .012); h.add('c1', J_, LO, HI, 1500, TOR + ['neck'], .0065); body_pens(h, 'c1', J_, low=False)
+    h.add('c2', lambda p: smax(smax(torso(p, F, .037), np.abs(p[:, 1] - .925) - .026, .008), -9 * np.ones(len(p)), .001) - .0022 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 44), LO, HI, 520, ['hips'], .006)
+    s = sleeves(h, 'c1', .024, .90, 1200); arm_pens(h, 'c1', s, False); bracer(h, .80, .93, 'c2', .032, 300)
+    tri = lambda a: np.abs(((a / np.pi) % 1) * 2 - 1); an = lambda p: np.arctan2(p[:, 0], p[:, 2] + .01) * 8
+    for y0, amp, w in ((1.300, .034, .0085), (1.268, .034, .0075)): h.add('cream', lambda p, y0=y0, amp=amp, w=w: smax(torso(p, F, .0365), np.abs(p[:, 1] - y0 - amp * tri(an(p))) - w, .003), LO, HI, 760, TOR, .0052, False)
+    for y0, w, c in ((1.372, .0075, 'gold'), (1.232, .0065, 'gold'), (1.398, .0085, 'cream'), (1.100, .008, 'cream'), (1.075, .005, 'gold')): h.add(c, lambda p, y0=y0, w=w: smax(torso(p, F, .0365), np.abs(p[:, 1] - y0) - w, .003), LO, HI, 420, TOR, .0055, False)
+    h.add('cream', lambda p: np.minimum(cone(mir(p), SH + .055 * D, SH + .056 * D, .099, .099), 9) * 0 + np.maximum(cone(mir(p), SH - .02 * D, SH + .20 * D, .088, .079), slab(mir(p), SH + .075 * D, D, .0085)), (-.44, 1.22, -.13), (.44, 1.56, .13), 420, ['uaL', 'uaR'], .0055, False)
+    def collar(p):
+        a = np.arctan2(p[:, 0], p[:, 2]); r = np.hypot(p[:, 0], (p[:, 2] + .010) * 1.02); return np.hypot((r - .088) * .95, (p[:, 1] - 1.486 - .010 * np.cos(a)) * .78) - .029 - .0035 * np.sin(a * 26)
+    h.add('c2', collar, (-.16, 1.42, -.16), (.16, 1.56, .15), 620, ['chest', 'neck'], .0055)
+    fur = lambda p, c, r: ell(mir(p), c, r) + .0040 * np.sin(p[:, 1] * 90 + 3 * np.sin(np.arctan2(mir(p)[:, 0] - .13, p[:, 2]) * 5)) * np.sin(np.arctan2(mir(p)[:, 0] - .13, p[:, 2]) * 13)
+    h.add('cream', lambda p: fur(p, V(.131, .415, -.004), (.100, .052, .104)), (-.27, .33, -.14), (.27, .50, .14), 760, ['shL', 'shR'], .006); h.add('leather', lambda p: smax(path(mir(p), [((.142, .12, -.02), .068), ((.138, .27, -.014), .080), ((.132, .40, -.004), .088)], .03), np.maximum(.13 - p[:, 1], p[:, 1] - .41), .008), (-.27, .10, -.14), (.27, .44, .13), 560, ['shL', 'shR', 'ftL', 'ftR'], .0065)
+    low = lambda p: 1.700 - .30 * np.clip(-hp(p)[:, 2] + .03, 0, .3) - hp(p)[:, 1]
+    cap_ = lambda p: smax(ell(hp(p), V(0, 1.752, -.020), (.134, .150, .146)) - .0030 * np.sin(np.arctan2(p[:, 0], hp(p)[:, 2] + .02) * 30), low(p), .012) * HS; h.add('c2', cap_, (-.20, 1.56, -.24), (.20, 2.02, .18), 1700, ['head'], .0058)
+    h.add('cream', lambda p: smax(ell(hp(p), V(0, 1.748, -.020), (.145, .158, .157)) - .0042 * np.sin(np.arctan2(p[:, 0], hp(p)[:, 2] + .02) * 28), np.abs(low(p) + .030) - .032, .012) * HS, (-.21, 1.54, -.25), (.21, 1.86, .19), 1100, ['head'], .006)
+    h.add('c1', lambda p: smax(ell(hp(p), V(0, 1.752, -.020), (.138, .154, .150)), np.abs(hp(p)[:, 1] - 1.825) - .008, .003) * HS, (-.20, 1.70, -.24), (.20, 1.98, .18), 420, ['head'], .0055, False)
+    pom = lambda p: ell(p, V(0, 1.985, -.030), (.064, .060, .064)) + .0065 * np.sin(p[:, 0] * 120 + 1) * np.sin(p[:, 1] * 120) * np.sin(p[:, 2] * 120); h.add('cream', pom, (-.09, 1.90, -.12), (.09, 2.08, .06), 560, ['head'], .0055)
+
+def flight(h):  # an orange launch suit: neck ring, harness, chest pack, backpack, white helmet with its gold visor up, gloves and boots [the USA's rivals wear it]
+    F = h.fem; J_ = lambda p: smax(smax(torso(p, F, .026) - .0022 * np.sin(p[:, 1] * 120) * (np.abs(p[:, 1] - 1.09) < .09), .905 - p[:, 1], .012), p[:, 1] - 1.470, .012); h.add('c1', J_, LO, HI, 1400, TOR + ['neck'], .0065); body_pens(h, 'c1', J_, low=False)
+    s = sleeves(h, 'c1', .021, .84, 1150); arm_pens(h, 'c1', s, False); bracer(h, .74, .84, 'leather', .032, 240); bracer(h, .86, 1.02, 'cream', .020, 300); belt(h, .985, .024, 'leather', e=.036, tris=420); h.add('gold', lambda p: box(p, V(0, .985, .142), (.030, .022, .012), .006), (-.06, .94, .10), (.06, 1.03, .17), 80, ['hips'], .005)
+    h.ink('c1', J_, [(.004, 1.46, .10), (.004, 1.36, .13), (.004, 1.12, .12), (.004, 1.02, .13)], .0036, TOR, False)
+    for m in (1, -1): h.add('leather', lambda p, m=m: smax(smax(torso(p, F, .033), np.abs(m * p[:, 0] - .078 - (p[:, 1] - 1.2) * .06) - .013, .004), 1.0 - p[:, 1], .01), (-.20, .98, -.20), (.20, 1.50, .20), 420, TOR, .0055)
+    h.add('leather', lambda p: smax(torso(p, F, .034), np.abs(p[:, 1] - 1.325) - .011, .004), LO, HI, 380, TOR, .0055)
+    h.add('cream', lambda p: box(p, V(0, 1.205, .146), (.068, .050, .026), .012), (-.10, 1.13, .09), (.10, 1.28, .20), 240, ['chest', 'spine'], .005)
+    for x, c in ((-.036, 'gold'), (0, 'c2'), (.036, 'gold')): h.add(c, lambda p, x=x: np.maximum(np.hypot(p[:, 0] - x, p[:, 1] - 1.222) - .011, np.abs(p[:, 2] - .172) - .009), (x - .02, 1.20, .15), (x + .02, 1.245, .19), 60, ['chest', 'spine'], .004)
+    h.add('cream', lambda p: box(p, V(0, 1.275, -.168), (.118, .150, .062), .030), (-.16, 1.09, -.26), (.16, 1.46, -.08), 520, ['chest', 'spine'], .007); h.add('c2', lambda p: box(p, V(0, 1.335, -.226), (.090, .020, .012), .006), (-.12, 1.30, -.25), (.12, 1.37, -.20), 90, ['chest', 'spine'], .005)
+    for m in (1, -1): h.add('c2', lambda p, m=m: cone(p, V(m * .072, 1.150, -.235), V(m * .072, 1.370, -.235), .026, .026), (m * .072 - .04, 1.10, -.28), (m * .072 + .04, 1.42, -.19), 140, ['chest', 'spine'], .006)
+    h.add('cream', lambda p: np.maximum(cone(mir(p), SH + .02 * D, SH + .20 * D, .086, .078), slab(mir(p), SH + .105 * D, D, .024)), (-.46, 1.20, -.13), (.46, 1.54, .13), 460, ['uaL', 'uaR'], .0055, False); h.add('c2', lambda p: np.maximum(cone(mir(p), SH + .02 * D, SH + .20 * D, .089, .081), slab(mir(p), SH + .105 * D, D, .009)), (-.46, 1.20, -.13), (.46, 1.54, .13), 320, ['uaL', 'uaR'], .0055, False)
+    def ring(p):
+        r = np.hypot(p[:, 0], (p[:, 2] + .010) * 1.0); return np.hypot((r - .108), (p[:, 1] - 1.496 - .010 * (p[:, 2] < 0)) * .9) - .022
+    h.add('cream', ring, (-.17, 1.44, -.17), (.17, 1.55, .16), 560, ['chest', 'neck'], .0055); h.add('gold', lambda p: np.hypot(np.hypot(p[:, 0], p[:, 2] + .010) - .130, p[:, 1] - 1.496) - .008, (-.17, 1.47, -.17), (.17, 1.52, .16), 260, ['chest', 'neck'], .0045, False)
+    h.add('leather', lambda p: smax(path(mir(p), [((.142, .12, -.02), .068), ((.138, .27, -.014), .079), ((.133, .40, -.004), .086)], .03), np.maximum(.13 - p[:, 1], p[:, 1] - .42), .008), (-.27, .10, -.14), (.27, .45, .13), 560, ['shL', 'shR', 'ftL', 'ftR'], .0065); h.add('cream', lambda p: np.maximum(cone(mir(p), V(.133, .38, -.004), V(.131, .46, -.004), .093, .093), np.abs(p[:, 1] - .415) - .016), (-.27, .38, -.14), (.27, .45, .14), 300, ['shL', 'shR'], .006)
+    O_, R_ = V(0, 1.712, -.018), V(.152, .166, .164); shell = lambda p, e=0.: ell(hp(p), O_, R_ + e); hole = lambda p: ell(hp(p), V(0, 1.662, .150), V(.112, .108, .150)); base = lambda p: 1.572 - hp(p)[:, 1]
+    h.add('cream', lambda p: smax(smax(shell(p), -hole(p), .010), base(p), .012) * HS, (-.22, 1.52, -.25), (.22, 1.96, .20), 1700, ['head'], .0058)
+    h.add('leather', lambda p: smax(np.abs(hole(p) - .006) - .008, np.abs(shell(p, .003)) - .008, .004) * HS, (-.18, 1.52, -.05), (.18, 1.84, .22), 620, ['head'], .0052)
+    h.add('gold', lambda p: smax(smax(shell(p, .012), np.abs(hp(p)[:, 1] - 1.822 - .02 * (hp(p)[:, 2] - .1)) - .036, .008), .020 - hp(p)[:, 2], .008) * HS, (-.21, 1.80, -.04), (.21, 1.95, .22), 620, ['head'], .0055)
+    h.add('c1', lambda p: smax(smax(shell(p, .005), np.abs(p[:, 0]) - .018, .003), np.minimum(hp(p)[:, 2] - .03, 9), .003) * HS, (-.05, 1.60, -.26), (.05, 1.97, .08), 320, ['head'], .0055, False)
+    h.add('c2', lambda p: np.maximum(np.hypot(hp(p)[:, 1] - 1.700, hp(p)[:, 2] + .012) - .036, np.abs(np.abs(p[:, 0]) - .163) - .016), (-.20, 1.64, -.07), (.20, 1.78, .05), 200, ['head'], .005)
+
+FITS = dict(flight=flight, wool=wool, gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
 def fit(name):  # name: marshal_m or marshal_f
     n, s = name.split('_'); h = Hero(name, s == 'f'); n == 'gi' or common(h, face=False); FITS[n](h); return h
 
@@ -532,7 +576,46 @@ def tarn():  # swordsman build: long coat, raised collar, big wind-swept hair
     # sweep: everything blows up and back to the character's right
     L((.060, 1.750, .055), (.03, 1.835, .125), (-.085, 1.750, .150), .040, .017); L((.030, 1.765, .060), (-.02, 1.840, .130), (-.125, 1.700, .120), .038, .016); L((-.005, 1.768, .058), (-.06, 1.81, .115), (-.118, 1.635, .098), .034, .015); L((.068, 1.745, .050), (.085, 1.775, .115), (.030, 1.680, .124), .026, .012); L((.078, 1.735, .040), (.112, 1.72, .080), (.088, 1.625, .086), .022, .011)
     for a, b, c, w in [((.05, 1.775, .03), (.05, 1.90, .03), (-.05, 1.945, -.03), .040), ((.0, 1.785, .02), (-.03, 1.91, .02), (-.150, 1.900, -.04), .042), ((-.05, 1.77, .02), (-.11, 1.87, .02), (-.205, 1.810, -.03), .040), ((.075, 1.755, .0), (.12, 1.86, -.02), (.080, 1.925, -.10), .038), ((.03, 1.785, -.03), (.04, 1.92, -.07), (-.02, 1.940, -.17), .042), ((-.04, 1.78, -.03), (-.07, 1.90, -.08), (-.155, 1.865, -.17), .042), ((-.08, 1.745, -.01), (-.15, 1.80, -.03), (-.215, 1.710, -.08), .036), ((.085, 1.73, -.04), (.155, 1.78, -.09), (.150, 1.805, -.18), .036), ((.05, 1.76, -.07), (.09, 1.83, -.15), (.055, 1.840, -.245), .040), ((-.02, 1.765, -.08), (-.03, 1.84, -.16), (-.075, 1.800, -.260), .042), ((-.075, 1.735, -.06), (-.13, 1.78, -.13), (-.170, 1.735, -.215), .038), ((.06, 1.71, -.09), (.10, 1.73, -.17), (.095, 1.690, -.245), .036), ((0, 1.70, -.105), (0, 1.72, -.18), (-.01, 1.665, -.250), .040), ((-.06, 1.70, -.09), (-.10, 1.71, -.16), (-.115, 1.640, -.215), .036), ((.05, 1.65, -.09), (.07, 1.64, -.14), (.055, 1.560, -.165), .032), ((0, 1.64, -.10), (0, 1.63, -.15), (0, 1.535, -.170), .034), ((-.05, 1.65, -.09), (-.07, 1.63, -.14), (-.06, 1.55, -.160), .032), ((-.085, 1.70, .02), (-.125, 1.68, .02), (-.110, 1.585, .035), .026), ((.088, 1.70, .01), (.120, 1.68, .0), (.105, 1.60, .02), .022)]: L(a, b, c, w)
-    bootband(h, .245, .017, 'strap'); bootband(h, .16, .012, 'gold'); return h
+    bootband(h, .245, .017, 'strap'); bootband(h, .16, .012, 'gold'); h.coat = coat; h.collar = collar; return h
+
+def tarnhd():  # the higher-detail trial: the same Tarn on the same bones, with the things a tailor would add [preview only]
+    h = tarn(); h.name = 'tarnhd'; F = False; coat = h.coat; T = lambda pts, w=.010, slot='c1', use='gold', f=coat, bones=TOR, both=True, lift=.0030: h.ink(slot, f, pts, w, bones, both, use, lift)
+    edge = lambda y, d=0: .030 + max(y - 1.05, 0) * .16 + d; ys = [1.44, 1.38, 1.30, 1.22, 1.14, 1.06, .99]
+    at = [i for i, q in enumerate(h.parts) if q[0] == 'sdf' and q[1] == 'c1'][0]
+    def on(*a, **k):  # lines belong to the coat, not the collar, which is the last piece in the same colour
+        n = len(h.parts); T(*a, **k)
+        for i in range(n, len(h.parts)): h.parts[i] = (h.parts[i][0], at, *h.parts[i][2:])
+    front = lambda d: [(edge(y, d), y, .16) for y in ys]
+    on(front(.017), .011); on(front(.030), .0022, use='sole', lift=.0026)
+    for y in np.arange(1.40, 1.0, -.0135): on([(edge(y, .037), y, .16), (edge(y - .004, .037), y - .004, .16), (edge(y - .008, .037), y - .008, .16)], .0022, use='cream')  # stitches
+    on([(.0, 1.42, -.2), (.0, 1.30, -.2), (.0, 1.15, -.2), (.0, 1.0, -.2)], .0030, use='sole', both=False)
+    on([(.19, 1.40, -.12), (.12, 1.352, -.2), (.05, 1.335, -.2), (.0, 1.332, -.2)], .010); on([(.19, 1.388, -.12), (.12, 1.339, -.2), (.05, 1.322, -.2), (.0, 1.319, -.2)], .0026, use='sole')  # a yoke across the shoulders
+    for x in np.arange(.012, .17, .0135): on([(x, 1.309 + (x / .19) ** 2 * .05, -.2), (x + .004, 1.309 + (x / .19) ** 2 * .05, -.2), (x + .008, 1.309 + (x / .19) ** 2 * .05, -.2)], .0022, use='cream')
+    on([(.085, 1.03, -.2), (.080, 1.12, -.2), (.085, 1.22, -.2), (.105, 1.315, -.2)], .0030, use='sole')
+    for y in (1.36, 1.265, 1.17, 1.075):  # buttons, with a loop of cord
+        x = edge(y, .050); z = zat(coat, x, y); h.add('gold', lambda p, x=x, y=y, z=z: ell(mir(p), V(x, y, z + .002), (.0105, .0105, .0065)), (-x - .03, y - .03, z - .03), (x + .03, y + .03, z + .03), 260, TOR, .0025, False)
+    P = lambda a, b, c: tuple(SH + a * D + b * V(0, 0, 1) + c * V(.714, .70, 0))
+    h.add('c2', lambda p: smax(smax(arm(p, F, .030), np.abs((mir(p) - SH) @ V(0, 0, 1)) - .021, .004), np.maximum(-.035 - (mir(p) - SH) @ D, (mir(p) - SH) @ D - .085), .004), (-.36, 1.30, -.06), (.36, 1.54, .06), 700, ['chest', 'uaL', 'uaR'], .004, False)  # shoulder straps
+    h.add('gold', lambda p: ell(mir(p), SH + .062 * D + .078 * V(.714, .70, 0), (.0115, .0115, .0115)), (-.36, 1.38, -.04), (.36, 1.48, .03), 260, ['uaL', 'uaR'], .003, False)
+    for a in (.222, .248): on([P(a, .07, .03), P(a, .075, .0), P(a, .05, -.04)], .0026, bones=ARM, use='sole')
+    # belt: a real buckle, holes, a pouch
+    h.add('strap', lambda p: np.maximum(box(p, V(0, .995, .136), (.018, .013, .02), .003), -1), (-.03, .97, .1), (.03, 1.02, .17), 120, ['hips'], .003, False); h.add('gold', lambda p: box(p, V(.004, .995, .141), (.017, .0028, .004), .002), (-.03, .985, .12), (.03, 1.005, .16), 80, ['hips'], .0022, False)
+    for m in (1, -1):
+        x0 = .118 * m; c = V(x0, .955, .085); R = rot(0, m * .85, 0); h.add('leather', lambda p, c=c, R=R: box(p, c, (.034, .036, .020), .010, R), tuple(c - .07), tuple(c + .07), 700, ['hips'], .0035, False); h.add('strap', lambda p, c=c, R=R: np.maximum(box(p, c, (.037, .039, .023), .010, R), (c[1] + .006 - .004 * np.cos(((p - c) @ R)[:, 0] * 60)) - p[:, 1]), tuple(c - .07), tuple(c + .07), 700, ['hips'], .0035, False)
+        g = c + R @ V(0, .006, .024); h.add('gold', lambda p, g=g: ell(p, g, (.0065, .0065, .0055)), tuple(g - .015), tuple(g + .015), 160, ['hips'], .002, False)
+    # knuckle plates, boot straps with buckles, toe caps
+    n, t = V(.714, .70, 0), V(0, 0, 1); X = lambda a, b, c: WR + 1.22 * (a * D + b * t + c * n)
+    h.add('metal', lambda p: smax(hand(p, 1) - .0045, box((mir(p) - X(.052, 0, .030)) @ np.column_stack([D, t, n]), V(0, 0, 0), (.021, .036, .030), .008), .003), (-.62, .88, -.07), (.62, 1.06, .07), 900, ['haL', 'haR'], .0035, False)
+    h.add('leather', lambda p: smax(boot(p, .006), np.maximum(.095 - p[:, 2], p[:, 1] - .092), .004), (-.24, .0, .08), (.24, .12, .23), 700, ['ftL', 'ftR'], .004, False)
+    for y in (.205, .275): h.add('leather', lambda p, y=y: smax(boot(p, .008), slab(p, V(.14, y, 0), V(0, 1, -.12), .0075), .003), (-.24, y - .04, -.12), (.24, y + .05, .12), 420, ['shL', 'shR'], .004, False); z = zat(boot, .139, y); h.add('metal', lambda p, y=y, z=z: smax(box(mir(p), V(.139, y, z + .008), (.014, .013, .005), .003), -box(mir(p), V(.139, y, z + .010), (.008, .007, .02), .002), .002), (-.18, y - .03, z - .02), (.18, y + .03, z + .03), 260, ['shL', 'shR'], .0024, False)
+    # thin loose strands between the big locks
+    rng = np.random.default_rng(7); locks = [q for q in h.parts if q[0] == 'loft' and q[1] == 'hair']
+    for q in list(locks)[:24]:
+        v, _, _, ts = q[2]; sides = int((ts == ts[0]).sum()); rows = v.reshape(-1, sides, 3).mean(1)
+        for j in range(2):
+            o = rng.normal(0, .011, 3); k = rng.uniform(.10, .34); c = [rows[int(len(rows) * k)] + o * .4, rows[int(len(rows) * .72)] + o * 1.5, rows[-1] + o * 2.2 + (rows[-1] - rows[-4]) * rng.uniform(.0, .30)]
+            h.lock('hair', 'head', c, .0075, .0055, seg=6, raw=True, prof=lambda t: (1 - t ** 1.6))
+    return h
 
 # ---------- the character a player makes: bare heads, hair and beards, each a separate piece the game puts together [owner, Dec 28] ----------
 def starter(h):  # the outfit everyone has: a team shirt in the country's colours
@@ -659,7 +742,8 @@ MAKER = ['head-m', 'head-f', 'beard-m', 'beard-f'] + ['hair-' + k for k in HAIR]
 def file_of(n): return 'parts/' + (n.replace('beard', 'head') if '-' in n else 'fit-' + n.replace('_', '-') if '_' in n else 'hero-' + n) + '.js'
 
 def one(n):
-    global DETAIL
+    global DETAIL, FINE
+    if n == 'tarnhd': DETAIL, FINE = 2.4, .62; k, d = tarnhd().build(); DETAIL, FINE = .56, 1.; return k, d  # the trial has one level only
     make = (lambda: bit(n)) if '-' in n else (lambda: fit(n)) if '_' in n else globals()[n]
     k, d = make().build(); DETAIL = .09; low = make().build()[1]; DETAIL = .24; mid = make().build()[1]; DETAIL = .56; d['mid'] = {q: mid[q] for q in ('p', 'n', 'sa', 'uv', 'f', 'bi', 'bw', 'head')}; d['low'] = {q: low[q] for q in ('p', 'f', 'bi', 'bw', 'head')}; return k, d  # mid: drawn when far from the camera. low: a rough body used only to cast the shadow
 if __name__ == '__main__':  # every hero, head, hairstyle and outfit build has its own file, fetched only when someone on screen needs it

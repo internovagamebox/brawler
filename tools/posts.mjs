@@ -1,6 +1,6 @@
 // Makes site/posts.js: everything a World Tour stage draws at body height becomes something solid. Run it after moving any scenery: node tools/posts.mjs (or name the stages that changed).
 // It opens each stage's page, measures the drawn shapes standing on every floor, and covers each with round posts [x, floor, z, radius, height].
-import fs from 'fs'; const ALL = ['brazil', 'nigeria', 'mexico', 'egypt', 'japan', 'england', 'iceland'], names = process.argv.slice(2).length ? process.argv.slice(2) : ALL, out = (await import(process.cwd() + '/site/posts.js')).POSTS;
+import fs from 'fs'; const ALL = ['brazil', 'nigeria', 'mexico', 'egypt', 'japan', 'england', 'iceland', 'usa'], names = process.argv.slice(2).length ? process.argv.slice(2) : ALL, out = (await import(process.cwd() + '/site/posts.js')).POSTS;
 const s = fs.readFileSync('tests/match.mjs', 'utf8'), one = async name => { const f = `tests/_po${name}.mjs`; globalThis.got ||= {};
   fs.writeFileSync(f, s.slice(0, s.indexOf('// a real 24')).replace("r.end(fs.readFileSync(p));", "const z = fs.readFileSync(p); r.end(p.endsWith('index.html') ? z.toString().replace('<html lang=\"en\">', '<html lang=\"en\" data-view=\"" + name + "\">') : z);") + `
 globalThis.got.${name} = await p.evaluate(() => { const LOW = .35, HIGH = 1.5, G2 = .2, w = G.world, q = w.quest, shapes = []; G.scene.children.filter(o => o.name === 'show' && o.visible).forEach(g => g.traverse(m => { if (m.userData.still) shapes.push(m.geometry.attributes.position.array); }));
