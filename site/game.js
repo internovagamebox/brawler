@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { Lobby, ROOM, readCode, fillTeams, POOL, HOSTS } from './rooms.js'; import { Net, LINE } from './net.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, sides, canStart, worldRules } from './custom.js';
+import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, LINE } from './net.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -74,8 +74,8 @@ const M = [], SPH = new THREE.SphereGeometry(1, 28, 20), CARD = new THREE.PlaneG
 const rigRules = { of: S.kitFor, atk: 1, every: S.LIMIT.every, dodgeTime: S.RULES.dodgeTime, down: S.RULES.down, rise: S.RULES.rise, heavy: HEAVY_ANIM, full: S.RULES.charge.full, max: Object.fromEntries(Object.keys(S.UNLEASH).map(k => [k, S.UNLEASH[k].anim])) };
 const ENERGY = { me: '#c8f03c', tarn: '#2ff0b8', sable: '#b684ff', rook: '#ffa12b', juno: '#ff5fae', zuma: '#ffd21f', freya: '#6fdcff', oyama: '#ff4a3a', orbit: '#6fa8ff', vento: '#38e07a', trueno: '#4fa0ff', nefra: '#ffc93c', sterling: '#54e0b0' }, ENERGY_C = Object.fromEntries(Object.entries(ENERGY).map(([k, c]) => [k, new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255))])); // each hero's colour when they charge
 const LASER = '#ff2f4f';
-/* The other team of your own country wears the flag's colours the other way round. */
-const colours = f => { const [, a, b] = FLAGS[f.flag], me = world?.f[0]; return f.tag && me && f.team !== me.team && f.flag === me.flag ? [b, a] : [a, b]; };
+/* When a country has several teams, each wears its own colour, the one in its name. */
+const colours = f => { const [, a, b] = FLAGS[f.flag], t = TEAM_COLOURS[f.tag]; if (!t) return [a, b]; return [t, teamNames(f.flag)[1] === f.tag ? a : b]; };
 function makeFighter(f, isMe) {
   const [c1, c2] = colours(f), rig = new Rig(f.look, c1, c2, flagImg[f.flag], f.boss || isBoss(f.look) ? { cape: false } : f.fit !== undefined || f.cape ? { cape: !!f.cape, fit: f.fit || '' } : isMe ? career.dress(f.look) : { cape: f.champion, fit: f.team && tower ? SHOWS[placeNow]?.wear : '' }); if (f.champ && !isMe) ({ gi: blackBelt, guard: captain, flight: commander })[rig.fit]?.(rig.mat.uniforms.pal.value); rig.blades = { laser: laserSword }; rig.plain = isBoss(f.look) && !f.boss; scene.add(rig.root, rig.capeMesh);
   const ring = mesh(RING, new THREE.MeshBasicMaterial({ color: isMe ? '#ffffff' : '#ff3b30', transparent: true, opacity: isMe ? .95 : .6, depthWrite: false })); ring.rotation.x = -PI / 2; ring.renderOrder = 2;
@@ -551,7 +551,7 @@ function enterRoom(r, note) {
 /* All 24 seats drop in, your squad first. Seats nobody took go to bots. */
 function drop() {
   const mine = room.squads.find(q => q.players.includes(ME)), squads = [mine, ...room.squads.filter(q => q !== mine)];
-  const crew = fillTeams(room.squads.map(q => ({ flag: q.flag, seats: (q === mine ? [ME, ...q.players.filter(p => p !== ME)] : q.players).map(p => ({ bot: p === ME ? null : pick.level })) })), { pool: POOL, level: pick.level, rng: random }); // A and B in the order the teams were made
+  const crew = fillTeams(room.squads.map(q => ({ flag: q.flag, seats: (q === mine ? [ME, ...q.players.filter(p => p !== ME)] : q.players).map(p => ({ bot: p === ME ? null : pick.level })) })), { pool: POOL, level: pick.level, rng: random }); // colours in the order the teams were made
   start(squads.flatMap((q, team) => crew.filter(c => c.team === room.squads.indexOf(q)).map(c => ({ ...c, team }))));
 }
 const placeOf = r => r.rules ? r.rules.map : ['day', 'night', 'tower'][r.id % 3]; // arenas take turns, so staying on shows all three
@@ -567,7 +567,7 @@ function drawSquads() {
   const box = $('squads'), fresh = box.dataset.r !== String(room.id), mine = room.squads.find(q => q.players.includes(ME)), order = [mine, ...room.squads.filter(q => q !== mine)]; box.dataset.r = room.id; box.classList.toggle('two', room.squads.length === 2);
   if (fresh || box.children.length !== room.squads.length) box.replaceChildren(...room.squads.map(() => { const d = document.createElement('div'); d.innerHTML = '<i></i><p><b></b><b></b><b></b></p><span></span>'; return d; }));
   order.forEach((q, i) => { // your own team first. A flag and three dots, one for each fighter [owner]
-    const d = box.children[i], n = q.players.length, flag = d.querySelector('i'), twin = room.squads.filter(o => o.flag === q.flag), name = q.flag ? FLAGS[q.flag][0] + (twin.length > 1 ? ' ' + 'AB'[twin.indexOf(q)] : '') : room.net ? 'Your friend' : 'Open'; if (q.flag && d.dataset.f !== q.flag) sprite(flag, q.flag); else if (!q.flag) flag.style.background = ''; d.dataset.f = q.flag; d.className = 'sq' + (q === mine ? ' mine' : q.flag ? '' : ' none');
+    const d = box.children[i], n = q.players.length, flag = d.querySelector('i'), twin = room.squads.filter(o => o.flag === q.flag), tag = twin.length > 1 && q.flag ? teamNames(q.flag)[twin.indexOf(q)] : '', name = q.flag ? FLAGS[q.flag][0] + (twin.length > 1 ? ' ' + tag : '') : room.net ? 'Your friend' : 'Open'; if (q.flag && d.dataset.f !== q.flag) sprite(flag, q.flag); else if (!q.flag) flag.style.background = ''; d.dataset.f = q.flag; flag.style.outline = tag ? '4px solid ' + TEAM_COLOURS[tag] : ''; d.className = 'sq' + (q === mine ? ' mine' : q.flag ? '' : ' none');
     d.querySelectorAll('b').forEach((b, k) => { b.className = k < n ? 'on' : ''; }); d.lastChild.textContent = name; d.setAttribute('role', 'img'); d.setAttribute('aria-label', q.flag ? `${name}, ${room.net ? 'here' : n + ' of 3 fighters'}${q === mine ? ', your team' : ''}` : 'Open place for a team');
   });
 }
