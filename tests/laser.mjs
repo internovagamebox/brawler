@@ -1,0 +1,27 @@
+// The Laser Sword's own moves against the ordinary sword: stronger, but not unfair. node tests/laser.mjs
+import * as S from '../site/sim.js'; let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+S.ARENA.plats.splice(0); S.ARENA.r = 200; let seed = 5; const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const mk = (blade, z = 1.6, o = {}) => { const w = S.createWorld({ fighters: [{ team: 0, weapon: 'sword' }, { team: 1 }], endless: true, drops: false, rng }); const [a, b] = w.f; Object.assign(a, { x: 0, z: 0, y: 0, yaw: 0, inv: 0, uses: 99, blade, grounded: true }); Object.assign(b, { x: 0, y: 0, z, yaw: Math.PI, inv: 0, grounded: true, ...o }); return w; };
+const play = (w, inp, n = 260) => { const [a, b] = w.f, r = { hits: [], names: [], free: 0 }; for (let i = 0; i < n; i++) { S.step(w, inp(i, a, b)); for (const e of w.events) if (e.type === 'hit' && e.by === 0) r.hits.push({ t: w.t, d: e.dmg, v: e.v }); w.events.length = 0; if (a.move && r.names.at(-1) !== a.move.anim) r.names.push(a.move.anim); if (r.names.length && !r.free && a.st === 'free') r.free = w.t; } r.sum = r.hits.reduce((x, h) => x + h.d, 0); r.v = Math.max(0, ...r.hits.map(h => h.v)); return r; };
+const M = {
+  combo: [{}, i => ({ 0: { light: i % 9 === 0 && i < 150 && 1, mx: 0, mz: 0, target: 1 } }), 130], heavy: [{}, i => ({ 0: { heavy: i === 0, mz: 1, target: 1 } })], 'full charge': [{}, i => ({ 0: { charge: i < 70 ? 1 : 0, target: 1 } })],
+  'running attack': [{ z: 6 }, (i, a) => ({ 0: { mz: a.z < 2.6 ? 1 : 0, light: a.z > 2.2 && a.z < 2.4 ? 1 : 0, target: 1 } }), 70], 'low sweep': [{}, i => ({ 0: { mz: -1, light: i === 0, target: 1 } }), 60],
+  'downward strike': [{ y: 4 }, (i) => ({ 0: { heavy: i === 1, target: 1 } }), 150],
+  'Limit Break': [{ limit: 1, z: 2.2 }, i => ({ 0: { limit: i === 0, target: 1 } }), 330],
+};
+for (const [n, [o, inp, len]] of Object.entries(M)) {
+  const R = ['', 'laser'].map(b => { const w = mk(b, o.z || 1.6); if (o.y) Object.assign(w.f[0], { y: o.y, grounded: false }); if (o.limit) w.f[0].gauge = 100; return play(w, inp, len); }), [s, l] = R, k = l.sum / s.sum;
+  ok(l.hits.length > 0 && l.hits.length === s.hits.length && k > 1.03 && k < 1.25, `${n}: ${l.sum.toFixed(1)}% against ${s.sum.toFixed(1)}% (x${k.toFixed(2)}), ${l.hits.length} hits`);
+  ok(Math.abs(l.free - s.free) < .06 && Math.abs(l.hits.at(-1).t - s.hits.at(-1).t) < .15, `${n}: takes as long, last hit at ${l.hits.at(-1).t.toFixed(2)} s against ${s.hits.at(-1).t.toFixed(2)} s`); ok(l.v <= s.v * 1.09 + .01, `${n}: throws no harder, ${l.v.toFixed(1)} against ${s.v.toFixed(1)}`); if (n !== 'Limit Break') ok(l.names.length && l.names.every(x => x.startsWith('l') && x !== 'launch') && !l.names.some(x => s.names.includes(x)), `${n}: its own moves: ${l.names.join(', ')}`);
+}
+{ const R = ['', 'laser'].map(b => { const w = mk(b, .9); Object.assign(w.f[0], { y: 3, grounded: false }); Object.assign(w.f[1], { y: 3, grounded: false }); return play(w, i => ({ 0: { light: i % 6 === 0 ? 1 : 0, target: 1 } }), 80); }); ok(R[0].hits.length === R[1].hits.length && R[1].hits.length === 5, `air combo: ${R[1].hits.length} hits, ${R[1].sum.toFixed(1)}% against ${R[0].sum.toFixed(1)}%, ${R[1].names.join(', ')}`); }
+{ const w = mk('laser', 1.3); w.f[0].store = 100; w.f[0].storeT = 9; const r = play(w, i => ({ 0: { guard: i < 12 ? 1 : 0, light: i === 10 ? 1 : 0, target: 1 } }), 120); ok(r.names.join() === 'lLow,lCyclone', 'breakout: ' + r.names.join(', ')); }
+{ const w = mk('laser', 1.3); const f = w.f[0]; const r = play(w, i => { if (i === 5) { f.ripT = w.t + .7; f.ripBy = 1; } return { 0: { guard: i < 12 ? 1 : 0, light: i === 8 ? 1 : 0, target: 1 } }; }, 100); ok(r.names[0] === 'lTurn' && r.hits.length === 1, 'counter: ' + r.names.join(', ')); }
+{ const w = mk('laser', 1.2, { y: 3, grounded: false }); Object.assign(w.f[0], { y: 3, grounded: false }); const r = play(w, i => ({ 0: { mz: -1, light: i === 0 ? 1 : 0, target: 1 } }), 60); ok(r.names[0] === 'lFall' && r.hits.length === 1, 'smash down in the air: ' + r.names.join(', ')); }
+{ const w = mk('laser'); w.f[1].dmg = 0; play(w, i => ({ 0: { light: i % 9 === 0 && i < 40, target: 1 }, 1: { guard: 1 } }), 60); ok(w.f[1].dmg < 3 && w.f[1].st !== 'stun', 'a plain block still stops it'); }
+{ const w = mk('laser'); const f = w.f[0]; f.uses = 3; play(w, i => ({ 0: { light: i % 9 === 0, target: 1 } }), 130); ok(f.weapon === 'none', 'it still wears out'); }
+/* every World Tour stop puts it in your hand, and only yours */
+{ const T = await import('../site/tour.js'); for (const [p, m] of [['brazil', 'brazil'], ['mexico', 'mexico'], ['nigeria', 'nigeria'], ['egypt', 'egypt'], ['japan', 'japan'], ['england', 'england'], ['iceland', 'iceland'], ['usa', 'usa']]) T.arrive(p, await import('../site/' + m + '.js'));
+  const go = (n, blade) => S.createWorld({ ...T.worldOf(n, blade), rng, fighters: T.lineup(n, 'ng', T.STOPS.map((q, k) => ['br', 'mx', 'gh', 'eg', 'jp', 'gb', 'is', 'us'][k])) }); const all = T.STOPS.map((q, n) => go(n, 'laser'));
+  ok(all.every(w => w.f[0].weapon === 'sword' && w.f[0].blade === 'laser' && w.f[0].uses > 5), 'you start every World Tour stop with it'); ok(all.every(w => w.f.slice(1).every(f => f.blade !== 'laser')), 'no rival has one'); ok(T.STOPS.every((q, n) => go(n).f[0].weapon === 'none'), 'without it you start with bare hands'); }
+process.exitCode = bad ? 1 : 0; console.log(bad ? bad + ' failed' : 'All Laser Sword checks passed');

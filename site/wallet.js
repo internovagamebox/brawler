@@ -8,6 +8,7 @@ export const ITEMS = { // [TEST] prices are first guesses
   sable: { name: 'Sable', hero: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
   rook: { name: 'Rook', hero: 1, price: 900, about: 'Hooded and masked. Wins by shaking the ground.' },
   juno: { name: 'Juno', hero: 1, price: 900, about: 'Brawler with one big shoulder guard. Wins with a star jump.' },
+  laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
   ninja: { name: 'Night Blade', fit: 1, price: 600, about: 'Black ninja wraps and a sword on your back.' },
@@ -21,9 +22,9 @@ export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(K
 const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
 export class Wallet {
   constructor(store = onPhone, now = Date.now) {
-    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.saved = true;
+    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.saved = true;
   }
-  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, fits: this.fits, tour: this.tour }) !== false; }
+  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, fits: this.fits, arm: this.arm, tour: this.tour }) !== false; }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
   get bought() { return this.sum('bought'); }
@@ -45,6 +46,6 @@ export class Wallet {
   price(item) { return ITEMS[item].hero && this.gift ? 0 : ITEMS[item].price; }
   useLife(id = 'use-' + this.log.length) { return this.lives > 0 && this.put({ id, why: 'Extra life used', kind: 'used', item: 'life', n: -1 }); }
   /* An outfit is bought once and fits every hero; each hero remembers which one they have on. */
-  put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape') this.cape = on; else if (on) this.fits[look] = item; else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
+  put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape') this.cape = on; else if (ITEMS[item].arm) this.arm = on ? item : ''; else if (on) this.fits[look] = item; else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
   dress(look) { return { cape: this.cape, fit: this.fits[look] || '' }; }
 }

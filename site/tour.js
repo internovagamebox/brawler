@@ -27,6 +27,6 @@ export function lineup(n, mine, flags) {
   for (let q = 0; q < (s.squads || 1); q++) for (let i = 0; i < s.per; i++) { const c = !q && !i && s.champion; F.push({ team: q + 1, flag: flags[q ? STOPS.length : n], bot: c ? c.level : s.level, lives: c ? c.lives : i && s.second || s.lives, tough: c?.tough, zeal: c?.zeal, champion: !!c, boss: c?.boss }); if (c?.boss) F.at(-1).champion = false; }
   return F;
 }
-export const worldOf = n => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
+export const worldOf = (n, blade = '') => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage, blade }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', blade, timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
 /* What a win pays. */
 export function reward(n, hearts, before) { const k = before ? AGAIN : 1, win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }

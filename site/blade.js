@@ -12,23 +12,26 @@ function prong(s, e, n) {
 }
 const NOISE = 'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } ';
 const VERT = 'varying vec3 q, N, E; varying vec2 u; void main(){ q = position; u = uv; vec4 m = modelViewMatrix * vec4(position, 1.); N = normalize(normalMatrix * normal); E = normalize(-m.xyz); gl_Position = projectionMatrix * m; }';
+let dot; const soften = () => dot ||= (() => { const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.min(1, Math.hypot(i % n - 31.5, (i / n | 0) - 31.5) / 31.5), v = 255 * (1 - r) ** 2.4; d.set([v, v, v, v], i * 4); } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
 export function laserSword() {
   const g = new THREE.Group(), T = { value: 0 }, c = { value: new THREE.Color(LIGHT) }, glow = { value: 0 }; g.mat = { uniforms: { glow, glowC: { value: new THREE.Color() } } }; const dark = '#262c40', steel = '#5d6885', pale = '#aeb9d2';
   /* the grip: a ribbed bar across the palm, with a curved metal end where it meets each prong */
   const bits = [[cyl(.024, .024, .24, 10), dark, [0, 0, 0], [0, 0, PI / 2]]]; for (const x of [-.055, -.018, .018, .055]) bits.push([new THREE.TorusGeometry(.025, .005, 5, 12), steel, [x, 0, 0], [0, PI / 2, 0]]);
   for (const s of [-1, 1]) { const w = new THREE.Shape(); w.moveTo(s * .150, -.085); w.quadraticCurveTo(s * .172, -.02, s * .152, .062); w.quadraticCurveTo(s * .138, .110, s * .112, .125); w.quadraticCurveTo(s * .122, .06, s * .106, .02); w.quadraticCurveTo(s * .100, -.045, s * .150, -.085); const e = new THREE.ExtrudeGeometry(w, { depth: .046, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1, curveSegments: 6 }); e.translate(0, 0, -.023); e.rotateX(PI / 2); e.scale(1, 1, 1); bits.push([e, steel]); bits.push([cyl(.033, .033, .016, 10), pale, [s * .098, 0, 0], [0, 0, PI / 2]]); }
   const m = new THREE.Mesh(merge(bits), toonMat({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; g.add(m);
-  const put = (geo, frag, order, more) => { const o = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { T, c, g: glow }, vertexShader: VERT, fragmentShader: 'varying vec3 q, N, E; varying vec2 u; uniform float T, g; uniform vec3 c; ' + NOISE + 'void main(){ ' + frag + ' }', ...more })); o.renderOrder = order; g.add(o); return o; }, soft = { transparent: true, depthWrite: false };
-  const END = ' \n#include <colorspace_fragment>\n';
+  const put = (geo, frag, order, more) => { const o = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { T, c, g: glow }, vertexShader: VERT, fragmentShader: 'varying vec3 q, N, E; varying vec2 u; uniform float T, g; uniform vec3 c; ' + NOISE + 'void main(){ ' + frag + ' }', ...more })); o.renderOrder = order; g.add(o); return o; };
+  const END = ' \n#include <colorspace_fragment>\n', PRE = { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+  /* Light, not glass [owner, Dec 29, 2026]: no outline and no picture inside. Each prong is white-hot in the middle and turns blue only as it fades out; two soft shells of light round it do the rest. */
   for (const s of [-1, 1]) {
-    /* the blade: deep blue you can see through, lightning running inside it, a pale edge outside and a bright line along the slit */
-    put(prong(s, 0, 12), `vec2 r = q.xz + vec2(${s < 0 ? '7.' : '0.'}, 0.), w = vec2(n(r * 14. + T * .5), n(r * 14. + 9. - T * .4)) * .10; float z = q.z, d = (1. - abs(u.x)) * u.y, rim = u.x > 0. ? .021 : .014;
-      float a = abs(n((r + w) * vec2(17., 11.)) - .5), b = abs(n((r - w) * vec2(34., 23.) + 5.) - .5), vein = max(1. - smoothstep(.022, .062, a), .75 * (1. - smoothstep(.016, .06, b)));
-      vein *= .55 + .45 * n(vec2(z * 6. - T * 2.2, ${s}.)); float edge = 1. - smoothstep(rim, rim + .010, d), halo = 1. - smoothstep(0., .075, d), tip = smoothstep(.55, 1.15, z);
-      vec3 k = mix(c * vec3(.10, .30, .72), c * vec3(.6, 1.15, 1.), halo * .85 + tip * .5); k = mix(k, vec3(.62, .86, 1.), vein * .9); k = mix(k, u.x > 0. ? vec3(.80, .92, 1.) : vec3(1.), max(edge, tip * .55)); k += g * .25;
-      gl_FragColor = vec4(k, mix(.84, 1., max(max(edge, vein), tip)));` + END, 5, { transparent: true, side: THREE.DoubleSide });
-    /* a soft glow hugging it, the same from every side: it fades to nothing at its own outline */
-    put(prong(s, .040, 14), 'float f = abs(dot(normalize(N), normalize(E))), a = n(vec2(q.x * 16., q.z * 7. - T * 3.)); gl_FragColor = vec4(mix(c, vec3(.3, .85, 1.), .45), f * f * (.20 + a * .14 + g * .3));' + END, 4, { ...soft, side: THREE.FrontSide }).onBeforeRender = () => { T.value = performance.now() / 1000 % 100; };
+    const flow = `float s = n(vec2(q.x * 9. + ${s < 0 ? '7.' : '0.'}, q.z * 5. - T * 5.));`, breath = 'float b = 1. + .05 * sin(T * 5.) + g * .5;';
+    /* the beam itself: solid where it is white, thin at its rim, so it has no edge to see */
+    put(prong(s, .006, 14), `${breath} ${flow} float f = abs(dot(normalize(N), normalize(E))), d = (1. - abs(u.x)) * u.y, hot = mix(smoothstep(.0, .05, d), smoothstep(.0, .95, 1. - abs(u.x)), .65) * (.74 + s * .30), a = smoothstep(.0, .012, d + f * .010);
+      vec3 k = mix(c * 1.1, vec3(.42, .82, 1.), smoothstep(.0, .5, hot)); k = mix(k, vec3(1.), smoothstep(.30, .84, hot)); gl_FragColor = vec4(k * b, 1.); #include <colorspace_fragment>
+      gl_FragColor = vec4(gl_FragColor.rgb * a, a);`.replace('#include', '\n#include').replace('fragment>', 'fragment>\n'), 6, { ...PRE, side: THREE.FrontSide });
+    /* light round it: a strong tight glow, then a wide faint one. Part of it covers and part of it adds, so it still shows against a bright sky. */
+    for (const [e, p, k, cover, o] of [[.050, 1.5, 1.0, .80, 5], [.200, 2.2, .62, .50, 4]]) put(prong(s, e, 16), `${breath} ${flow} float f = abs(dot(normalize(N), normalize(E))), a = pow(f, ${p.toFixed(1)}) * ${k.toFixed(2)} * (.88 + s * .16) * b; vec3 k = mix(c * vec3(.7, .85, 1.1), vec3(.25, .72, 1.), a * a * .5); gl_FragColor = vec4(k, 1.); \n#include <colorspace_fragment>\n gl_FragColor = vec4(gl_FragColor.rgb * a, a * ${cover.toFixed(2)});`, o, { ...PRE, side: THREE.FrontSide }).onBeforeRender = () => { T.value = performance.now() / 1000 % 100; };
   }
+  /* what it throws on the hand and arm that hold it */
+  const spill = new THREE.Sprite(new THREE.SpriteMaterial({ map: soften(), color: LIGHT, transparent: true, opacity: .55, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); spill.scale.setScalar(1.05); spill.position.z = .12; spill.renderOrder = 7; g.add(spill);
   const all = new THREE.Group(); all.mat = g.mat; g.rotation.z = PI / 2; all.add(g); return all; // one blade above the fist, one below, so a slash cuts edge first
 }
