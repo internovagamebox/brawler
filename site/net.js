@@ -48,7 +48,7 @@ export class Net {
     this.settle(tick, ack); if (w.over) this.done = true;
   }
   event(e, tick) {
-    for (const k of ['id', 'by', 'on']) if (typeof e[k] === 'number' && e[k] >= 0) e[k] = this.who(e[k]); if (e.kind === 'bolt' && e.type === 'elem') e.from = this.who(e.from); if (e.who) e.who = e.who.map(this.who); if (e.team !== undefined) e.team = this.team(e.team);
+    for (const k of ['id', 'by', 'on', 'via']) if (typeof e[k] === 'number' && e[k] >= 0) e[k] = this.who(e[k]); if (e.kind === 'bolt' && e.type === 'elem') e.from = this.who(e.from); if (e.who) e.who = e.who.map(this.who); if (e.team !== undefined) e.team = this.team(e.team);
     if (e.id === 0 && MINE.has(e.type)) return; if (e.type === 'cast') { const s = this.world.shots.find(q => q.id === e.shot.id); e.shot = s || e.shot; }
     if (e.id === undefined || e.id === 0 || e.by === 0) this.evs.push(e); else this.wait.push([tick, e]); // what you did or felt shows at once; the rest when that moment is drawn
   }

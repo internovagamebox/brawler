@@ -408,9 +408,10 @@ const bladeUp = (w, f) => { if (w.blade && f && !f.id && !f.boss) armUp(f, w.bla
 export function armUp(f, item) { f.weapon = item === 'laser' ? 'sword' : item; f.blade = item === 'laser' ? item : ''; f.uses = RULES.bought; }
 /* The champion of a World Tour stage: the last on the list who is not your squadmate. */
 export const champOf = w => w.f.findLast(f => !f.pal);
-export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null, arms = true, clock = null, near = null }) {
+export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless = false, drops = true, rng = Math.random, map = '', timeline = true, hazards = timeline, moves = true, ten = true, tour = null, stage = null, blade = '', orbs = null, arms = true, clock = null, near = null, melee = timeline && !stage && !tour && !endless }) { // melee: the crowd rules, in every match but the World Tour's stages, whose difficulty was measured without them
+
   if (stage) timeline = hazards = false; const full = map === 'arena', tall = map === 'tower' || !!stage, L = stage ? stage.layout() : tall ? spire() : full ? layout() : { isles: [Object.assign(ARENA, { state: 'safe' })], pads: [] };
-  const w = { clock: clock ? { ...TIME, ...clock } : TIME, arms, near, moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
+  const w = { melee, clock: clock ? { ...TIME, ...clock } : TIME, arms, near, moves, ten, isles: L.isles, pads: L.pads, full: (full || tall) && timeline && !endless, phase: 1, tall, push: tall && timeline && !endless ? SPIRE.match : tall ? SPIRE.push : full && timeline ? TIME.launch : 1, places: [], home: [], t: 0, tour, tune, endless, drops, rng, events: [], over: false, winner: -1, f: [], items: [], nextItem: 1, weaponT: 0, powerT: RULES.powerFirst - RULES.powerWarn };
   if (stage) { w.stage = stage; w.posts = stage.posts || []; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
   if (tall && !stage && hazards && (w.full || tour)) { w.traps = 1; w.rollT = between(w, ROLL.first); w.ventT = between(w, VENT.first); w.wyrmT = between(w, WYRM.first); }
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
@@ -450,7 +451,7 @@ function place(f, x, y, z) {
   Object.assign(f, {
     x, y, z, vx: 0, vy: 0, vz: 0, yaw: f.yaw || 0, dmg: 0, st: 'free', t: 0, move: null, kind: '', idx: 0, set: '', hit: null, aim: -1, lag: 0,
     chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, airDone: 0, inv: 0, stun: 0, noAtk: 0,
-    dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
+    dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
     slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0,
   });
@@ -563,6 +564,32 @@ function damage(w, f, e, amount) { const d = amount * w.tune.dmg * (f.surgeT > 0
 function fling(e, dir, v, vy) { v /= e.tough; vy /= e.tough; e.vx = sin(dir) * v; e.vz = cos(dir) * v; e.vy = vy; e.grounded = false; e.coyote = 0; }
 function interrupt(e, stun) { Object.assign(e, { iceT: 0, back: 0, air: 0, glide: 0, tapT: 0, ct: 0, full: 0, spin: 0, st: 'stun', t: 0, stun, move: null, buf: '', chain: 0, chainT: 0 }); }
 
+/* ---------- fighting in a crowd (w.melee) [owner, Dec 29, 2026: a melee felt pointlessly random] ----------
+   1. A launched fighter knocks down whoever is in the way, and they knock down the next one. 2. At most two computer fighters come at anyone at once; the others wait where they can be seen.
+   aim: the finisher bends towards somebody standing within this many radians and metres. */
+export const CROWD = { speed: 5, time: .9, wide: 1.15, tall: 2, dmg: 7, less: .7, chain: 3, pass: .62, up: 4.6, keep: .88, stun: .45, aim: .6, far: 8, turns: 2, turn: 3.2, rest: 1.6, ring: 4.3 };
+/* Who somebody is fighting: a computer fighter's target, or whoever a player last traded hits with. */
+const rivalOf = (w, x) => { const y = x.bot ? x.ai.on : x.duelT > w.t ? x.duel : -1; return y >= 0 && w.f[y] && w.f[y].st !== 'dead' && horiz(w.f[y], x) < 6 ? y : -1; };
+const flows = (w, e, f) => w.melee && e.st === 'attack' && e.duelT > w.t && e.duel !== f.id && e.idx >= 1 || w.melee && f.aim !== e.id && e.duelT > w.t && e.duel !== f.id; // or clipped by a swing meant for somebody else; in the middle of a combo on somebody else
+const bowls = (w, f, e, dir) => { let best = null, b = CROWD.aim; for (const o of w.f) { if (o === e || !isEnemy(f, o) || o.inv > 0 || abs(o.y - e.y) > 2.5) continue; const d = horiz(o, e), k = abs(wrap(atan2(o.x - e.x, o.z - e.z) - dir)); if (d < CROWD.far && k < b) { b = k; best = o; } } return best && atan2(best.x - e.x, best.z - e.z); };
+const hurl = (w, f, e, n = 0) => { e.bowlT = w.t + CROWD.time; e.bowlBy = f.id; e.bowlN = n; e.pins = new Set([e.id]); };
+function crowded(w) {
+  for (const f of w.f) f.comes = -1;
+  for (const b of w.f) {
+    if (!(b.bowlT > w.t)) continue; const sp = hypot(b.vx, b.vz), f = w.f[b.bowlBy]; if (b.st === 'dead' || b.st !== 'stun' || sp < CROWD.speed && b.grounded) { b.bowlT = 0; continue; } if (sp < CROWD.speed) continue;
+    for (const o of w.f) {
+      if (b.pins.has(o.id) || !isEnemy(f, o) || o.inv > 0 || o.st === 'limit' || o.st === 'dodge' || o.flyT || abs(o.y - b.y) > CROWD.tall || horiz(o, b) > CROWD.wide || walled(w, b, o)) continue; b.pins.add(o.id);
+      const at = { x: o.x, y: o.y + 1, z: o.z }; if (o.shieldT > 0) { w.events.push({ type: 'soak', id: o.id, by: f.id, ...at }); continue; }
+      const n = b.bowlN + 1, out = atan2(b.vx, b.vz), side = wrap(atan2(o.x - b.x, o.z - b.z) - out), dir = out + max(-.6, min(.6, side * .5)), v = sp * CROWD.pass, dealt = damage(w, f, o, CROWD.dmg * CROWD.less ** (n - 1)); o.by = f.id; o.byT = 8; o.hurtBy = f.id; o.hurtT = 1; o.driven = 0; interrupt(o, CROWD.stun); fling(o, dir, v, CROWD.up); o.back = 1; o.inv = RULES.afterLaunch;
+      if (n < CROWD.chain) { hurl(w, f, o, n); o.pins = b.pins; } b.vx *= CROWD.keep; b.vz *= CROWD.keep; w.events.push({ type: 'bowl', id: o.id, via: b.id, by: f.id, n: b.pins.size - 1, v, dir, dmg: dealt, ...at });
+    }
+  }
+  for (const e of w.f) { // whose turn it is to come at e
+    const L = w.f.filter(q => q.bot && q.st !== 'dead' && q.ai.on === e.id && isEnemy(q, e)); for (const q of L) if (q.ai.turn && (q.ai.turnT <= w.t || q.ai.turnOn !== e.id) && q.st !== 'attack' && q.st !== 'limit') { q.ai.turn = 0; q.ai.restT = w.t + CROWD.rest; }
+    const wait = L.filter(q => !q.ai.turn).sort((a, b) => ((a.ai.restT || 0) > w.t) - ((b.ai.restT || 0) > w.t) || horiz(a, e) - horiz(b, e)); let n = L.length - wait.length; for (const q of L) q.comes = q.ai.turn ? e.id : -1; for (const q of wait) { if (n >= CROWD.turns) break; n++; q.ai.turn = 1; q.ai.turnOn = q.comes = e.id; q.ai.turnT = w.t + CROWD.turn * (.8 + w.rng() * .4); }
+    let k = 0; for (const q of L) if (!q.ai.turn) q.ai.spot = k++;
+  }
+}
 function strike(w, f, m, inp) {
   if (w.solo >= 0) return; const T = w.tune, R = RULES, at_ = max(0, f.t * T.atk - m.s), shotTo = m.bolt === 3 ? m.reach + .4 : 1.6 + BOLT_SPEED * at_; // a bolt reaches further each moment
   for (const e of w.f) {
@@ -591,7 +618,7 @@ function strike(w, f, m, inp) {
     if (e.shieldT > 0) { // plasma shield soaks it up
       e.shield -= pow * T.dmg * (f.surgeT > 0 ? R.surgeDmg : 1); if (e.shield <= 0) { e.shieldT = 0; w.events.push({ type: 'shieldBreak', id: e.id, by: f.id, ...at }); } else w.events.push({ type: 'soak', id: e.id, by: f.id, ...at }); continue;
     }
-    const dealt = damage(w, f, e, pow); e.by = f.id; e.byT = 8;
+    const dealt = damage(w, f, e, pow); e.by = f.id; e.byT = 8; if (w.melee) { f.duel = e.id; f.duelT = w.t + 2; if (!(e.duelT > w.t)) { e.duel = f.id; e.duelT = w.t + 2; } }
     const other = e.hurtT > 0 && e.hurtBy !== f.id; e.hurtBy = f.id; e.hurtT = 1;
     let v = 0, up = false, dir = f.yaw + off * .5;
     if (m.trip && !again) { // feet gone: a short drop onto their back
@@ -602,6 +629,7 @@ function strike(w, f, m, inp) {
       (f.prey ||= new Set()).add(e.id); e.driven = 0; interrupt(e, .6); fling(e, to + PI, 1, 5);
     } else if (!m.fin && e.boss && BOSS[e.boss].grit && e.grounded && (e.st === 'attack' || e.st === 'charge') && (e.shrugT <= w.t || e.shrug < BOSS[e.boss].grit)) { // a boss with grit swings straight through a light hit or two
       e.shrug = e.shrugT > w.t ? e.shrug + 1 : 1; e.shrugT = w.t + 3; w.events.push({ type: 'shrug', id: e.id, by: f.id, ...at });
+    } else if (!m.fin && flows(w, e, f)) { w.events.push({ type: 'shrug', id: e.id, by: f.id, ...at }); // a passer-by's light hit hurts, but never breaks a combo you have going
     } else if (!m.fin) { // hits 1 to 4 hold the rival in place
       const next = comboOf(f)[f.idx + 1], gapHit = f.idx === 2, wait = (m.a + m.l + next.s) / T.atk;
       interrupt(e, max(.1, (gapHit ? wait - (f.set === 'air' ? .08 : R.gap) : wait + .08) * (other ? .5 : 1))); e.noAtk = e.stun + .2;
@@ -610,14 +638,14 @@ function strike(w, f, m, inp) {
     } else {
       e.driven = 0; v = launchSpeed(m, e.dmg, T, f.surgeT > 0);
       const push = hypot(inp.mx, inp.mz), can = e.juggle < 0 && f.st !== 'dive' && !m.air && !m.bolt && !m.max;
-      if (f.st === 'dive' || m.burst || m.roller) dir = m.roller ? f.yaw + max(-1.1, min(1.1, off)) : to; else if (push > .35 && !m.bolt) dir = atan2(inp.mx, inp.mz); else if (m.max && !m.bolt) dir = to; else if (can) up = true; // stick aims it, no stick sends them up
+      if (f.st === 'dive' || m.burst || m.roller) dir = m.roller ? f.yaw + max(-1.1, min(1.1, off)) : to; else if (push > .35 && !m.bolt) dir = atan2(inp.mx, inp.mz); else if (m.max && !m.bolt) dir = to; else if (can) up = true; if (w.melee && !m.bolt) { const b = bowls(w, f, e, up ? f.yaw : dir); if (b !== null) { dir = b; up = false; } } // stick aims it, no stick sends them up
       interrupt(e, min(.85, .14 + v * .022));
       if (up) { fling(e, dir, 1.2, min(9 + v * .3, 16)); e.juggle = f.id; e.stun = .75; }
       else if (m.max) { fling(e, dir, v, m.rise); e.stun = R.charge.stun; e.spin = 1; }
       else fling(e, dir, v, m.air && gnd(w, e.x, e.z, e.y) === null ? -4 : v * m.lift);
       if (m.anim === 'upper' || m.burst) e.back = 1; // they come down flat on their back
       if (m.zap && e.zapCd <= 0) { e.stun = m.zap; e.zapCd = R.zapCd; w.events.push({ type: 'zap', id: e.id }); }
-      e.inv = R.afterLaunch; if (m.max) disarm(w, e, f);
+      e.inv = R.afterLaunch; if (m.max) disarm(w, e, f); if (w.melee && !up) hurl(w, f, e);
     }
     w.events.push({ type: 'hit', id: e.id, by: f.id, v, up, dmg: dealt, kind: f.kind, dir, ...at });
   }
@@ -877,6 +905,7 @@ export function step(w, inputs = {}) {
     if (solo >= 0) continue; const lost = f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone'; if (f.wings && !w.over && (lost || f.y < R.wingsAt && f.vy <= 0 && !f.flyT)) { saved(w, f); continue; }
     if (f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone') ko(w, f);
   }
+  if (w.melee && !w.over && solo < 0) crowded(w);
   for (let i = 0; i < w.f.length; i++) for (let j = i + 1; j < w.f.length; j++) {
     const a = w.f[i], b = w.f[j]; if (solo >= 0 && i !== solo && j !== solo) continue; if (a.st === 'dead' || b.st === 'dead' || abs(a.y - b.y) > 1.4 || a.st === 'dodge' || b.st === 'dodge' || a.move?.roller || b.move?.roller || w.ten && (a.st === 'limit' || b.st === 'limit') || a.juggle >= 0 || b.juggle >= 0 || (a.st === 'stun' && !a.grounded) || (b.st === 'stun' && !b.grounded)) continue;
     const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz); const room_ = .85 + ((a.boss ? BOSS[a.boss].wide : 0) + (b.boss ? BOSS[b.boss].wide : 0)) * .6; if (d > room_ || d < .001) continue;
@@ -1074,8 +1103,8 @@ function think(w, f) {
     if (a.drop) { if (f.grounded && f.st === 'free' && !here && w.isles[w.isles.indexOf(I) + 1]?.state === 'safe') { walk(...a.drop, true); return o; } a.drop = null; }
   }
   let e = null, bd = 99;
-  for (const x of w.f) if (isEnemy(f, x) && (!w.pads.length || hypot(x.x - f.x, x.z - f.z) < 24) && (!w.tall && abs(x.y - f.y) < 12 || w.tall && abs(x.y - f.y) < 4 && seen(w, f, x))) { const others = w.f.filter(q => q !== f && q.bot && q.ai.on === x.id).length, d = horiz(x, f) + others * 3 + (a.on === x.id ? -1.5 : 0) + (x.y < -.5 ? 6 : 0); if (d < bd) { bd = d; e = x; } }
-  if (!e) return o; a.on = o.target = e.id;
+  for (const x of w.f) if (isEnemy(f, x) && (!w.pads.length || hypot(x.x - f.x, x.z - f.z) < 24) && (!w.tall && abs(x.y - f.y) < 12 || w.tall && abs(x.y - f.y) < 4 && seen(w, f, x))) { const others = w.f.filter(q => q !== f && q.bot && q.ai.on === x.id).length, d = horiz(x, f) + (w.melee ? (rivalOf(w, x) === f.id ? -5 : rivalOf(w, x) >= 0 ? 7 : 0) + (others > 1 ? 9 : others * 3) + (a.on === x.id ? -3 : 0) : others * 3 + (a.on === x.id ? -1.5 : 0)) + (x.y < -.5 ? 6 : 0); if (d < bd) { bd = d; e = x; } }
+  if (!e) return o; a.on = o.target = e.id; const queue = w.melee && !(a.turn && a.turnOn === e.id); if (queue) a.wait = max(a.wait, .6);
   const dx = e.x - f.x, dz = e.z - f.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = f.weapon === 'gun' ? 2 : comboOf(f, f.weapon)[0].reach;
 
   if (w.tall && walled(w, f, e) && ['free', 'charge', 'guard'].includes(f.st)) { if (f.grounded) walk(e.x, e.z); return o; }
@@ -1120,11 +1149,14 @@ function think(w, f) {
   if (!f.grounded && f.st === 'free' && e.juggle === f.id && d < 2.4 && abs(e.y - f.y) < 1.8) { o.light = 1; a.plan = 5; return o; }
   if (a.up && e.juggle === f.id && f.grounded && d < 3 && f.st === 'free') { o.jump = 1; o.mx = ux; o.mz = uz; return o; }
 
-  if (f.shots > 0 && f.st === 'free' && f.noAtk <= 0 && e.inv <= 0 && d < 9 && d > .8 && abs(e.y - f.y) < 3 && e.iceT <= 0 && rnd() < .045) { o.light = 1; o.mx = ux * .4; o.mz = uz * .4; return o; }
+  if (f.shots > 0 && !queue && f.st === 'free' && f.noAtk <= 0 && e.inv <= 0 && d < 9 && d > .8 && abs(e.y - f.y) < 3 && e.iceT <= 0 && rnd() < .045) { o.light = 1; o.mx = ux * .4; o.mz = uz * .4; return o; }
   // Go for a weapon or power-up when nobody is close.
   let goal = null; for (const i of w.items) if (i.wait < 1.2 && (i.type === 'orb' && !f.slot && !f.shots || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }
   if (goal && (d > 2.6 || goal.q < 2)) { if (goal.i.type !== 'weapon' || f.weapon === 'none' || goal.q > .6) walk(goal.i.x, goal.i.z); if (goal.i.y > f.y + .5 && goal.q < 3 && f.grounded) o.jump = 1; return o; }
 
+  if (queue && f.st === 'free' && f.grounded) { // not my turn: wait in front of them, in plain sight, a step back
+    const b = e.yaw + (a.spot % 2 ? -1 : 1) * (.45 + (a.spot >> 1) * .6), gx = e.x + sin(b) * CROWD.ring - f.x, gz = e.z + cos(b) * CROWD.ring - f.z, g = hypot(gx, gz) || 1, k = min(.75, g * .5); if (g > .6) { o.mx = gx / g * k; o.mz = gz / g * k; } else f.yaw += wrap(atan2(dx, dz) - f.yaw) * .2; if (d < 2.6) { o.mx -= ux * .9; o.mz -= uz * .9; } if (m < 1.8) { o.mx += inX * 1.4; o.mz += inZ * 1.4; } return o;
+  }
   const crowd = w.f.some(q => q !== f && q.bot && q.team === f.team && q.ai.on === e.id && horiz(q, e) < d);
   const want = crowd ? 4 : a.wait > .3 ? 3.2 : reach * .7;
   if (d > want + .3) { if (I.hole || I.core) walk(e.x, e.z); else { o.mx = ux; o.mz = uz; } } else if (d < want - .8) { o.mx = -ux * .7; o.mz = -uz * .7; }
