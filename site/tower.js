@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { circle, crag, floorTexture, merge, PINK, rays, toonMat, turf, VIOLET } from './stage.js';
 const { sin, cos, atan2, hypot, PI, max, min, abs, ceil } = Math, H = S.SPIRE;
 /* each floor has its own colour, on the ground, on the core and on the little side view */
-const INK = ['#2f6fd0', '#1f9c70', '#c8503c', '#e2952c', '#7a4fc0', '#d0508c'], UP = '#e488b8', SKYC = '#a88ae0', SIDE = '#37e6ff', ZIP = '#ffb020';
+const INK = ['#2f6fd0', '#1f9c70', '#c8503c', '#e2952c', '#7a4fc0', '#d0508c'], UP = '#f275b2', SKYC = '#a273f0', SIDE = '#37e6ff', ZIP = '#ffb020';
 const STONE = [['#d9cdbb', '#cdc0ad', '#e3d9c9', '#c2b5a3'], ['#cfcabf', '#c3beb4', '#d9d4c9', '#b8b4ac'], ['#c9bdb4', '#bdb1a8', '#d5cac1', '#b2a69e']], JOINT = '#857a80', WALL = ['#c9ab93', '#bc9d87', '#d6baa2', '#ad8f7d'], INNER = ['#8f7a80', '#85717a', '#998489', '#7a6771'], LEAF = [['#d08a2e', '#7c3b34'], ['#c8682f', '#6d3038'], ['#b99a35', '#5f4a30']];
 const YEL = new THREE.Color('#ffd21f'), RED = new THREE.Color('#ff2a1a'), WHITE = new THREE.Color('#ffffff'), HURT = new THREE.Color('#ff9c8c');
 const CSS = `#tw{--end:13px;--arrow:polygon(var(--end) 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,var(--end) 100%,0 50%);--gold:linear-gradient(90deg,#ffc400,#ffdf2b 45%,#ffee7a);position:absolute;inset:0;z-index:6;overflow:auto;display:grid;align-content:center;justify-items:start;gap:12px;padding:calc(16px + var(--t)) calc(20px + var(--r)) calc(16px + var(--b)) calc(20px + var(--l));color:#27313d;pointer-events:none;touch-action:pan-y}#tw[hidden]{display:none}
