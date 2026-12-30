@@ -2,12 +2,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Arena } from './arena.js';
 import { Doorman } from './match.js';
-import { read, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js';
+import { read, words, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js';
 const NEAR = { AF: 'afr', AS: 'apac', EU: 'weur', NA: 'enam', SA: 'sam', OC: 'oc' }, GULF = ['AE', 'SA', 'QA', 'KW', 'BH', 'OM', 'IL', 'JO', 'LB', 'IQ', 'YE'];
 const near = cf => GULF.includes(cf?.country) ? 'me' : cf?.continent === 'NA' && +cf.longitude < -100 ? 'wnam' : cf?.continent === 'EU' && +cf.longitude > 20 ? 'eeur' : NEAR[cf?.continent];
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url); if (u.pathname === '/count' || u.pathname === '/totals.json') return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env);
+    const u = new URL(req.url); if (u.pathname === '/count' || ['/totals.json', '/fault', '/faults'].includes(u.pathname)) return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env);
     const code = u.pathname.match(/^\/arena\/([A-Z0-9]{5})$/)?.[1], fight = u.pathname === '/fight'; if (!code && !fight) return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is for the game', { status: 426 }); const from = req.headers.get('Origin'); if (!from || !URL.canParse(from) || new URL(from).host !== u.host) return new Response('Not from here', { status: 403 });
     const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: who })).success) return new Response('Too many tries. Wait a minute.', { status: 429 }); // one address, and a whole mobile network can share one, so the limit is generous
@@ -18,7 +18,9 @@ export default {
 async function totals(req, env, u) {
   const who = req.headers.get('CF-Connecting-IP') || '', T = env.DOOR.get(env.DOOR.idFromName('totals')); if (env.GATE && who && !(await env.GATE.limit({ key: 'totals ' + who })).success) return new Response(null, { status: 429 });
   if (u.pathname === '/totals.json') return await allowed(req.headers.get('x-key'), env.TOTALS_KEY) ? Response.json(await T.totals(), { headers: { 'Cache-Control': 'no-store' } }) : new Response(env.TOTALS_KEY ? 'Wrong key' : 'No key set', { status: env.TOTALS_KEY ? 403 : 404 });
+  if (u.pathname === '/faults') return new Response(await T.faults(), { headers: { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' } });
   const from = req.headers.get('Origin'), host = URL.canParse(from) && new URL(from).host; if (req.method !== 'POST' || host !== u.host && !HOMES.includes(host) || +(req.headers.get('Content-Length') || 0) > 1500) return new Response(null, { status: 403 });
+  if (u.pathname === '/fault') { await T.broke(words(await req.text())); return new Response(null, { status: 204 }); }
   const l = read(await req.text()); if (l.length) await T.tally(l); return new Response(null, { status: 204 });
 }
 /* Every player's account is a small storage of its own, named by a fingerprint of their Google number. It wakes for a moment when they save. */
@@ -54,6 +56,8 @@ export class Door extends DurableObject {
     if (!this.timer) { this.was = Date.now(); this.timer = setInterval(() => this.beat(), 200); } return new Response(null, { status: 101, webSocket: phone });
   }
   tally(l) { (this.sums ||= new Totals(this.ctx.storage.sql)).add(l); } // these two only run in the Door called totals
+  broke(t) { (this.sums ||= new Totals(this.ctx.storage.sql)).broke(t); }
+  faults() { return (this.sums ||= new Totals(this.ctx.storage.sql)).faults(); }
   totals() { return (this.sums ||= new Totals(this.ctx.storage.sql)).all(); }
   player(what, ...a) { return (this.keeper ||= new Keeper(this.ctx.storage.sql))[what](...a); } // and this one only in a player's own
   beat() { const now = Date.now(), dt = Math.max(0, (now - this.was) / 1000); this.was = now; this.door.run(dt); if (this.door.busy) this.since = now; else if (now - (this.since ||= now) > 60000) { clearInterval(this.timer); this.timer = null; this.since = 0; } } // nobody waiting: rest, but remember the friends' codes

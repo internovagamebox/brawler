@@ -1,5 +1,6 @@
 // Fetches each part of the game when it is needed. A pack is one part: a hero, a hairstyle, an outfit, a page of flags, an arena. No other file fetches game parts by itself.
 // need() fetches now and says how far it has got. soon() fetches quietly, one at a time, only while nothing is needed now.
+import { step } from './recorder.js';
 const FILES = {}; // tools/build.mjs fills this in: the name each file has on the website, or its contents in the one-file version
 const INLINE = {}; // the one-file version already holds every part
 export const url = f => new URL(FILES[f] || f, import.meta.url).href;
@@ -14,7 +15,7 @@ export const missing = (...names) => flat(names).filter(n => !got[n]);
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), tries = {};
 function one(n) {
   if (got[n]) return Promise.resolve(); if (!list[n]) return Promise.reject(Error('No pack: ' + n));
-  return coming[n] ||= (async () => { for (let k = 0; ; k++) try { await list[n].load(tries[n] || 0); got[n] = true; return; } catch (e) { tries[n] = (tries[n] || 0) + 1; if (k) throw e; await wait(700); } })().finally(() => { delete coming[n]; });
+  return coming[n] ||= (async () => { for (let k = 0; ; k++) try { step('get ' + n); await list[n].load(tries[n] || 0); got[n] = true; step('got ' + n); return; } catch (e) { tries[n] = (tries[n] || 0) + 1; if (k) throw e; await wait(700); } })().finally(() => { delete coming[n]; });
 }
 let busy = 0;
 /* Something on screen is still on its way, like a sky. Nothing is fetched ahead of it. */

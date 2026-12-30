@@ -6,9 +6,13 @@ export function read(text) { if (typeof text !== 'string' || text.length > 1500)
 export const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 /* Whoever opens the page must know the key. Compared by fingerprint, so the answer's speed gives nothing away. */
 export async function allowed(sent, key) { if (!key || key.length < 12 || !sent) return false; const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), [a, b] = await Promise.all([h(sent), h(key)]); let d = 0; a.forEach((x, i) => { d |= x ^ b[i]; }); return !d; }
+/* A phone on which the game broke says what it was doing: plain letters and numbers only, so nothing in it can do harm where it is read. Kept a week, 200 at most, without an address. */
+export const words = t => typeof t === 'string' ? t.replace(/[^\w .,:|@+-]/g, '').slice(0, 1400).trim() : '';
 /* sql is Cloudflare's storage for one Durable Object: exec(words, ...values) gives rows. */
 export class Totals {
-  constructor(sql) { this.sql = sql; sql.exec('CREATE TABLE IF NOT EXISTS totals (day TEXT, name TEXT, n INTEGER, PRIMARY KEY (day, name)) WITHOUT ROWID'); }
+  constructor(sql) { this.sql = sql; sql.exec('CREATE TABLE IF NOT EXISTS totals (day TEXT, name TEXT, n INTEGER, PRIMARY KEY (day, name)) WITHOUT ROWID'); sql.exec('CREATE TABLE IF NOT EXISTS faults (at INTEGER, what TEXT)'); }
+  broke(what, at = Date.now()) { if (!what) return; this.sql.exec('INSERT INTO faults VALUES (?, ?)', at, what); this.sql.exec('DELETE FROM faults WHERE at < ? OR rowid <= (SELECT MAX(rowid) FROM faults) - 200', at - 7 * 864e5); }
+  faults() { return [...this.sql.exec('SELECT at, what FROM faults ORDER BY at DESC LIMIT 60')].map(r => new Date(r.at).toISOString().slice(0, 16) + ' ' + r.what).join('\n'); }
   add(list, d = day()) { for (const [k, n] of list) this.sql.exec('INSERT INTO totals VALUES (?, ?, ?) ON CONFLICT (day, name) DO UPDATE SET n = n + excluded.n', d, k, n); }
   all(days = 90) { return [...this.sql.exec('SELECT day, name, n FROM totals WHERE day > ? ORDER BY day', day(Date.now() - days * 864e5))]; }
 }
