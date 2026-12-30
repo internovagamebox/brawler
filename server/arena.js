@@ -45,7 +45,7 @@ export class Arena {
   /* Their phone is ready: they drop in beside their team, on solid ground, and nobody can hit them for a moment. */
   arrive(p, f) {
     p.late = false; const w = this.w; if (f.st === 'dead' || w.over) return; const keep = Object.fromEntries(['dmg', 'gauge', 'weapon', 'blade', 'uses', 'lives', 'kos', 'falls', 'dealt', 'el', 'shots', 'shield', 'store', 'wings'].map(k => [k, f[k]]));
-    if (w.t > 1) { S.comeBack(w, f, true); Object.assign(f, keep); w.events.push({ type: 'spawn', id: f.id }); } f.inv = max(f.inv, S.RULES.spawnInv); w.events.push({ type: 'join', id: f.id });
+    if (w.t > 1) { S.comeBack(w, f, true); Object.assign(f, keep); w.events.push({ type: 'spawn', id: f.id }); } f.inv = max(f.inv, S.RULES.spawnInv); f.easyT = w.t + S.GENTLE.time; w.events.push({ type: 'join', id: f.id });
   }
 
   /* A global Fight is won: one more for that country, if a real player of the winning team is still here (ranks.js). */

@@ -625,6 +625,13 @@ const rivalOf = (w, x) => { const y = x.bot ? x.ai.on : x.duelT > w.t ? x.duel :
 const flows = (w, e, f) => w.melee && e.st === 'attack' && e.duelT > w.t && e.duel !== f.id && e.idx >= 1 || w.melee && f.aim !== e.id && e.duelT > w.t && e.duel !== f.id; // or clipped by a swing meant for somebody else; in the middle of a combo on somebody else
 const bowls = (w, f, e, dir) => { let best = null, b = CROWD.aim; for (const o of w.f) { if (o === e || !isEnemy(f, o) || o.inv > 0 || abs(o.y - e.y) > 2.5) continue; const d = horiz(o, e), k = abs(wrap(atan2(o.x - e.x, o.z - e.z) - dir)); if (d < CROWD.far && k < b) { b = k; best = o; } } return best && atan2(best.x - e.x, best.z - e.z); };
 const hurl = (w, f, e, n = 0) => { e.bowlT = w.t + CROWD.time; e.bowlBy = f.id; e.bowlN = n; e.pins = new Set([e.id]); };
+/* A gentle start [owner, Dec 31, 2026: "go easy on real players for the first 15 seconds"]: in a full match, or from the moment somebody joins one. One computer rival at a time, short light combos and longer pauses; nothing that sends them flying. Other people don't hold back. */
+export const GENTLE = { time: 15, turns: 1, plan: 2, wait: [1.8, 3], near: 3.2 };
+export const gentle = (w, e) => !!e && !e.bot && w.melee && w.full && w.t < (e.easyT ?? GENTLE.time);
+function soften(w, f, o) {
+  const e = w.f[f.ai.on], a = f.ai, mine = gentle(w, e); if (!f.bot || !mine && !w.f.some(p => gentle(w, p) && isEnemy(f, p) && abs(p.y - f.y) < 3 && horiz(p, f) < GENTLE.near)) return o; /* nor a big swing at somebody else right beside them */ o.heavy = o.charge = o.limit = 0; a.plan = min(a.plan, GENTLE.plan); a.end = 0; a.up = false; a.glide = false;
+  if (o.light && mine) { if (!e.grounded || !f.grounded || f.shots > 0) o.light = 0; else if (f.st === 'free') { o.mx *= .5; o.mz *= .5; a.wait = GENTLE.wait[0] + w.rng() * (GENTLE.wait[1] - GENTLE.wait[0]); } } return o;
+}
 function crowded(w) {
   for (const f of w.f) f.comes = -1;
   for (const b of w.f) {
@@ -638,7 +645,7 @@ function crowded(w) {
   }
   for (const e of w.f) { // whose turn it is to come at e
     const L = w.f.filter(q => q.bot && q.st !== 'dead' && q.ai.on === e.id && isEnemy(q, e)); for (const q of L) if (q.ai.turn && (q.ai.turnT <= w.t || q.ai.turnOn !== e.id) && q.st !== 'attack' && q.st !== 'limit') { q.ai.turn = 0; q.ai.restT = w.t + CROWD.rest; }
-    const wait = L.filter(q => !q.ai.turn).sort((a, b) => ((a.ai.restT || 0) > w.t) - ((b.ai.restT || 0) > w.t) || horiz(a, e) - horiz(b, e)); let n = L.length - wait.length; for (const q of L) q.comes = q.ai.turn ? e.id : -1; for (const q of wait) { if (n >= CROWD.turns) break; n++; q.ai.turn = 1; q.ai.turnOn = q.comes = e.id; q.ai.turnT = w.t + CROWD.turn * (.8 + w.rng() * .4); }
+    const wait = L.filter(q => !q.ai.turn).sort((a, b) => ((a.ai.restT || 0) > w.t) - ((b.ai.restT || 0) > w.t) || horiz(a, e) - horiz(b, e)); let n = L.length - wait.length; if (gentle(w, e)) for (const q of L) if (n > GENTLE.turns && q.ai.turn && q.st !== 'attack' && q.st !== 'limit') { q.ai.turn = 0; n--; } for (const q of L) q.comes = q.ai.turn ? e.id : -1; for (const q of wait) { if (n >= (gentle(w, e) ? GENTLE.turns : CROWD.turns)) break; n++; q.ai.turn = 1; q.ai.turnOn = q.comes = e.id; q.ai.turnT = w.t + CROWD.turn * (.8 + w.rng() * .4); }
     let k = 0; for (const q of L) if (!q.ai.turn) q.ai.spot = k++;
   }
 }
@@ -837,7 +844,7 @@ export function step(w, inputs = {}) {
   const T = w.tune, R = RULES; T.push = w.push; w.t += DT; if (solo < 0) { if (w.stage) w.stage.step(w, inputs); if (w.full && !w.over) timeline(w); if (w.tour && w.t > w.tour.long) w.push = w.basePush * (1 + .1 * ceil((w.t - w.tour.long) / 10)); /* a slow fight ends itself: launches get stronger */ if (w.traps && !w.over) w.tall ? perils(w) : traps(w); if (w.drops) dropItems(w); if (w.orbs) { if (w.orbs.every) dropOrbs(w); if (w.shots.length) flyShots(w); } ageItems(w); }
   for (const f of w.f) {
     if (solo >= 0 && f.id !== solo) continue;
-    const inp = f.bot ? f.pal ? palThink(w, f) : w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || think(w, f) : { ...none(), ...inputs[f.id] }; if (f.bot && (w.traps || w.secrets)) wary(w, f, inp);
+    const inp = f.bot ? f.pal ? palThink(w, f) : w.stage && !w.over && f.st !== 'dead' && w.stage.think(w, f) || soften(w, f, think(w, f)) : { ...none(), ...inputs[f.id] }; if (f.bot && (w.traps || w.secrets)) wary(w, f, inp);
     if (f.st === 'dead') {
       f.t += DT; if (solo >= 0) continue;
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
