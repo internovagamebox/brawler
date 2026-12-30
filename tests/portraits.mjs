@@ -9,7 +9,7 @@ const play = async p => { await p.tap('#go'); if (await p.isVisible('#mkDone')) 
 await Promise.all([(async () => { const p = await open([844, 390]);
   const sheet = await p.evaluate(() => { const L = ['tarn', 'sable', 'rook', 'juno'], F = ['us', 'ng', 'gh', 'jp', 'br', 'de'], c = document.createElement('canvas'); c.width = F.length * 210; c.height = 840; const x = c.getContext('2d'); L.forEach((l, j) => F.forEach((f, i) => { x.fillStyle = '#9fc4e6'; x.fillRect(i * 210, j * 210, 206, 206); x.drawImage(G.portrait(l, f), i * 210, j * 210, 206, 206); })); return c.toDataURL('image/png'); }); fs.writeFileSync('tests/out/port-sheet.png', Buffer.from(sheet.split(',')[1], 'base64'));
   ok('drawn portraits are used', await p.evaluate(() => G.portrait('rook', 'us').width === 320));
-  await p.tap('#heroB'); await p.waitForTimeout(400); await p.screenshot({ path: 'tests/out/port-menu.png' }); await p.tap('#mkDone');
+  await p.tap('#go'); await p.waitForTimeout(400); await p.screenshot({ path: 'tests/out/port-menu.png' }); await p.tap('#mkX');
   await p.tap('#roomsB'); ok('Enter is off with no code', await p.locator('#codeGo').isDisabled()); await p.waitForTimeout(200); await p.screenshot({ path: 'tests/out/port-rooms.png' }); await p.fill('#code', 'K7'); ok('Enter is on once something is typed', await p.locator('#codeGo').isEnabled());
   await p.keyboard.press('Escape'); ok('Esc closes Find an arena', await p.locator('#rooms').isHidden()); ok('and goes back to its button', await p.evaluate(() => document.activeElement.id === 'roomsB'));
   await p.tap('#flagB'); await p.keyboard.press('Escape'); ok('Esc closes the countries', await p.locator('#atlas').isHidden());

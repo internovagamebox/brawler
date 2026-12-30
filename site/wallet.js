@@ -4,15 +4,15 @@
 // the coins itself and send the list back, because a phone can be made to say anything.
 import { ROSTER } from './roster.js'; import { GRAND, all, wearable } from './treasures.js';
 export const ITEMS = { // [TEST] prices are first guesses
-  tarn: { name: 'Tarn', hero: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
-  sable: { name: 'Sable', hero: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
+  tarn: { name: 'Tarn', hero: 1, free: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
+  sable: { name: 'Sable', hero: 1, free: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
   rook: { name: 'Rook', hero: 1, price: 900, about: 'Hooded and masked. Wins by shaking the ground.' },
   juno: { name: 'Juno', hero: 1, price: 900, about: 'Brawler with one big shoulder guard. Wins with a star jump.' },
   sword: { name: 'Sword', arm: 1, price: 300, about: 'Quick and wide. Starts every stop in your hand. World Tour only: it wears out, and comes back when you lose a heart.' },
   hammer: { name: 'Hammer', arm: 1, price: 400, about: 'Slow and heavy, and sends rivals furthest. World Tour only: it wears out, and comes back when you lose a heart.' },
   gun: { name: 'Stun gun', arm: 1, price: 500, about: 'Fires a short laser that stops rivals in their tracks. World Tour only: it wears out, and comes back when you lose a heart.' },
   laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
-  pass: { name: 'All-access', pass: 1, price: 2000, about: 'Host rooms with your own rules for up to 24 players. Flag cape included.' },
+  pass: { name: 'All-access', pass: 1, price: 2000, about: 'Opens stops 2 to 8 of the World Tour, and lets you host rooms for up to 24 players. Flag cape included.' },
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
   ninja: { name: 'Night Blade', fit: 1, price: 600, about: 'Black ninja wraps and a sword on your back.' },
@@ -47,7 +47,7 @@ export class Wallet {
   wear(back) { if (back && !wearable(back, k => this.found(k))) return false; this.back = back; this.save(); return true; }
   /* The golden outfit, for all 24 treasures. It goes over any hero, until you take it off or put on something from the shop. */
   wearGold(on = true) { if (on && !all(k => this.found(k))) return false; this.gold = on; this.save(); return true; }
-  owns(item) { return this.count(item) > 0 || item === 'cape' && this.count('pass') > 0; } // All-access includes the flag cape
+  owns(item) { return !!ITEMS[item]?.free || this.count(item) > 0 || item === 'cape' && this.count('pass') > 0; } // Tarn and Sable are everyone's from the start [owner, Dec 30]; All-access includes the flag cape
   get lives() { return this.count('life'); }
   can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }
   /* Spends coins you won before coins you bought. */
