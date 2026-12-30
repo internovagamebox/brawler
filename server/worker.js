@@ -24,6 +24,7 @@ export class ArenaRoom extends DurableObject {
   }
   /* Only our own doorman can call this: phones reach nothing but fetch. */
   book(code, order) { this.make(code).expect(order); }
+  join(code, player) { return !!this.arena?.late(player); } // the same: only the doorman
   leave(ws) { this.arena?.gone(ws); }
   beat() { const now = Date.now(), dt = Math.max(0, (now - this.was) / 1000); this.was = now; const A = this.arena; A.run(dt); if (A.busy) this.since = now; else if (now - this.since > 25000) { clearInterval(this.timer); this.timer = this.arena = null; } } // nobody for 25 s: the arena closes and costs nothing
 }
@@ -31,7 +32,7 @@ export class ArenaRoom extends DurableObject {
 export class Door extends DurableObject {
   async fetch(req) {
     const [phone, ws] = Object.values(new WebSocketPair()), where = req.headers.get('x-near') || ''; ws.accept();
-    const D = this.door ||= new Doorman({ send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.door.gone(c); }, book: (code, order, at) => this.env.ARENA.get(this.env.ARENA.idFromName(code), at ? { locationHint: at } : {}).book(code, order) });
+    const D = this.door ||= new Doorman({ send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.door.gone(c); }, book: (code, order, at) => this.env.ARENA.get(this.env.ARENA.idFromName(code), at ? { locationHint: at } : {}).book(code, order), join: (code, player) => this.env.ARENA.get(this.env.ARENA.idFromName(code)).join(code, player) });
     ws.addEventListener('message', e => D.message(ws, e.data, where)); ws.addEventListener('close', () => D.gone(ws)); ws.addEventListener('error', () => D.gone(ws));
     if (!this.timer) { this.was = Date.now(); this.timer = setInterval(() => this.beat(), 200); } return new Response(null, { status: 101, webSocket: phone });
   }

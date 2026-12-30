@@ -1023,7 +1023,7 @@ function beside(w, f, d, up) {
   place(f, x, y + up, z); f.grounded = !up; f.yaw = p.yaw || 0; f.inv = 1; f.ai.apart = 0;
 }
 /* Return beside a living squadmate, on a safe island, as far from rivals as possible. */
-function comeBack(w, f) {
+export function comeBack(w, f) {
   if (f.pal) return beside(w, f, 1.4, 4.4); if (w.stage) return w.stage.back(w, f, place);
   const safe = open(w), mate = w.f.find(q => q !== f && q.team === f.team && q.st !== 'dead' && safe.includes(isleAt(w, q.x, q.z, q.y)) && !(w.tall && q.y < -.5)), floors = w.tall && safe.filter(q => q.r > 5), I = w.tall && w.rng() < .6 && floors.length ? floors[Math.floor(w.rng() * floors.length)] : mate ? isleAt(w, mate.x, mate.z, mate.y) : safe[Math.floor(w.rng() * safe.length)] || w.isles[0]; let best = null, bd = -1;
   for (let n = 0; n < 8; n++) { const p = spotOn(w, I, 3); let d = 30; for (const e of w.f) if (isEnemy(f, e)) d = min(d, hypot(e.x - p.x, e.z - p.z)); if (d > bd) { bd = d; best = p; } }

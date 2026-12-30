@@ -14,11 +14,13 @@ export const TEAM_COLOURS = { Gold: '#f6c81f', Blue: '#2a5bc0', Red: '#d8343c', 
 const named = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b), h = 60 * (!d ? 0 : hi === r ? (g - b) / d : hi === g ? 2 + (b - r) / d : 4 + (r - g) / d); return d < .15 ? '' : h < 14 ? h < -60 ? 'Purple' : 'Red' : h < 36 ? 'Orange' : h < 68 ? 'Gold' : h < 170 ? 'Green' : h < 255 ? 'Blue' : 'Purple'; };
 const OWN = Object.fromEntries(LIST.map(([id, , a, b]) => [id, [named(a), named(b)].filter(Boolean)]));
 export const teamNames = flag => [...new Set([...(OWN[flag] || []), ...Object.keys(TEAM_COLOURS)])];
+/* The colour names for a list of teams' flags, in order: '' where a country has one team only. */
+export const tagsOf = flags => { const seen = {}; return flags.map(f => flags.filter(q => q === f).length > 1 ? teamNames(f)[seen[f] = (seen[f] ?? -1) + 1] : ''); };
 export function fillTeams(teams, { pool, level, size = ROOM.squad, total = ROOM.squads, rng = Math.random }) {
   const used = new Set(teams.flatMap(t => [t.flag, ...t.seats.map(s => s?.flag)]).filter(Boolean)), left = pool.filter(f => !used.has(f)), all = teams.map(t => ({ ...t }));
   while (all.length < total) all.push({ flag: '', seats: [] }); for (const t of all) t.flag ||= left.splice(rng() * left.length | 0, 1)[0];
-  const n = f => all.filter(t => t.flag === f).length, seen = {};
-  return all.flatMap((t, team) => { const tag = n(t.flag) > 1 ? teamNames(t.flag)[seen[t.flag] = (seen[t.flag] ?? -1) + 1] : ''; return Array.from({ length: Math.max(size, t.seats.length) }, (_, i) => ({ team, flag: t.flag, bot: level, ...(t.seats[i] || { cpu: 1 }), ...(tag ? { tag } : {}) })); });
+  const tags = tagsOf(all.map(t => t.flag));
+  return all.flatMap((t, team) => { const tag = tags[team]; return Array.from({ length: Math.max(size, t.seats.length) }, (_, i) => ({ team, flag: t.flag, bot: level, ...(t.seats[i] || { cpu: 1 }), ...(tag ? { tag } : {}) })); });
 }
 
 export class Lobby {
@@ -47,14 +49,14 @@ export class Lobby {
   }
   /* One way in. room: chosen from the list. code: from a link or typed. Neither: the best open arena, or a new one. */
   enter(id, { flag, room, code, avoid } = {}) {
-    let note = '', stay = '', r = this.rooms.get(room);
+    let note = '', stay = '', r = this.rooms.get(room); const no = q => q.id === avoid || !!q.seen?.has(id); // seen: who has already been in that fight. Nobody gets a second set of hearts
     if (r) { stay = r.code; if (!this.open(r) || !this.seat(r, flag)) { r = null; note = 'full'; } }
     if (!r && (stay || code)) {
       const c = stay || readCode(code);
-      if (c && this.rallies.has(c)) { stay = c; const was = [...this.rooms.values()].some(q => q.code === c && q.id !== avoid && this.open(q)); r = this.best(flag, q => q.code === c && q.id !== avoid, true); if (!r) { r = this.create(c); if (was) note = 'full'; } }
+      if (c && this.rallies.has(c)) { stay = c; const was = [...this.rooms.values()].some(q => q.code === c && !no(q) && this.open(q)); r = this.best(flag, q => q.code === c && !no(q), true); if (!r) { r = this.create(c); if (was) note = 'full'; } }
       else note = 'closed';
     }
-    r ||= this.best(flag, q => q.id !== avoid) || this.create(); this.leave(id);
+    r ||= this.best(flag, q => !no(q)) || this.create(); this.leave(id);
     const q = this.seat(r, flag, !!stay) || this.seat(r, flag, true); if (!q.players.length) q.flag = flag; q.players.push(id); this.players.set(id, { room: r.id, flag, stay }); this.rallies.set(r.code, this.t);
     return { room: r, note };
   }
