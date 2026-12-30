@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily totals</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Rubik;font-weight:700;src:url(fonts/rubik-bold.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}body{margin:0;background:#eef3f9;color:#10243f;font:16px/1.4 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}h1{font:400 34px/1 "Lilita One",sans-serif;margin:0}h2{font:700 18px/1.3 Rubik,sans-serif;margin:0 0 4px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.seg{display:flex;background:#fff;border-radius:10px;padding:4px}.seg button{font:700 15px Rubik,sans-serif;border:0;background:none;color:inherit;min-height:44px;padding:0 16px;border-radius:7px;cursor:pointer}.seg .on{background:#10243f;color:#fff}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}.nums div,section{background:#fff;border-radius:14px;padding:16px 18px}.nums b{display:block;font:700 34px/1.15 Rubik,sans-serif;font-variant-numeric:tabular-nums}.nums span,p{color:#4a5d78;margin:0}
+section{margin-bottom:12px}.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+.row{display:grid;grid-template-columns:92px 1fr auto;gap:12px;align-items:center;padding:7px 0}.row>b{font-weight:600}.row>span{min-width:104px;text-align:right;font-variant-numeric:tabular-nums;color:#4a5d78}
+.bar{height:16px;background:#e4ebf4;border-radius:4px;position:relative;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:#9db8dc;border-radius:4px}.bar i+i{background:#1d5fc4}
+.key{display:flex;gap:16px;margin:8px 0 6px;color:#4a5d78}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:#9db8dc}.key span+span i{background:#1d5fc4}
+.days{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:12px}.days div{flex:1;min-width:2px;background:#1d5fc4;border-radius:3px 3px 0 0;min-height:2px}.ends{display:flex;justify-content:space-between;color:#4a5d78;margin-top:6px}
+form{background:#fff;border-radius:14px;padding:22px;max-width:420px;display:grid;gap:12px}input{font:inherit;min-height:48px;padding:0 12px;border:2px solid #9db8dc;border-radius:8px;width:100%}form button{font:700 17px Rubik,sans-serif;min-height:50px;border:0;border-radius:8px;background:#ffc400;color:inherit;cursor:pointer}:focus-visible{outline:3px solid #1d5fc4;outline-offset:2px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Daily totals</h1><div class="seg" id="seg" hidden><button data-d="1">Today</button><button data-d="7" class="on">7 days</button><button data-d="30">30 days</button></div></header>
+<form id="ask" hidden><label for="key">Your totals key</label><input id="key" type="password" autocomplete="current-password" required><button>Show totals</button><p id="no" role="alert"></p></form>
+<div id="all" hidden>
+<div class="nums" id="nums"></div>
+<section><h2 id="perT">Times the game was opened, each day</h2><div class="days" id="days" role="img"></div><div class="ends"><span id="d0"></span><span>Today</span></div></section>
+<div class="two"><section><h2>How far people get in the World Tour</h2><div class="key"><span><i></i>Reached</span><span><i></i>Beaten</span></div><div id="tour"></div></section>
+<section><h2>Countries people play as</h2><div id="flags"></div></section></div>
+<section><h2>Kinds of fight</h2><p>Finished, out of started</p><div id="kinds"></div></section>
+<p>Totals only. Nothing here says who played. Days change at midnight, London winter time.</p>
+</div>
+</main>
+<script>
+const $ = i => document.getElementById(i), STOPS = ['Brazil', 'Mexico', 'Nigeria', 'Egypt', 'Japan', 'England', 'Iceland', 'USA'], KINDS = { fight: 'Quick fight', friend: 'With a friend', custom: 'Own room', tour: 'World Tour' }, names = new Intl.DisplayNames(['en'], { type: 'region' }), own = { en: 'England', sx: 'Scotland', wl: 'Wales' }, name = c => own[c] || names.of(c.toUpperCase());
+let rows = [], span = 7; const dayAt = i => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), num = n => n.toLocaleString('en'), pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const row = (label, bars, say) => { const r = el('div', 'row'), b = el('div', 'bar'); for (const w of bars) { const i = el('i'); i.style.width = w + '%'; b.append(i); } r.append(el('b', '', label), b, el('span', '', say)); return r; };
+function draw() {
+  const from = dayAt(span - 1), S = {}; for (const r of rows) if (r.day >= from) S[r.name] = (S[r.name] || 0) + r.n; const n = k => S[k] || 0, sum = p => Object.keys(KINDS).reduce((a, k) => a + n(p + k), 0), st = sum('start-'), en = sum('end-');
+  $('nums').replaceChildren(...[[num(n('open')), 'Game opened'], [num(st), 'Fights started'], [num(en), 'Fights finished'], [pc(en, st) + '%', 'Of fights are finished']].map(([a, b]) => { const d = el('div'); d.append(el('b', '', a), el('span', '', b)); return d; }));
+  const D = Array.from({ length: Math.max(7, span) }, (_, i, L = Math.max(7, span)) => dayAt(L - 1 - i)), v = D.map(d => rows.find(r => r.day === d && r.name === 'open')?.n || 0), top = Math.max(1, ...v); $('days').replaceChildren(...v.map((x, i) => { const b = el('div'); b.style.height = x / top * 100 + '%'; b.title = D[i] + ': ' + num(x); return b; })); $('days').setAttribute('aria-label', D.map((d, i) => d + ' ' + v[i]).join(', ')); $('d0').textContent = new Date(D[0]).toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const most = Math.max(1, ...STOPS.map((_, i) => n('reach-' + i))); $('tour').replaceChildren(...STOPS.map((s, i) => row(s, [pc(n('reach-' + i), most), pc(Math.min(n('win-' + i), n('reach-' + i)), most)], num(n('win-' + i)) + ' of ' + num(n('reach-' + i)))));
+  const F = Object.entries(S).filter(([k]) => k.startsWith('flag-')).sort((a, b) => b[1] - a[1]).slice(0, 8); $('flags').replaceChildren(...F.length ? F.map(([k, x]) => row(name(k.slice(5)), [0, pc(x, F[0][1])], num(x))) : [el('p', '', 'Nobody has played yet.')]);
+  $('kinds').replaceChildren(...Object.entries(KINDS).map(([k, t]) => row(t, [pc(n('start-' + k), Math.max(1, ...Object.keys(KINDS).map(q => n('start-' + q)))), pc(Math.min(n('end-' + k), n('start-' + k)), Math.max(1, ...Object.keys(KINDS).map(q => n('start-' + q))))], num(n('end-' + k)) + ' of ' + num(n('start-' + k)))));
+}
+async function load(key) { const r = await fetch('totals.json', { headers: { 'x-key': key } }).catch(() => 0); if (!r?.ok) { $('ask').hidden = false; $('no').textContent = r?.status === 403 ? 'That key is not right.' : r?.status === 404 ? 'No key has been set up on the server yet.' : r?.status === 429 ? 'Too many tries. Wait a minute.' : 'The totals did not load. Check your connection and try again.'; return; } rows = await r.json(); try { localStorage.totals = key; } catch {} $('ask').hidden = true; $('all').hidden = $('seg').hidden = false; draw(); }
+$('ask').onsubmit = e => { e.preventDefault(); load($('key').value.trim()); }; $('seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; span = +b.dataset.d; for (const q of $('seg').children) q.classList.toggle('on', q === b); draw(); };
+let kept = ''; try { kept = localStorage.totals || ''; } catch {} if (kept) load(kept); else $('ask').hidden = false;
+</script>
+</body>
+</html>
