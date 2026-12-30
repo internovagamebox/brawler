@@ -1,6 +1,6 @@
 // Keeps the 3D picture alive. A phone short of graphics memory can take it away at any moment, or refuse to give it at all; without this the game carries on over a plain blue page.
 // In order: ask again · wait for the phone to give it back · open the page afresh with a lighter picture, and go back to the same fight · say plainly what to do.
-import * as THREE from 'three'; import { SAFE, step, fault } from './recorder.js';
+import * as THREE from 'three'; import { SAFE, trial, step, fault } from './recorder.js';
 const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), LOOK = 'brawler-look', TRIES = 'brawler-tries', BACK = 'brawler-back';
 const get = (box, k) => { try { return JSON.parse(box()[k]); } catch { return null; } }, put = (box, k, v) => { try { box()[k] = JSON.stringify(v); } catch {} }, here = () => sessionStorage, phone = () => localStorage;
 export const WAIT = 2500, AGAIN = 2, SPELL = 180e3; // [TEST] how long the phone gets to give the picture back; fresh starts in one spell; the length of a spell (ms)
@@ -16,7 +16,7 @@ export async function picture(canvas) {
   hello();
   for (const [ms, o] of [[0, { antialias: true, powerPreference: 'high-performance' }], [500, { antialias: true }], [1200, { antialias: true }], [1500, { antialias: false }], [3000, { antialias: false }], [5000, { antialias: false }]]) {
     if (ms) { await wait(ms); const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; } // a canvas that failed once never works again
-    try { const gl = new THREE.WebGLRenderer({ canvas, ...o, ...(SAFE ? { antialias: false } : {}) }); if (!gl.getContext().isContextLost()) { step('3D ' + ms); return gl; } step('lost at once ' + ms); } catch { step('refused ' + ms); }
+    try { const gl = new THREE.WebGLRenderer({ canvas, ...o, ...(SAFE > 1 ? { antialias: false } : {}) }); if (!gl.getContext().isContextLost()) { step('3D ' + ms); return gl; } step('lost at once ' + ms); } catch { step('refused ' + ms); }
   }
   const t = $('loadT'), b = document.createElement('button'), bar = $('loadB'); if (bar) bar.hidden = true; const j = jammed(); fault('start: ' + (j ? 'all 3D refused' : 'small 3D allowed'), false); t.style.maxWidth = '340px'; t.textContent = advice(j); b.className = 'go'; b.textContent = 'Try again'; b.style.cssText = 'display:block;margin:16px auto 0'; b.onclick = () => location.reload(); t.append(b, tale('start, ' + (j ? 'all 3D refused' : 'small 3D allowed'))); window.stuck = true; return new Promise(() => {});
 }
@@ -28,11 +28,11 @@ export function guard(gl, where, now = () => gl.getContext().isContextLost()) {
   let timer = 0, given = false, stuckNow = false; const box = $('noPic'), say = (t, b) => { box.hidden = false; $('noPicT').textContent = t; $('noPicB').hidden = !b; box.querySelector('small')?.remove(); if (b) box.append(tale('fight, ' + (stuckNow ? 'all 3D refused' : 'small 3D allowed') + `, ${gl.info.memory.textures} pictures, ${gl.info.programs?.length} painters`)); };
   const fresh = () => { const code = where(); if (code) put(here, BACK, { code, at: Date.now() }); handBack(); location.reload(); }; $('noPicB').onclick = fresh;
   const late = () => {
-    timer = 0; if (!now()) return void (box.hidden = true); if (document.hidden) return; const t = (get(here, TRIES) || []).filter(x => Date.now() - x < SPELL);
+    if (trial) return; timer = 0; if (!now()) return void (box.hidden = true); if (document.hidden) return; const t = (get(here, TRIES) || []).filter(x => Date.now() - x < SPELL);
     if (t.length >= AGAIN) { stuckNow = jammed(); return say(advice(stuckNow), true); }
     const s = get(phone, LOOK); put(phone, LOOK, { i: Math.min(6, Math.max(2, (s?.i || 0) + 2)), at: Date.now() }); put(here, TRIES, [...t, Date.now()]); fresh();
   };
-  const check = () => { if (left || given || document.hidden) return; if (now()) { if (!timer && $('noPicB').hidden) { say('Getting the picture back', false); timer = setTimeout(late, WAIT); } } else if (!box.hidden) { clearTimeout(timer); timer = 0; box.hidden = true; $('noPicB').hidden = true; } };
+  const check = () => { if (left || given || document.hidden) return; if (now()) { if (!timer && $('noPicB').hidden) { if (!trial) say('Getting the picture back', false); timer = setTimeout(late, WAIT); } } else if (!box.hidden) { clearTimeout(timer); timer = 0; box.hidden = true; $('noPicB').hidden = true; } };
   gl.domElement.addEventListener('webglcontextlost', () => { if (!given && !left) { fault('3D lost'); const w = get(phone, 'brawler-lost') || { n: 0, after: Math.round((Date.now() - T0) / 1e3), look, at: new Date().toISOString().slice(8, 16), where: where() ? 'a fight' : document.getElementById('menu').hidden ? 'the game' : 'the menu' }; w.n++; put(phone, 'brawler-lost', w); } setTimeout(check); }); gl.domElement.addEventListener('webglcontextrestored', () => setTimeout(check)); setInterval(check, 1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; hello(); if (given) { given = false; gl.forceContextRestore(); } check(); });
   if (room) room.onmessage = () => { if (document.hidden && !given && !now()) { given = true; gl.forceContextLoss(); } }; // the game was opened in another tab: that one needs the memory

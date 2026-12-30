@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { HUNT, LANDS, SETS } from './treasures.js'; let wearPrize = null, Trophies = null, tip = null, room3 = null; /* the prizes, the trophy room and the Hint button: fetched only when needed */ import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { count } from './count.js'; import { SAFE, step } from './recorder.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
+import { count } from './count.js'; import { SAFE, step, trial as phoneCheck } from './recorder.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, homeOf, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { NAME as NICK, why, cleanName } from './names.js'; import { Quality } from './quality.js'; import { picture, guard, wasIn, letGo, note } from './picture.js'; import { LITE } from './spare.js';
@@ -60,7 +60,7 @@ function suggested() { try { const z = Intl.DateTimeFormat().resolvedOptions().t
 /* ---------- scene ---------- */
 const gl = await picture($('gl'));
 let ratio = 1, nearBy = 6.5, resizeNext = false; const gfx = new Quality(gl, q => { ratio = min(devicePixelRatio || 1, q.ratio); nearBy = q.near; AIR.rich.value = q.rich; setShadow(q.shadow); resizeNext = true; }, window.LOOK || (SAFE ? 'Low' : '')); step('chip ' + gfx.ms.toFixed(1) + ' level ' + gfx.i); if (SAFE) { gfx.i = 6; gfx.fixed = true; } setArt(gfx.art); LITE.on = gfx.i > 1; note(gfx.label);
-gl.shadowMap.enabled = !SAFE; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+gl.shadowMap.enabled = SAFE < 3; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 420);
 buildStage(scene, HOSTS, flagTex); const fx = new FX(scene, calm), trap = new Traps(scene, fx, calm); let placeNow = 'day', tower = null, spire = null, perils = null; const SHOWS = { brazil: { home: 'br', load: () => Promise.all([import('./carnival.js'), import('./brazil.js')]) }, nigeria: { home: 'ng', load: () => Promise.all([import('./party.js'), import('./nigeria.js')]) }, mexico: { home: 'mx', load: () => Promise.all([import('./fiesta.js'), import('./mexico.js')]) }, egypt: { home: 'eg', load: () => Promise.all([import('./dunes.js'), import('./egypt.js')]) }, japan: { home: 'jp', wear: 'gi', load: () => Promise.all([import('./neon.js').then(async D => (await D.ready, D)), import('./japan.js')]) }, england: { home: 'en', wear: 'guard', load: () => Promise.all([import('./bigben.js'), import('./england.js')]) }, iceland: { home: 'is', wear: 'wool', load: () => Promise.all([import('./aurora.js'), import('./iceland.js')]) }, usa: { home: 'us', wear: 'flight', load: () => Promise.all([import('./launch.js'), import('./usa.js')]) } }, shows = {}, MOD = {}; // each arena's drawing and rules
 for (const k in SHOWS) pack(k, 40, () => SHOWS[k].load().then(([D, R]) => { SHOWS[k].Draw = D.Carnival || D.Party || D.Fiesta || D.Dunes || D.Neon || D.BigBen || D.Aurora || D.Launch; SHOWS[k].R = R; arrive(k, R); })); pack('tower', 20, () => Promise.all([import('./tower.js'), import('./perils.js')]).then(([a, b]) => Object.assign(MOD, a, b)));
@@ -146,7 +146,7 @@ const faceShots = {};
 const stamp = (x, look, flag, to, close, sx, sy, s) => { const c = portrait(look, flag); if (c.width === 192) x.drawImage(c, sx, sy, s, s, ...to); else { const q = close ? c.width * .8 : c.width; x.drawImage(c, (c.width - q) / 2, (c.width - q) * .72, q, q, ...to); } }; // `close` crops tighter, for the smallest badges
 function portrait(look, flag, bust, fit) { // `bust`: larger, from the waist up, always the real model
   const drawn = !bust && drawnFace(look, FLAGS[flag][1], FLAGS[flag][2]); if (drawn) return drawn;
-  const key = look + flag; if (!bust && faceShots[key]) return faceShots[key]; const N = bust ? 512 : 192, rt = new THREE.WebGLRenderTarget(N, N, { samples: SAFE ? 0 : 4 }), s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, 1, .1, 20), [, c1, c2] = FLAGS[flag], r = new Rig(look, c1, c2, flagImg[flag], { fit: fit !== undefined ? fit : made(look) && !hasFit('starter', look) ? career.dress(look).fit : '' }), px = new Uint8Array(N * N * 4), cv = document.createElement('canvas'), x = cv.getContext('2d'), old = gl.getClearAlpha();
+  const key = look + flag; if (!bust && faceShots[key]) return faceShots[key]; const N = bust ? 512 : 192, rt = new THREE.WebGLRenderTarget(N, N, { samples: SAFE > 1 ? 0 : 4 }), s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, 1, .1, 20), [, c1, c2] = FLAGS[flag], r = new Rig(look, c1, c2, flagImg[flag], { fit: fit !== undefined ? fit : made(look) && !hasFit('starter', look) ? career.dress(look).fit : '' }), px = new Uint8Array(N * N * 4), cv = document.createElement('canvas'), x = cv.getContext('2d'), old = gl.getClearAlpha();
   s.add(r.root); for (let i = bust ? 60 : 1; i--;) r.update({ st: 'free', weapon: 'none', vx: 0, vy: 0, vz: 0, grounded: true, id: 0, t: 0, stun: 0, inv: 0 }, 1 / 60, { rules: rigRules, clock: 1, x: 0, y: 0, z: 0, yaw: .55, calm: true }); r.mat.uniforms.faceAt.value.set(1, 1); const z = sizeOf(look); if (z !== 1) { c.position.set(0, 1.98 * z, 3.4); c.lookAt(0, 1.86 * z, 0); } else c.position.set(0, 2.0, made(look) ? 2.5 : look === 'tarn' ? 3.1 : 2.75); if (z === 1) c.lookAt(look === 'tarn' ? .02 : 0, made(look) ? 1.74 : look === 'tarn' ? 1.96 : 1.88, 0); if (bust) { c.position.set(0, 1.62, 3.1); c.lookAt(0, 1.52, 0); } gl.setRenderTarget(rt); gl.setClearAlpha(0); gl.clear(); gl.render(s, c); gl.readRenderTargetPixels(rt, 0, 0, N, N, px); gl.setRenderTarget(null); gl.setClearAlpha(old);
   cv.width = cv.height = N; const im = x.createImageData(N, N); for (let i = 0; i < N; i++) im.data.set(px.subarray((N - 1 - i) * N * 4, (N - i) * N * 4), i * N * 4); x.putImageData(im, 0, 0); rt.dispose(); r.dispose(); return bust ? cv : faceShots[key] = cv;
 }
@@ -492,6 +492,7 @@ function hold(packs, say, then) {
 }
 /* What to fetch while they look around: the rivals, then the next World Tour arena, then the battle music. */
 function lookAhead() {
+  if (SAFE > 3) return;
   const t = career.wallet.tour, n = t ? min(7, t.at + (mode === 'play' ? 1 : 0)) : 0; soon(RIVALS, 'powers', placePack(STOPS[n].place), bossPack(n)); if (sfx.ready()) music.ahead('battle');
 }
 /* ---------- arenas ---------- */
@@ -1023,7 +1024,7 @@ let last = 0, frames = 0, fpsT = 0, beats = 0;
 export function frame(dt) {
   if (resizeNext) { resizeNext = false; resizeGL(); } // a new size wipes the picture, so it is always set just before drawing
   clock += dt; const ours = mode === 'play' && !falling.on, inp = ours ? readInput(dt) : { x: 0, y: 0 }; go = ours ? course(dt, inp) : STAY;
-  if (!crowded && (mode === 'menu' || mode === 'lobby') && have(RIVALS)) setup(true);
+  if (!crowded && SAFE < 4 && (mode === 'menu' || mode === 'lobby') && have(RIVALS)) setup(true);
   if (!paused()) { if (!net) lobbyTick(dt); drawLine(); if (mode === 'lobby') { drawLobby(); if (!net && !room.queue && room.phase !== 'gathering' && $('hold').hidden) drop(); } if (!$('rooms').hidden && (listT -= dt) < 0) { listT = .3; drawRooms(); } if (nextT > 0 && mode === 'end') { nextT -= dt; $('again').textContent = (room?.custom ? 'Back to room ' : 'Next arena in ') + max(0, floor(nextT)); if (nextT <= 0) goNext(); } const outNow = room && mode === 'play' && !world.over && world.f[0].st === 'dead' && !world.f[0].lives; $('leaveNow').hidden = !outNow || !!net && !!room.net; $('watching').hidden = !(outNow && eye); }
   if (!paused()) {
     acc = min(acc + dt, .1);
@@ -1041,7 +1042,7 @@ export function frame(dt) {
 }
 function loop(t) {
   if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); frame(dt);
-  frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
+  frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
 }
 const resizeGL = () => { gl.setPixelRatio(ratio); gl.setSize(W, H, false); };
 
@@ -1136,6 +1137,7 @@ account = new Account({ idle: () => mode === 'menu' && $('atlas').hidden, grab: 
   wipe: () => { try { localStorage.removeItem('brawler-wallet'); localStorage.setItem(KEY, JSON.stringify({ t: T, p: { sound: pick.sound, music: pick.music, fps: pick.fps, learned: pick.learned, offered: pick.offered } })); } catch {} } });
 career.wallet.changed = () => account.changed(); career.account = account;
 guard(gl, () => ONLINE && mode !== 'menu' && !career.trip ? room?.code || stay : ''); { const c = ONLINE && wasIn(); if (c) setTimeout(() => join(c)); } // after a fresh start: straight back to the same fight
+if (phoneCheck) import('./check.js').then(m => m.check({ canvas: gl.domElement, playing: () => mode === 'play', fight: () => { career.openMap(); career.go(0); } }));
 step('ready'); markHero(); window.ready = true; count('open'); $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
 if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { account, get star() { return star; }, have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, goOnline, get net() { return net; }, get queue() { return queue; }, seatKey, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });

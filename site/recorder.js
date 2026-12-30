@@ -1,14 +1,21 @@
 // When the game breaks on a phone we cannot hold in our hands, it says what it was doing. Nothing about who: no name, no id, no address (site/privacy.html, "If the game breaks").
 // The last steps are kept on the phone; a fault sends them once. After a fault the game also starts more carefully next time (SAFE), so it can find a way to run on that phone by itself.
-const at = globalThis.document?.documentElement.dataset.count ? '/fault' : '', KEY = 'brawler-steps', CARE = 'brawler-safe', T0 = Date.now(), DAY = 864e5;
+const at = globalThis.document?.documentElement.dataset.count ? '/fault' : '', KEY = 'brawler-steps', CARE = 'brawler-care', T0 = Date.now(), DAY = 864e5;
 const get = k => { try { return JSON.parse(localStorage[k]); } catch { return null; } }, put = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
 const steps = []; let last = '', sent = 0;
-/* 0: as usual. 1: no smoothing, no shadows, small picture. 2: no painted distance either. */
-const care = get(CARE); export const SAFE = care && Date.now() - care.at < 7 * DAY ? Math.min(2, care.n) : 0;
+/* What is left out, each on top of the one before. 0: nothing. 1: the finish, and a small picture. 2: smoothing. 3: shadows. 4: the crowd behind the menu, and fetching ahead. 5: the painted distance. */
+export const CUTS = ['as usual', 'small picture', 'no smoothing', 'no shadows', 'no crowd', 'no painted distance'], MOST = 5;
+/* The phone check [Dec 30, 2026], at /#check: starts with everything left out and puts one thing back at a time, a menu and a fight each, until the picture breaks or all is back. The phone then keeps the best that worked. */
+const CHECK = 'brawler-check'; export const checking = () => globalThis.location?.hash === '#check'; let run = checking() ? get(CHECK) : null; if (checking() && !(run && Date.now() - run.at < 9e4)) run = { n: MOST, was: 'new' };
+if (run) { if (run.was === 'going') { run.broke = run.n; run.was = 'done'; put(CARE, { n: Math.min(MOST, run.n + 1), at: Date.now() }); } else if (run.was !== 'done') run.was = 'going'; put(CHECK, { ...run, at: Date.now() }); } // still going when the page opens again: the phone closed it
+export const trial = run; const care = get(CARE); export const SAFE = run && run.was === 'going' ? run.n : care && Date.now() - care.at < 7 * DAY ? Math.min(MOST, care.n) : 0;
+export function passed() { post(`check ${SAFE} ${CUTS[SAFE]}: fine | ${phone()} | ${steps.join(', ')}`); const n = SAFE - 1; put(CARE, { n: SAFE, at: Date.now() }); put(CHECK, n < 0 ? { n: 0, was: 'done', at: Date.now() } : { n, was: 'next', at: Date.now() }); put(KEY, { at: Date.now(), open: false }); location.reload(); }
+export const checkOver = () => { try { delete localStorage[CHECK]; } catch {} };
+export const beat = () => { if (run?.was === 'going') put(CHECK, { ...run, at: Date.now() }); };
 const phone = () => { const u = navigator.userAgent, os = u.match(/OS (\d+[\d_]*) like/) || u.match(/Android ([\d.]+)/), v = u.match(/Version\/([\d.]+)/); return `${/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'computer'} ${(os?.[1] || '').replace(/_/g, '.')} ${/CriOS/.test(u) ? 'Chrome' : /FxiOS/.test(u) ? 'Firefox' : /Chrome/.test(u) ? 'Chromium' : 'Safari'} ${v?.[1] || ''} ${screen.width}x${screen.height}@${devicePixelRatio}`; };
 const post = t => { if (at && sent++ < 4) try { fetch(at, { method: 'POST', body: t.slice(0, 1400), keepalive: true }).catch(() => {}); } catch {} };
-export function step(w) { if (w === last) return; last = w; steps.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + w); if (steps.length > 34) steps.splice(6, 1); put(KEY, { at: Date.now(), safe: SAFE, steps, open: !document.hidden }); }
-export function fault(why, careful = true) { step(why); if (careful) put(CARE, { n: Math.min(2, SAFE + 1), at: Date.now() }); put(KEY, { at: Date.now(), open: false }); post(`${why} | ${phone()} | care ${SAFE} | ${steps.join(', ')}`); }
+export function step(w) { if (w === last) return; last = w; steps.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + w); if (steps.length > 34) { const i = steps.findIndex(s => / g[eo]t /.test(s)); steps.splice(i < 0 ? 6 : i, 1); } put(KEY, { at: Date.now(), safe: SAFE, steps, open: !document.hidden }); }
+export function fault(why, careful = true) { step(why); if (run?.was === 'going') { run.was = 'done'; run.broke = SAFE; put(CHECK, { ...run, at: Date.now() }); put(CARE, { n: Math.min(MOST, SAFE + 1), at: Date.now() }); why = `check ${SAFE} ${CUTS[SAFE]}: ${why}`; } else if (careful) put(CARE, { n: SAFE < 3 ? 3 : MOST, at: Date.now() }); put(KEY, { at: Date.now(), open: false }); post(`${why} | ${phone()} | care ${SAFE} | ${steps.join(', ')}`); }
 /* The page stopped without a goodbye: the phone closed it. */
-if (at) { const p = get(KEY); if (p?.open && Date.now() - p.at < 6e5 && p.steps) { post(`closed by the phone | ${phone()} | care ${p.safe} | ${p.steps.join(', ')}`); put(CARE, { n: Math.min(2, (p.safe || 0) + 1), at: Date.now() }); }
+if (at) { const p = get(KEY); if (p?.open && Date.now() - p.at < 6e5 && p.steps) { post(`closed by the phone | ${phone()} | care ${p.safe} | ${p.steps.join(', ')}`); if (!run) put(CARE, { n: (p.safe || 0) < 3 ? 3 : MOST, at: Date.now() }); }
   const bye = open => { const s = get(KEY); if (s?.steps) put(KEY, { ...s, open, at: Date.now() }); }; addEventListener('pagehide', () => bye(false)); document.addEventListener('visibilitychange', () => bye(!document.hidden)); step('page'); }
