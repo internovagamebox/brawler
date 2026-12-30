@@ -1,7 +1,7 @@
 // Animation: poses are targets for the hips, spine, hands, feet and weapon; elbows and knees are solved each frame.
 // Attacks run on the fight rules' own clock (wind-up, strike, recovery), so what you see is when it hits.
 import * as THREE from 'three';
-import { FIRE, kin, sizeOf, makeHero, weaponMesh, TIP, hasFit, clothMat, flagCloth } from './heroes.js';
+import { FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth } from './heroes.js';
 
 const { floor, sin, cos, min, max, abs, PI, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -335,10 +335,20 @@ const DOWN = new THREE.Vector3(0, 0, -1);
 /* The flame under each of Severin's boots: white inside, blue outside, two plain cones. */
 let JET_G = null, JET_M = null; const JETS = new Set(['mKick', 'mPierce', 'mJet', 'mNova', 'mSky', 'mStar', 'fFly']);
 function jetShape() { const p = [], c = [], N = 8; for (const [r, l, a, b] of [[.044, .50, [.30, .62, 1], [.36, .85, 1]], [.026, .28, [1, 1, 1], [.75, .95, 1]]]) for (let i = 0; i < N; i++) { const t = i / N * 2 * PI, u = (i + 1) / N * 2 * PI; p.push(cos(t) * r, 0, sin(t) * r, cos(u) * r, 0, sin(u) * r, 0, -l, 0); c.push(...b, ...b, ...a); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; }
+/* How far each outfit's back sticks out, measured once on its own shape, so that a strap, a collar or a backpack never pokes through the cape. back(x, y, hang): with hang, never closer in than anything higher up. */
+const BACKS = new WeakMap(), BX = 9, BY = 19, BW = .07, BH = .045, BTOP = .30;
+function backOf(g, chest) {
+  let r = BACKS.get(g); if (r) return r; const a = new Float32Array(BX * BY).fill(-.06), p = g.attributes.position, idx = (x, y) => y * BX + x;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) - chest.x, y = p.getY(i) - chest.y, z = p.getZ(i) - chest.z, cx = Math.round(x / BW) + 4, cy = Math.round((BTOP - y) / BH); if (cx >= 0 && cx < BX && cy >= 0 && cy < BY && z > -.30) a[idx(cx, cy)] = min(a[idx(cx, cy)], z); }
+  const wide = a.slice(); for (let y = 0; y < BY; y++) for (let x = 0; x < BX; x++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (x + i >= 0 && x + i < BX && y + j >= 0 && y + j < BY) wide[idx(x, y)] = min(wide[idx(x, y)], a[idx(x + i, y + j)]);
+  const hung = wide.slice(); for (let y = 1; y < BY; y++) for (let x = 0; x < BX; x++) hung[idx(x, y)] = min(hung[idx(x, y)], hung[idx(x, y - 1)]);
+  r = (x, y, hang) => { const u = clamp(x / BW + 4, 0, BX - 1.001), v = clamp((BTOP - y) / BH, 0, BY - 1.001), i = u | 0, j = v | 0, s = hang ? hung : wide, f = u - i, h = v - j; return lerp(lerp(s[idx(i, j)], s[idx(i + 1, j)], f), lerp(s[idx(i, j + 1)], s[idx(i + 1, j + 1)], f), h); };
+  BACKS.set(g, r); return r;
+}
 const PLACE = THREE.Object3D.prototype.updateMatrixWorld;
 export class Rig {
   constructor(look, c1, c2, flagTex, { cape = false, fit = '' } = {}) { // everyone has a small flag on the arm; the cape and other outfits come from the shop
-    const h = makeHero(look, c1, c2, hasFit(fit, look) ? fit : '', flagTex); this.caped = cape; Object.assign(this, h); this.size = sizeOf(look); this.sc = SCALE * this.size; this.root.scale.setScalar(this.sc); this.c1 = c1; this.c2 = c2; this.look = kin(look); this.build = BUILD[look] || null; this.plain = false; // plain: online, where a boss is a look and fights like everyone else
+    if (hasFit(fit, look) && WEAR[fit]) [c1, c2] = WEAR[fit]; const h = makeHero(look, c1, c2, hasFit(fit, look) ? fit : '', flagTex); this.caped = cape; Object.assign(this, h); this.pack = this.fit === 'titan' ? .11 : 0; /* a backpack pushes the flag out */  this.size = sizeOf(look); this.sc = SCALE * this.size; this.root.scale.setScalar(this.sc); this.c1 = c1; this.c2 = c2; this.look = kin(look); this.build = BUILD[look] || null; this.plain = false; // plain: online, where a boss is a look and fights like everyone else
     if (look === 'orbit') this.jets = ['shL', 'shR'].map(n => { const m = new THREE.Mesh(JET_G ||= jetShape(), JET_M ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); m.position.set(n === 'shL' ? .014 : -.014, -.405, -.132); m.renderOrder = 3; h.bones[n].add(m); m.visible = false; return m; });
     this.rock = [0, 0]; this.slip = [0, 0]; this.rockTo = null; this.q = {}; this.p = {}; this.par = {}; for (const n in this.bones) { this.q[n] = new THREE.Quaternion(); this.p[n] = new THREE.Vector3(); const b = this.bones[n].parent; this.par[n] = b.isBone ? b.name : null; }
     this.len = (a, b) => this.rest[a].distanceTo(this.rest[b]); this.arm = {}; for (const s of 'LR') this.arm[s] = { u: this.len('ua' + s, 'fa' + s), f: this.len('fa' + s, 'ha' + s) + .075, t: this.len('th' + s, 'sh' + s), c: this.len('sh' + s, 'ft' + s), d: V1.subVectors(this.rest['fa' + s], this.rest['ua' + s]).normalize().clone(), td: V1.subVectors(this.rest['sh' + s], this.rest['th' + s]).normalize().clone(), sd: V1.subVectors(this.rest['ft' + s], this.rest['sh' + s]).normalize().clone() };
@@ -347,8 +357,8 @@ export class Rig {
     this.sim = h.chains.map(ns => ({ ns, soft: /^br/.test(ns[0]) ? look === 'orbit' ? .13 : .05 : /^ct|^st|^sa|^hb|^kb/.test(ns[0]) ? .10 : /^lo/.test(ns[0]) ? .16 : .035, legs: /^ct|^st|^sa|^sc|^kb/.test(ns[0]), cape: look === 'freya' && /^s[ct]/.test(ns[0]), pts: ns.map(n => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: 0 })), fresh: 1 })); for (const c of this.sim) c.ns.forEach((n, i) => { if (i) c.pts[i].l = this.len(c.ns[i - 1], n); });
     this.makeCape(flagTex); this.root.updateMatrixWorld = f => { if (!this.root.visible) return; if (this.placed) { this.placed = false; return; } PLACE.call(this.root, f); }; // its bones were just placed: not worked out twice for one picture, nor while it can't be seen
   }
-  makeCape(tex) { // the flag, worn as a short cape: a small cloth of 5 by 5 points
-    const n = this.cw = 5, m = this.ch = 5, g = new THREE.PlaneGeometry(1, 1, n - 1, m - 1); this.cape = Array.from({ length: n * m }, (_, i) => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.capeFresh = 1;
+  makeCape(tex) { // the flag, worn as a short cape: a small cloth of 5 by 7 points, from the shoulders to the seat
+    const n = this.cw = 5, m = this.ch = 7, g = new THREE.PlaneGeometry(1, 1, n - 1, m - 1); this.cape = Array.from({ length: n * m }, (_, i) => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.capeFresh = 1;
     this.capeMesh = new THREE.Mesh(g, clothMat(flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
     this.capeMesh.matrixAutoUpdate = false; this.capeMesh.frustumCulled = false;
   }
@@ -490,11 +500,13 @@ export class Rig {
       c.fresh = 0;
       for (let i = 0; i < c.ns.length; i++) { const n = c.ns[i], nx = c.ns[i + 1]; if (nx) { const r = V1.subVectors(this.rest[nx], this.rest[n]).normalize().clone(), d = V2.subVectors(c.pts[i + 1].p, c.pts[i].p).applyQuaternion(Q2.copy(bq).invert()).normalize().clone(); const cur = r.clone().applyQuaternion(anchorQ); this.q[n].setFromUnitVectors(cur, d).multiply(anchorQ); } else this.q[n].copy(this.q[c.ns[i - 1]]); this.setQ(n); this.p[n].copy(c.pts[i].p).applyMatrix4(inv); }
     }
-    if (!this.caped) return; const W = this.cw, Hh = this.ch, w0 = .36, w1 = .47, L = .40; const at = (x, y, o) => { const k = y / (Hh - 1), u = x / (W - 1) - .5; return o.set(u * lerp(w0, w1, k), .215 - k * L - abs(u) * .05 * (1 - k), -.125 - .03 * k + (1 - k) * abs(u) * .10).applyQuaternion(this.q.chest).add(this.p.chest).applyMatrix4(m); };
-    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const a = this.cape[y * W + x]; at(x, y, V4); if (!y || this.capeFresh || a.p.distanceToSquared(V4) > 4) { a.p.copy(V4); a.o.copy(V4); continue; } V1.subVectors(a.p, a.o).multiplyScalar(.92); a.o.copy(a.p); a.p.add(V1); a.p.y += g; a.p.z += wind * sin(clock * 6 + x * .9 + y) * .0009; a.p.x += wind * cos(clock * 5 + y * 1.1) * .0007; a.p.lerp(V4, 1 - .965 ** (dt * 60)); } this.capeFresh = 0;
+    if (!this.caped) return; const W = this.cw, Hh = this.ch, w0 = .40, w1 = .56, L = .56, back = this.backs ||= backOf(this.mesh.geometry, this.rest.chest);
+    const at = (x, y, o) => { const k = y / (Hh - 1), u = x / (W - 1) - .5, X = u * lerp(w0, w1, k), Y0 = .225 - k * L - abs(u) * .06 * (1 - k); return o.set(X, Y0, back(X, Y0, true) - .012 - .035 * k).applyQuaternion(this.q.chest).add(this.p.chest).applyMatrix4(m); };
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const a = this.cape[y * W + x]; at(x, y, V4); if (!y || this.capeFresh || a.p.distanceToSquared(V4) > 4) { a.p.copy(V4); a.o.copy(V4); continue; } V1.subVectors(a.p, a.o).multiplyScalar(.92); a.o.copy(a.p); a.p.add(V1); a.p.y += g; a.p.z += wind * sin(clock * 6 + x * .9 + y) * .0009; a.p.x += wind * cos(clock * 5 + y * 1.1) * .0007; a.p.lerp(V4, 1 - .95 ** (dt * 60)); } this.capeFresh = 0;
     const lx = i => lerp(w0, w1, i / (Hh - 1)) / (W - 1) * this.sc, ly = L / (Hh - 1) * this.sc, link = (a, b, l, pin) => { V1.subVectors(b.p, a.p); const d = V1.length() || .001; V1.multiplyScalar((d - l) / d); if (pin) b.p.sub(V1); else { a.p.addScaledVector(V1, .5); b.p.addScaledVector(V1, -.5); } };
-    for (let it = 0; it < 2; it++) for (let y = 1; y < Hh; y++) for (let x = 0; x < W; x++) { link(this.cape[(y - 1) * W + x], this.cape[y * W + x], ly, y === 1); if (x) link(this.cape[y * W + x - 1], this.cape[y * W + x], lx(y)); }
-    const pos = this.capeMesh.geometry.attributes.position; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const a = this.cape[y * W + x]; if (y) { V1.copy(a.p).applyMatrix4(inv).sub(this.p.chest).applyQuaternion(Q1.copy(this.q.chest).invert()); if (V1.z > -.13) { V1.z = -.13; a.p.copy(V1).applyQuaternion(this.q.chest).add(this.p.chest).applyMatrix4(m); } } pos.setXYZ(y * W + (W - 1 - x), a.p.x, a.p.y, a.p.z); } pos.needsUpdate = true; this.capeMesh.geometry.computeVertexNormals();
+    const chest = Q2.copy(this.q.chest).invert(), clear = a => { hit(a.p, true); V1.copy(a.p).applyMatrix4(inv).sub(this.p.chest).applyQuaternion(chest); const lim = back(V1.x, V1.y, false) - .012; if (V1.z > lim) { V1.z = lim; a.p.copy(V1).applyQuaternion(this.q.chest).add(this.p.chest).applyMatrix4(m); } };
+    for (let it = 0; it < 3; it++) for (let y = 1; y < Hh; y++) for (let x = 0; x < W; x++) { link(this.cape[(y - 1) * W + x], this.cape[y * W + x], ly, y === 1); if (x) link(this.cape[y * W + x - 1], this.cape[y * W + x], lx(y)); if (it) clear(this.cape[y * W + x]); }
+    const pos = this.capeMesh.geometry.attributes.position; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const a = this.cape[y * W + x]; pos.setXYZ(y * W + (W - 1 - x), a.p.x, a.p.y, a.p.z); } pos.needsUpdate = true; this.capeMesh.geometry.computeVertexNormals();
   }
   /* full update: x y z are where to draw, yaw which way to face */
   /* The ten-hit Limit Break: a pose for every hit, wound up and struck so that it arrives as the hit counts. */

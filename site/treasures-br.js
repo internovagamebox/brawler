@@ -35,7 +35,7 @@ export function plumeParts() {
 }
 /* Worn on the back, folded; it sweeps open while you glide. */
 export function wearPlume(rig, mesh, mat) {
-  const m = new THREE.Mesh(mesh, mat); m.position.set(0, .1, rig.caped ? -.31 : -.25); m.rotation.y = PI; m.castShadow = true; rig.bones.chest.add(m); let k = 0;
+  const m = new THREE.Mesh(mesh, mat); m.position.set(0, .1, (rig.caped ? -.31 : -.25) - rig.pack); m.rotation.y = PI; m.castShadow = true; rig.bones.chest.add(m); let k = 0;
   rig.brolly = { mat, tick(up, dt, clock, calm) { k += ((up ? 1 : 0) - k) * min(1, dt * 11); m.scale.set(.2 + .72 * k, .6 + .32 * k, 1); m.rotation.z = 2.55 * (1 - k) + (calm ? 0 : k * .06 * sin(clock * 6)); m.rotation.x = calm ? 0 : k * .08 * sin(clock * 4.3); } };
 }
 /* ---------- the stall: three lamps over a shut door blink four beats, and three drums in the floor answer them ---------- */

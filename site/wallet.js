@@ -20,6 +20,7 @@ export const ITEMS = { // [TEST] prices are first guesses
   silk: { name: 'Silk Storm', fit: 1, price: 600, about: 'Wide sleeves and a big sash.' },
   iron: { name: 'Iron Fang', fit: 1, price: 600, about: 'Plate armour with spiked shoulders.' },
   ring: { name: 'Ring Champ', fit: 1, price: 600, about: 'A ring jacket and the title belt.' },
+  titan: { name: 'Titan Unit', fit: 1, price: 600, about: 'Heavy space armour, sealed from helmet to boots.' },
 };
 const KEY = 'brawler-wallet', KINDS = ['won', 'bought', 'test'];
 export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }, deal(d) { try { if (d) localStorage.setItem('brawler-pass', JSON.stringify(d)); return JSON.parse(localStorage.getItem('brawler-pass')); } catch { return d || null; } } };

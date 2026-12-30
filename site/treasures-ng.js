@@ -3,28 +3,6 @@ import * as THREE from 'three';
 import { merge, toonMat } from './stage.js';
 import { GOLD, ball, box, cyl } from './carnival.js';
 const { sin, cos, min, max, abs, exp, PI } = Math, TAU = PI * 2, NEON = ['#ff5c8a', '#ffd23a', '#28d6c8', '#8f6bff'];
-/* A sheet through points P(i, j), with its own smooth light; pick: which strips to keep, so stripes stay sharp. */
-const sheet = (P, us, vs, pick = () => 1) => { const pos = [], nor = [], N = us.map((_, i) => vs.map((_, j) => { const e = .012, a = P(us[i] + e, vs[j]), b = P(us[i] - e, vs[j]), c = P(us[i], vs[j] + e), d = P(us[i], vs[j] - e), n = new THREE.Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]).cross(new THREE.Vector3(c[0] - d[0], c[1] - d[1], c[2] - d[2])); return n.lengthSq() < 1e-14 ? [0, Math.sign(P(us[i], vs[j])[1]) || 1, 0] : n.normalize().toArray(); })), Q = us.map(u => vs.map(v => P(u, v)));
-  for (let i = 0; i < us.length - 1; i++) if (pick(i)) for (let j = 0; j < vs.length - 1; j++) for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]) { pos.push(...Q[a][b]); nor.push(...N[a][b]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; };
-const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), bump = (x, y, X, Y, sx, sy) => exp(-(((x - X) / sx) ** 2) - ((y - Y) / sy) ** 2);
-/* The head: a long oval, drawn in at the jaw, with a face pressed into the front. a: round from the front, b: from the chin up. */
-const skull = (k = 1) => (a, b) => { const cb = cos(b), sb = sin(b), low = max(0, -sb), jaw = 1 - .24 * low ** 1.4; let x = sin(a) * cb * .272 * jaw * k, y = sb * .37 * k + .04, z = cos(a) * cb * (cos(a) > 0 ? .3 : .33) * k + .02 * low; if (cos(a) > 0 && k === 1) { const f = cos(a) ** .6;
-  z += f * (.085 * exp(-((x / .036) ** 2)) * (y > -.035 ? exp(-(((y + .02) / .13) ** 2)) : exp(-(((y + .035) / .028) ** 2))) + .02 * (bump(x, y, .045, -.03, .025, .025) + bump(x, y, -.045, -.03, .025, .025)) - .034 * (bump(x, y, .112, .085, .062, .042) + bump(x, y, -.112, .085, .062, .042)) + .014 * (bump(x, y, .13, -.02, .06, .06) + bump(x, y, -.13, -.02, .06, .06)) + .026 * bump(x, y, 0, -.125, .085, .045) + .03 * bump(x, y, 0, -.255, .07, .05) + .012 * exp(-(((y - .16) / .03) ** 2)) * exp(-((x / .19) ** 4))); } return [x, y, z]; };
-export function ifeParts() {
-  const M = '#80663c', L = '#3f3019', C = '#7a4a2a', D = '#4c2c1a', B = '#c08f48', S = skull(), o = [], top = a => .62 - .55 * (1 - cos(a)) * .5 - .5 * max(0, -cos(a)); // where the crown begins
-  /* fine lines from brow to chin, all round the face, as on the bronze it is modelled on */
-  const W = 2.05, n = 38, us = [], vs = [...steps(-1.5, -.9, 4), ...steps(-.9, .75, 30).slice(1)]; for (let i = 0; i < n; i++) { const u = -W + 2 * W * i / n, d = 2 * W / n; us.push(u, u + d * .76); } us.push(W); const face = (u, v) => S(u, min(v, top(u) + .06)); o.push([sheet(face, us, vs, i => !(i & 1)), M], [sheet(face, us, vs, i => i & 1), L], [sheet(S, steps(W, TAU - W, 10), steps(-1.4, .5, 10)), M]);
-  /* eyes, lips, nostrils, ears */
-  for (const k of [-1, 1]) { o.push([ball(.05, 2), '#a98a52', [k * .112, .083, .235], [0, k * .32, k * .1], [1.2, .5, .5]], [ball(.02, 1), '#4a2d18', [k * .11, .083, .258], [0, 0, 0], [1, 1, .4]], [new THREE.TorusGeometry(.06, .0095, 5, 16, PI * .94), D, [k * .112, .076, .252], [.1, k * .34, .1 + (k > 0 ? .02 : -.02)], [1.08, .62, 1]], [new THREE.TorusGeometry(.058, .006, 5, 16, PI * .94), D, [k * .112, .09, .25], [.1, k * .34, PI + .1], [1.08, .5, 1]], [ball(.011, 1), D, [k * .026, -.052, .352], [0, 0, 0], [1.2, .7, 1]]);
-    o.push([new THREE.TorusGeometry(.066, .02, 6, 18), M, [k * .278, .05, -.03], [0, k * (PI / 2 - .35), 0], [.72, 1.12, 1]], [ball(.05, 2), L, [k * .27, .045, -.03], [0, 0, 0], [.4, 1, .75]], [ball(.03, 1), M, [k * .278, -.035, -.012], [0, 0, 0], [.7, 1, 1]]); }
-  o.push([ball(.075, 3), '#94683a', [0, -.106, .287], [.3, 0, 0], [1.08, .4, .58]], [ball(.068, 3), '#a87c48', [0, -.154, .283], [-.15, 0, 0], [1.0, .46, .6]], [box(.135, .009, .03), D, [0, -.128, .315]], [ball(.03, 2), '#a07c49', [0, -.022, .358], [0, 0, 0], [1, .85, .8]], [box(.022, .13, .012), '#a07c49', [0, .045, .334], [-.46, 0, 0]]); for (const k of [-1, 1]) o.push([ball(.028, 1), '#94683a', [k * .026, -.094, .315], [0, 0, 0], [1, .6, .6]], [ball(.021, 2), '#80663c', [k * .033, -.03, .328], [0, 0, 0], [1, .8, .9]]);
-  /* the neck, with its soft folds */
-  o.push([new THREE.LatheGeometry([[0, -.6], [.205, -.6], [.2, -.56], [.166, -.5], [.158, -.45], [.164, -.42], [.153, -.4], [.155, -.36], [.161, -.34], [.15, -.31], [.15, -.2]].map(([x, y]) => new THREE.Vector2(x, y)), 28), M, [0, 0, -.045]], [new THREE.TorusGeometry(.19, .018, 6, 30), B, [0, -.575, -.045], [PI / 2, 0, 0]]);
-  /* the beaded crown: a net of ridges, two rows of beads round the edge, and the round crest over the forehead */
-  const K = skull(1.075), cu = steps(-PI, PI, 60), cap = (u, v) => K(u, top(u) + v * (PI / 2 - top(u))); o.push([sheet(cap, cu, steps(0, .985, 12), i => i & 1), C], [sheet(cap, cu, steps(0, .985, 12), i => !(i & 1)), D]); for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, p = K(a, top(a) - .01), q = K(a + TAU / 68, top(a) + .15); o.push([ball(.031, 2), B, p], [ball(.019, 1), '#c5512f', q]); }
-  for (let r = 1; r < 4; r++) for (let i = 0; i < 26; i++) { const a = (i + r / 2) / 26 * TAU; if (cos(a) > .93) continue; o.push([ball(.014, 1), B, K(a, top(a) + .15 + r * .2)]); }
-  const at = [0, .425, .215], tilt = .8; o.push([cyl(.035, .055, .13, 12), C, [0, .37, .18], [tilt * .6, 0, 0]]); for (let i = 0; i < 6; i++) { const r = .15 - i * .025, h = i * .018; o.push([cyl(max(.012, r - .012), r, .024, 26), i & 1 ? D : B, [0, at[1] + cos(tilt) * h, at[2] + sin(tilt) * h], [tilt, 0, 0]]); } return o;
-}
 const between = (a, b, r, n = 5) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), g = cyl(r, r, p.distanceTo(q), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize())); return [g, p.lerp(q, .5).toArray()]; };
 /* A talking drum: an hourglass laced from skin to skin, with a woven strap and its bent beater. */
 export function drumParts() {
@@ -50,7 +28,7 @@ export function clothParts() {
 }
 /* Worn on the back, hanging in folds; both sides spread while you glide. */
 export function wearCloth(rig, geo, mat) {
-  const m = new THREE.Mesh(geo, mat); m.position.set(0, .16, rig.caped ? -.3 : -.235); m.rotation.y = PI; m.castShadow = true; rig.bones.chest.add(m); let k = 0;
+  const m = new THREE.Mesh(geo, mat); m.position.set(0, .16, (rig.caped ? -.3 : -.235) - rig.pack); m.rotation.y = PI; m.castShadow = true; rig.bones.chest.add(m); let k = 0;
   rig.brolly = { mat, tick(up, dt, clock, calm) { k += ((up ? 1 : 0) - k) * min(1, dt * 11); m.scale.set(.17 + .9 * k + (calm ? 0 : k * .06 * sin(clock * 5)), .62 + .36 * k, 1); m.rotation.x = calm ? 0 : (.03 + .07 * k) * sin(clock * 4.1); } };
 }
 /* ---------- the dark speaker: it hums and one light flickers. Hit it until every light is on, and its front swings open ---------- */

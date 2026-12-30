@@ -3,24 +3,23 @@ import { Learn } from './learn.js';
 const { sin, cos, tan, PI, max, min, hypot, random } = Math, OUT = PI / 4, EDGE = 9; // OUT: towards open sky, not the next island
 const INFO = {
   rush: ['Running attack', 'Run, then tap Attack', 'Closes the gap and starts your combo. Miss, and you are open.'],
-  trip: ['Low sweep', 'Pull back from a rival, tap Attack', 'Goes under a block and puts them on their back. A jump beats it.'],
-  spike: ['Downward smash', 'In the air: pull back, tap Attack', 'Drives them straight down. Past the edge, there is no floor.'],
+  trip: ['Low sweep', 'Hold back from a rival, tap Attack', 'Goes under a block and puts them on their back. A jump beats it.'],
+  spike: ['Downward smash', 'Jump, then hold back and press Attack', 'Drives them straight down. Past the edge, there is no floor.'],
   counter: ['Counter', 'Block just before a hit lands, then tap Attack', 'No damage, they stagger, and you hit back.'],
   burst: ['Breakout', 'Block hits until you glow, then tap Attack', 'Sweeps everyone round you, then rises through them.'],
 }, IDS = Object.keys(INFO), WEAPONS = { none: 'Hands', sword: 'Sword', hammer: 'Hammer' };
 const BASE = { x: 0, y: 0, vx: 0, vy: 0, vz: 0, st: 'free', set: '', t: 0, stun: 0, grounded: true, inv: 0, gauge: 0, buf: '', bufT: 0, move: null, spin: 0, juggle: -1, idx: 0, chain: 0, chainT: 0, flyT: 0, air: 0, airDone: 0, glide: 0, glideT: 0, back: 0, ct: 0, full: 0, held: 0, jumps: 1, leap: 1, airDodge: 1, guard: 100, noAtk: 0, tripT: 0, lag: 0, hurtT: 0, lives: 3, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null, juggleT: 0, swapT: 0, wings: 0 };
 /* Puts both fighters on their marks for a move. Distances run along one line, from inside the arena towards the edge. */
 function marks(w, M, id, weapon, watch) {
-  const [a, b, ...more] = w.f, q = id === 'spike' ? OUT : 0, at = d => ({ x: sin(q) * d, z: cos(q) * d }), [p, r] = id === 'rush' ? [-5, watch ? 1.2 : 3.2] : id === 'trip' || id === 'counter' ? [-.75, .75] : id === 'burst' ? [0, 1.45] : [watch ? 6.4 : 6.6, EDGE + 1.7];
+  const [a, b, ...more] = w.f, over = id === 'spike' && watch, q = over ? OUT : 0, at = d => ({ x: sin(q) * d, z: cos(q) * d }), [p, r] = id === 'rush' ? [-5, watch ? 1.2 : 3.2] : id === 'trip' || id === 'counter' ? [-.75, .75] : id === 'burst' ? [0, 1.45] : watch ? [6.4, EDGE + 1.7] : [-.9, .9];
   w.weaponT = w.powerT = 1e9; w.items.length = 0; Object.assign(a, BASE, at(p), { yaw: q, dmg: 0, weapon, uses: 99, bot: null }); Object.assign(b, BASE, at(r), { yaw: q + PI, weapon: 'none', dmg: id === 'spike' ? 70 : 25, bot: null });
   more.forEach((f, i) => id === 'burst' ? Object.assign(f, BASE, { x: i ? 1.75 : -1.75, z: i && watch ? -.5 : .55, yaw: i ? -PI / 2 : PI / 2, weapon: 'none', dmg: 25, bot: null }) : Object.assign(f, BASE, { st: 'dead', lives: 0, x: 0, z: -60, bot: null }));
-  if (id === 'spike') Object.assign(b, { y: watch ? -1.4 : 1.2, vy: watch ? 14 : 8, grounded: false, jumps: 0, leap: 0, airDodge: 0 });
+  if (over) Object.assign(b, { y: -1.4, vy: 14, grounded: false, jumps: 0, leap: 0, airDodge: 0 });
   w.f.forEach((f, i) => { const v = M[i]; v.px = v.x = f.x; v.py = v.y = f.y; v.pz = v.z = f.z; v.hold = 0; v.yaw = f.yaw; }); return q;
 }
-/* In the practice the rival hangs past the edge on a pair of Wings, bobbing within a jump's reach, so there is time to line it up. */
-function hang(b, t) { if (b.st !== 'free') return; const d = EDGE + 1.6; Object.assign(b, { x: sin(OUT) * d, z: cos(OUT) * d, y: 1.35 + sin(t * 2.4) * .35, vx: 0, vy: 0, vz: 0, wings: 1, grounded: false, climbCd: 1 }); }
+/* In the practice the rival stands on the ground, so the smash comes down on them [owner, Dec 30, 2026]. */
 const CSS = `#mv{--end:12px;--arrow:polygon(var(--end) 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,var(--end) 100%,0 50%);--seg:polygon(0 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,0 100%,var(--end) 50%);--white:linear-gradient(#fff,#f7fafc 47%,#e4ebf2 53%,#f4f7fa);--gold:linear-gradient(90deg,#ffc400,#ffdf2b 45%,#ffee7a);position:absolute;left:0;right:0;bottom:0;z-index:4;color:#27313d;background:repeating-conic-gradient(#ffffff4d 0 25%,#c6d6e54d 0 50%) 0 0/110px 110px,#e6eff7f2;padding:14px calc(14px + var(--r)) calc(14px + var(--b)) calc(14px + var(--l));display:grid;gap:10px;touch-action:manipulation}
-.learn:not(.tall) #coach{width:max-content}.tall #coach{gap:8px;padding-left:22px}.tall #coach .what svg{width:32px;height:32px}.tall #coach .st,.tall:is([data-step=spike],[data-step=counter],[data-step=burst]) #coach .what{display:none}.tall #coach .say b{font-size:19px}.tall #coach .say span{font-size:12.5px}.tall #coach .side2 button{width:33px}#mv[hidden],#mvT[hidden]{display:none}#mv>*{width:100%;max-width:620px;margin:0 auto}#mv button{min-height:46px;clip-path:var(--arrow);background:var(--white);color:#27313d;font:700 14px/1.15 Rubik,system-ui,sans-serif;padding:0 15px}#mv button:focus-visible{outline:0;background:#ffe98a}#mv [aria-pressed=true]{background:var(--gold)}
+#mv[hidden],#mvT[hidden]{display:none}#mv>*{width:100%;max-width:620px;margin:0 auto}#mv button{min-height:46px;clip-path:var(--arrow);background:var(--white);color:#27313d;font:700 14px/1.15 Rubik,system-ui,sans-serif;padding:0 15px}#mv button:focus-visible{outline:0;background:#ffe98a}#mv [aria-pressed=true]{background:var(--gold)}
 #mv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;filter:drop-shadow(0 2px 3px #17304a40)}#mv .m button{clip-path:polygon(0 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,0 100%);text-align:left;padding:4px 18px 4px 14px;min-height:48px;font:400 18px/1.05 "Lilita One",Rubik,sans-serif}#mv .m button:last-child{grid-column:span 2}
 #mv p{margin:0;font:500 14px/1.35 Rubik,system-ui,sans-serif;min-height:59px;padding:0 4px}#mv p b{display:block;font-weight:700;margin-bottom:2px}#mv .w{display:grid;grid-template-columns:repeat(4,1fr);filter:drop-shadow(0 2px 3px #17304a40)}#mv .w button{clip-path:var(--seg);margin-right:-5px;padding:0 10px}
 #mv .g{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;filter:drop-shadow(0 3px 4px #17304a4d)}#mv .g #mvGo{background:var(--gold);font:400 22px "Lilita One",Rubik,sans-serif;min-height:54px}
@@ -59,19 +58,24 @@ export class Moves {
 /* The practice: the game's own lesson, with these five moves. A few good ones each and the next comes. */
 const STEPS = [
   { id: 'rush', name: 'Running attack', on: ['bA', 'stick'], how: 'tap', n: 3, pad: 'Run at them, tap', key: 'Run at them, tap A', caps: ['↑', 'A'] },
-  { id: 'trip', name: 'Low sweep', on: ['bA', 'stick'], how: 'tap', n: 3, pad: 'Pull back, tap', key: 'Hold ↓, tap A', caps: ['↓', 'A'] },
-  { id: 'spike', name: 'Downward smash', on: ['bJ', 'bA', 'stick'], how: 'tap', n: 3, pad: 'Jump, pull back, tap', key: 'Jump, hold ↓, tap A', caps: ['Space', '↓', 'A'] },
+  { id: 'trip', name: 'Low sweep', on: ['bA', 'stick'], how: 'tap', n: 3, pad: 'Hold back, tap Attack', key: 'Hold ↓, tap A', caps: ['↓', 'A'] },
+  { id: 'spike', name: 'Downward smash', on: ['bJ', 'bA', 'stick'], how: 'hold', n: 3, pad: 'Jump, hold back + Attack', key: 'Jump, hold ↓ + A', caps: ['Space', '↓', 'A'] },
   { id: 'counter', name: 'Counter', on: ['bG', 'bA'], how: 'tap', n: 3, pad: 'Block as the fist comes', key: 'S as the fist comes', caps: ['S', 'A'] },
   { id: 'burst', name: 'Breakout', on: ['bG', 'bA'], how: 'hold', n: 2, pad: 'Hold Block until you glow', key: 'Hold S until you glow', caps: ['S', 'A'] },
 ];
 export class Practice extends Learn {
   constructor(o) { super({ steps: STEPS, outro: 'Try them in a real fight.', ...o }); }
   place() { const w = this.world(); this.n = this.won = this.wait = this.t = 0; this.back = 0; this.tip = ''; this.hud.dataset.step = this.step.id; this.stand(w); this.beat = -70; this.draw(); }
-  pick() { const a = this.world().f[0]; return this.ready(a) ? 1 : 0; }
+  pick() { const a = this.world().f[0]; if (this.step.id === 'spike') return a.grounded ? 0 : 1; return this.ready(a) ? 1 : 0; }
   ready(a) { return this.step.id === 'counter' && a.ripT > this.world().t || this.step.id === 'burst' && a.store >= 100; }
   say(t) { if (t !== this.tip) { this.tip = t; this.draw(); } }
   stand(w) { this.back = 0; this.beat = 0; this.tip = ''; this.draw(); this.face(marks(w, this.M, this.step.id, this.weapon, false)); }
-  rival() { const id = this.step.id, b = this.world().f[1]; if (id === 'spike' && !this.back && !this.won) hang(b, this.t); const a = this.world().f[0]; if (this.back || this.won) return {}; if (id === 'counter') { const t = this.beat; this.beat += 1; return { heavy: t % 130 === 60 ? 1 : 0, target: 0 }; } if (id === 'burst') { const t = this.beat; this.beat += 1; return { light: t > 50 && t % 9 === 0 && a.store < 100 ? 1 : 0, target: 0 }; } return id === 'trip' && !this.won ? { guard: 1, target: 0 } : {}; }
+  rival() { const id = this.step.id; if (this.back || this.won) return {}; if (id === 'counter') { const go = this.beat % 130 < 60 && this.reach(1); if (go) return go; const t = this.beat; this.beat += 1; return { heavy: t % 130 === 60 ? 1 : 0, target: 0 }; } return id === 'trip' && !this.won ? { guard: 1, target: 0 } : {}; }
+  /* Breakout: all three walk in and take turns. Quick while you block, slow while you don't, so there is always time to raise it */
+  rivals() {
+    if (this.step.id !== 'burst') return super.rivals(); const a = this.world().f[0], o = {}; if (this.back || this.won) return o; const t = this.beat++, quick = a.st === 'guard', turn = 1 + (t / 36 | 0) % 3;
+    for (let i = 1; i < 4; i++) o[i] = this.reach(i) || { light: t > 40 && i === turn && a.store < 100 && t % (quick ? 9 : 36) === 0 ? 1 : 0, target: 0 }; return o;
+  }
   fight() { this.spar(); }
   event(e) {
     if (e.type === 'spawn') { if (!this.end) this.stand(this.world()); return; } if (this.won || this.end) return; const id = this.step.id; if (id === 'counter' && e.type === 'block' && e.id === 0) this.say('Too early. Wait for the fist'); if (id === 'counter' && e.type === 'hit' && e.id === 0) { this.say('Too late. A bit sooner'); this.back = 1.5; } if (id === 'burst' && e.type === 'hit' && e.id === 0) this.say('Keep holding Block'); if (e.by !== 0) return;

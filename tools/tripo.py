@@ -1,5 +1,6 @@
 """Fits a Tripo3D model to one of the game's fighters.
    python3 tools/tripo.py <hero> <model.glb> [fists]
+   python3 tools/tripo.py titan_m <model.glb> fists   a whole outfit, helmet and all, for either build: it lies on the plain sculpted body and head
 The model must come from the hero's own A-stance pictures, so it stands exactly as the skeleton does. It is scaled to the hero's height,
 slid front to back until it lies on the sculpted body, and every point takes its bones from the sculpted body beside it.
 'fists' keeps the game's own hands. Writes site/parts/hero-<hero>.js; the plain shadow copy stays."""
@@ -23,8 +24,15 @@ NOTES['sable']=dict(tight=('st','br'),stiff={'head':[6,7,8,20,25,27,32,33,34,35,
   plain=1,shift=-.055,team=[([1,5,37,38,39,40],'all',1),([1,2,3,5,11,12,14,15,16,19,22,30,37,38,41,45],'w',2),([24,26,31,43,44],'all',2)])
 NOTES['rook']=dict(tint=([21],(.86,.77,.70)),tight='sc',stiff={'head':[8,9,21,22]},flesh=[21],hands=[11,12,13,14],holes=1,drop=[29,30],keep='sc',shift=0,heads=[8,9,21,22],fringe=[22],look=([21],.0365,1.66,.0185,'#e09a1c',0),
   team=[([2,3,4,5,26],'all',1),([8,9],'all',1),([0,1,17,27,28],'r',1),([21],'s',1),([7,25],'all',2)])
-hero,path,*opt=sys.argv[1:]; note=NOTES.get(hero,{}); out=f'site/parts/hero-{hero}.js'; import subprocess
-src=subprocess.run(['git','show','a375cd2:'+out],capture_output=True,text=True).stdout; d=json.loads(src[src.index('{'):].rstrip().rstrip(';'))[hero]
+for b_ in 'mf': NOTES['titan_'+b_]=dict(holes=1,size=1,helmet=1,hands=[],face=(9,9,0))
+hero,path,*opt=sys.argv[1:]; FIT=hero[-2:] in('_m','_f'); note=NOTES.get(hero,{}); out=f'site/parts/hero-{hero}.js'; import subprocess
+read_=lambda x:json.loads(x[x.index('{'):].rstrip().rstrip(';'))
+if FIT:
+    out=f'site/parts/fit-{hero[:-2]}-{hero[-1]}.js'; ds=[next(iter(read_(open(f'site/parts/{k}-{hero[-1]}.js').read()).values())) for k in('fit-starter','head')]; src=''; assert [b[0] for b in ds[0]['bones']]==[b[0] for b in ds[1]['bones']]; d=dict(ds[0]); v_=0; fs_=[]
+    for q_ in ds: fs_.append(np.frombuffer(base64.b64decode(q_['f']),'<u2').astype(int)+v_); v_+=len(base64.b64decode(q_['p']))//6
+    d['f']=base64.b64encode(np.concatenate(fs_).astype('<u2').tobytes()).decode(); d['head']=[]
+    for k in('p','n','sa','uv','bi','bw'): d[k]=base64.b64encode(b''.join(base64.b64decode(q_[k]) for q_ in ds)).decode()
+else: src=subprocess.run(['git','show','a375cd2:'+out],capture_output=True,text=True).stdout; d=read_(src)[hero]
 if 'pad' in note: d['bones'].append(['cp'+note['pad'],'chest',*next(b[2:] for b in d['bones'] if b[0]=='ua'+note['pad'])]) # a shoulder pad's own joint: it follows the arm's swing but not its twist
 D=lambda k,t,n:np.frombuffer(base64.b64decode(d[k]),t).reshape(-1,n)
 E=lambda a,t:base64.b64encode(np.asarray(a).astype(t).tobytes()).decode()
@@ -86,6 +94,8 @@ c_=names.index('chest')
 for s_ in 'LR':
     a,b=at['ua'+s_],at['fa'+s_]; sd=np.sign(a[0]); dx,dy=abs(b[0]-a[0]),b[1]-a[1]; l=np.hypot(dx,dy); px,py=(key[:,0]-a[0])*sd,key[:,1]-a[1]; across=(px*-dy+py*dx)/l; along=(px*dx+py*dy)/l
     t=np.clip((across+.135)/.05,0,1); keep=t*t*(3-2*t); u_=np.clip((along-.06)/.09,0,1); keep=np.maximum(keep,u_*u_*(3-2*u_)); i=names.index('ua'+s_); mv=W[:,i]*(1-keep); W[:,i]-=mv; W[:,c_]+=mv
+if 'helmet' in note: # nothing on a helmet bends
+    k_=np.clip((key[:,1]-1.525)/.03,0,1)*(np.abs(key[:,0])<.17); h_=np.zeros(nb); h_[names.index('head')]=1; W=W*(1-k_[:,None])+h_*k_[:,None]
 from scipy.sparse.csgraph import connected_components
 _,piece=connected_components(sp.coo_matrix((np.ones(2*len(f)),np.vstack([f[:,[0,1]],f[:,[1,2]]]).T),(len(q),)*2),directed=False)
 Wq=W[inv]; stiff=np.zeros(len(q),bool)
@@ -165,6 +175,9 @@ hole|=spill; bad=hole|~used; near=edt(bad,return_distances=False,return_indices=
 im=Image.fromarray(a.astype(np.uint8)); soft=Image.fromarray(np.where(hole[...,None],np.asarray(im.filter(ImageFilter.GaussianBlur(6))),a).astype(np.uint8)); im=soft
 if im.width<1024: im=im.resize((im.width*2,im.height*2),Image.LANCZOS)
 im=im.filter(ImageFilter.UnsharpMask(2,60,2)); im=ImageEnhance.Color(im).enhance(1.12)
+if 'helmet' in note: # the game's light lifts a painted suit by almost half: calmer white, a deep blue, lamps that stay cyan
+    a=np.asarray(im).astype(float)/255; v_=a.max(2,keepdims=True); l_=a.mean(2,keepdims=True); st_=(v_-a.min(2,keepdims=True))/np.maximum(v_,.01); lamp=np.clip((a[...,1:2]-a[...,:1]*1.35)/.10,0,1)*np.clip((v_-.38)/.12,0,1); blue=np.clip((st_-.22)/.14,0,1)*np.clip((a[...,2:]-a[...,1:2]*1.05)/.06,0,1)*(1-lamp)
+    a=a*.73*(1-blue)+(l_+(a-l_)*1.45).clip(0,1)*np.array([.62,.80,.98])*.88*blue; a=a*(1-lamp)+v_*np.array([.12,.86,.90])*lamp; im=Image.fromarray((a*255).clip(0,255).round().astype(np.uint8))
 if 'arms' in note: # Tripo paints the shine on bare arms in grey: give it back its warmth
     m_=Image.new('L',im.size); dr=ImageDraw.Draw(m_); ce=q0[f0].mean(1)
     for s_ in 'LR':
@@ -247,6 +260,8 @@ nt=j['materials'][0].get('normalTexture'); bump='' # Tripo's fine surface: folds
 if nt: v=j['bufferViews'][j['images'][j['textures'][nt['index']]['source']]['bufferView']]; nb_=io.BytesIO(); Image.open(io.BytesIO(B[v.get('byteOffset',0):][:v['byteLength']])).convert('RGB').save(nb_,'WEBP',quality=80); bump='data:image/webp;base64,'+base64.b64encode(nb_.getvalue()).decode()
 if 'team' in note:
     for ps,_,_ in note['team']: sa2[:len(piece)][np.isin(piece,ps),0]=21
+if FIT and 'fists' in opt: # the fists take the dark of the suit: every point of them looks at one spot of the picture
+    k_=np.arange(len(q),len(p2)); a_=np.asarray(im).astype(float); a_=a_[...,:3]; u_=(uv[:len(q)]*[im.width-1,im.height-1]).astype(int); c_=a_[u_[:,1],u_[:,0]]; near_=np.abs(p2[:len(q),0])>.45; g_=np.abs(c_-np.array([20,20,24])).sum(1)+(~near_)*999; uv[k_]=uv[g_.argmin()]; sa2[k_,0]=20; print('fists take',c_[g_.argmin()])
 head_=d['head']
 if 'heads' in note: # the head first, so that it can sit on any outfit's body; then the hair that no hat can cover
     hv=np.full(len(p2),2); hv[:len(piece)][np.isin(piece,note['heads'])]=0; hv[:len(piece)][np.isin(piece,note.get('fringe',[]))]=1
@@ -256,7 +271,7 @@ if 'heads' in note: # the head first, so that it can sit on any outfit's body; t
     fr=lambda P_,y:P_[(abs(P_[:,1]-y)<.022)&(abs(P_[:,0])<.05)][:,2].max(); out_=[fr(p2[:a_],y)-fr(P[np.concatenate([np.arange(h[0],h[1]) for h in d['head']])],y) for y in(1.55,1.60,1.68)]; head_out=round(float(np.clip(np.median(out_),0,.04)),3); print('head',head_,'face stands out',np.round(out_,3))
 wi=np.round(bw2*255); wi[:,0]+=255-wi.sum(1)
 new=dict(p=E(np.round(p2*12000),'<i2'),n=E(np.round(n2*127),'i1'),sn=E(np.round(sn2*127),'i1'),sa=E(sa2,'u1'),uv16=E(np.round(np.clip(uv,0,1)*65535),'<u2'),bi=E(bi2,'u1'),bw=E(wi,'u1'),f=E(f2,'<u2'))
-res={hero:{'bones':d['bones'],'chains':d['chains'],'points':len(p2),'head':head_,**({'out':head_out} if 'heads' in note else {}),**new,'low':d['low'],'bump':bump,'skin':'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()}}
+res={hero:{'bones':d['bones'],'chains':d['chains'],'points':len(p2),'head':head_,**({'out':head_out} if 'heads' in note else {}),**new,**({} if FIT else {'low':d['low']}),'bump':bump,'skin':'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()}}
 for o_ in opt:
     if o_.startswith('blade='): # the fighter's own weapon, from tools/slim.py: stood along the hand, its blade made thin
         kind,file,tail,tip,flat=o_[6:].split(','); raw=open(file,'rb').read(); L=struct.unpack('<I',raw[12:16])[0]; j=json.loads(raw[20:20+L]); B=raw[28+L:]; A=j['meshes'][0]['primitives'][0]; ps,ns,us,fs=acc(A['attributes']['POSITION']),acc(A['attributes']['NORMAL']),acc(A['attributes']['TEXCOORD_0']),acc(A['indices'])

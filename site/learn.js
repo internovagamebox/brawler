@@ -32,12 +32,15 @@ export class Learn {
     this.n = 0; this.won = 0; this.wait = 0; this.t = 0; this.face(edge ? PI / 4 : 0); this.hud.dataset.step = id; this.draw();
   }
   /* the rival's hands: they only punch in the blocking lesson */
-  rival() { return this.step.id === 'block' && !this.won ? { light: this.t % 1.3 < .05 ? 1 : 0, target: 0 } : {}; }
+  rival() { return this.step.id === 'block' && !this.won ? this.reach(1) || { light: this.t % 1.3 < .05 ? 1 : 0, target: 0 } : {}; }
+  rivals() { return { 1: this.rival() }; }
+  /* a rival out of reach walks back to you first, so nobody stands off punching the air */
+  reach(i, r = 1.6) { const w = this.world(), a = w.f[0], f = w.f[i], x = a.x - f.x, z = a.z - f.z, d = hypot(x, z); return f.st === 'free' && d > r ? { mx: x / d, mz: z / d, target: 0 } : null; }
   event(e) {
     const id = this.step.id; if (e.type === 'spawn' && e.id === 0) { this.place(); return; } if (this.won || this.end) return;
     if (id === 'block' && e.type === 'block' && e.id === 0) this.count(this.n + 1); if (id === 'jump' && (e.type === 'jump' || e.type === 'leap') && e.id === 0) this.count(this.n + 1); if (id === 'ko' && e.type === 'ko' && e.id === 1) this.win();
   }
-  count(n) { if (n === this.n) return; this.n = n; this.draw(); if (n >= this.step.n) this.win(); }
+  count(n) { if (n === this.n) return; const up = n > this.n; this.n = n; this.draw(); if (n >= this.step.n) this.win(); else if (up) this.sound(n); }
   win() { this.won = this.step.id === 'limit' ? 3.8 : this.step.id === 'ko' ? 1.6 : 1.1; this.sound(); this.draw(); }
   tick(dt) {
     if (this.end) return; const w = this.world(), [a] = w.f, id = this.step.id; this.t += dt; if (this.won) { if ((this.won -= dt) <= 0) this.next(); return; }
@@ -46,7 +49,7 @@ export class Learn {
     if (id === 'weapon' && a.weapon !== 'none') this.win(); if (id === 'dodge' && a.st === 'dodge') this.win(); if (id === 'charge' && a.st === 'attack' && a.kind === 'max') this.win();
     if (id === 'jump' && a.grounded && this.n && this.t > .1) this.count(0);
     if (id === 'glide') { if (a.grounded && a.st === 'free' && (this.wait += dt) > .7) { this.wait = 0; this.boost(a); } if (a.glide && (this.held = (this.held || 0) + dt) > .7) this.win(); }
-    if (id === 'ko' && w.f[1].y < -2) this.win();
+    if (id === 'ko') { const b = w.f[1]; if (!b.grounded) { b.jumps = b.leap = 0; b.ai.save = false; } if (b.y < -2) this.win(); } // knocked off means off: here the rival never jumps back
     if (id === 'limit') { if (a.st === 'limit' && a.victim >= 0) this.win(); else if (a.st !== 'limit') a.gauge = 100; }
     this.point();
   }
