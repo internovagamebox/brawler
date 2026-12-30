@@ -12,7 +12,7 @@ export const ITEMS = { // [TEST] prices are first guesses
   hammer: { name: 'Hammer', arm: 1, price: 400, about: 'Slow and heavy, and sends rivals furthest. World Tour only: it wears out, and comes back when you lose a heart.' },
   gun: { name: 'Stun gun', arm: 1, price: 500, about: 'Fires a short laser that stops rivals in their tracks. World Tour only: it wears out, and comes back when you lose a heart.' },
   laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
-  pass: { name: 'All-access', pass: 1, price: 2000, about: 'Opens stops 2 to 8 of the World Tour, and lets you host rooms for up to 24 players. Flag cape included.' },
+  pass: { name: 'All-access', pass: 1, price: 1, /* [TEST] 1 coin while we test; back to 2000 or the final price before the public launch [owner, Dec 30] */ about: 'Opens stops 2 to 8 of the World Tour, and lets you host rooms for up to 24 players. Flag cape included.' },
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
   ninja: { name: 'Night Blade', fit: 1, price: 600, about: 'Black ninja wraps and a sword on your back.' },
