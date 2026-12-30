@@ -2,12 +2,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Arena } from './arena.js';
 import { Doorman } from './match.js';
-import { read, words, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js'; import { buy, Till, shopOn, modeOf } from './buy.js';
+import { read, words, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js'; import { Ranks } from './ranks.js'; import { buy, Till, shopOn, modeOf } from './buy.js';
 const NEAR = { AF: 'afr', AS: 'apac', EU: 'weur', NA: 'enam', SA: 'sam', OC: 'oc' }, GULF = ['AE', 'SA', 'QA', 'KW', 'BH', 'OM', 'IL', 'JO', 'LB', 'IQ', 'YE'];
 const near = cf => GULF.includes(cf?.country) ? 'me' : cf?.continent === 'NA' && +cf.longitude < -100 ? 'wnam' : cf?.continent === 'EU' && +cf.longitude > 20 ? 'eeur' : NEAR[cf?.continent];
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url); if (u.pathname === '/count' || ['/totals.json', '/fault', '/faults'].includes(u.pathname)) return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env); if (u.pathname.startsWith('/buy/')) return shop(req, env, u);
+    const u = new URL(req.url); if (u.pathname === '/count' || ['/totals.json', '/fault', '/faults'].includes(u.pathname)) return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env); if (u.pathname.startsWith('/buy/')) return shop(req, env, u); if (u.pathname === '/ranks') return ranks(req, env);
     const code = u.pathname.match(/^\/arena\/([A-Z0-9]{5})$/)?.[1], fight = u.pathname === '/fight'; if (!code && !fight) return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is for the game', { status: 426 }); const from = req.headers.get('Origin'); if (!from || !URL.canParse(from) || new URL(from).host !== u.host) return new Response('Not from here', { status: 403 });
     const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: who })).success) return new Response('Too many tries. Wait a minute.', { status: 429 }); // one address, and a whole mobile network can share one, so the limit is generous
@@ -22,6 +22,11 @@ async function totals(req, env, u) {
   const from = req.headers.get('Origin'), host = URL.canParse(from) && new URL(from).host; if (req.method !== 'POST' || host !== u.host && !HOMES.includes(host) || +(req.headers.get('Content-Length') || 0) > 1500) return new Response(null, { status: 403 });
   if (u.pathname === '/fault') { await T.broke(words(await req.text())); return new Response(null, { status: 204 }); }
   const l = read(await req.text()); if (l.length) await T.tally(l); return new Response(null, { status: 204 });
+}
+/* The world ranking, for everyone to read. */
+async function ranks(req, env) {
+  const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: 'ranks ' + who })).success) return new Response(null, { status: 429 });
+  return Response.json(await env.DOOR.get(env.DOOR.idFromName('ranks')).ranks(), { headers: { 'Cache-Control': 'no-store' } });
 }
 /* Every player's account is a small storage of its own, named by a fingerprint of their Google number. It wakes for a moment when they save. */
 async function players(req, env) {
@@ -41,7 +46,7 @@ const HELLO = 10000, speak = (ws, known) => setTimeout(() => { if (!known()) try
 export class ArenaRoom extends DurableObject {
   make(code) {
     if (!this.timer) { this.was = Date.now(); this.timer = setInterval(() => this.beat(), 8); } this.since = Date.now();
-    return this.arena ||= new Arena({ code, may: mayHost(this.env), send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.leave(c); } });
+    return this.arena ||= new Arena({ code, may: mayHost(this.env), won: flag => this.ctx.waitUntil(this.env.DOOR.get(this.env.DOOR.idFromName('ranks')).won(flag).catch(() => {})), send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.leave(c); } });
   }
   async fetch(req) {
     const code = new URL(req.url).pathname.slice(-5), [phone, ws] = Object.values(new WebSocketPair()); ws.binaryType = 'arraybuffer'; ws.accept();
@@ -67,6 +72,8 @@ export class Door extends DurableObject {
   broke(t) { (this.sums ||= new Totals(this.ctx.storage.sql)).broke(t); }
   faults() { return (this.sums ||= new Totals(this.ctx.storage.sql)).faults(); }
   totals() { return (this.sums ||= new Totals(this.ctx.storage.sql)).all(); }
+  won(flag) { (this.board ||= new Ranks(this.ctx.storage.sql)).won(flag); } // these two only in the Door called ranks
+  ranks() { return (this.board ||= new Ranks(this.ctx.storage.sql)).top(); }
   till(at) { return (this.shop ||= new Till(this.ctx.storage.sql, this.env)).ready(at); } // this one in the Door called shop
   player(what, ...a) { return (this.keeper ||= new Keeper(this.ctx.storage.sql))[what](...a); } // and this one only in a player's own
   beat() { const now = Date.now(), dt = Math.max(0, (now - this.was) / 1000); this.was = now; this.door.run(dt); if (this.door.busy) this.since = now; else if (now - (this.since ||= now) > 60000) { clearInterval(this.timer); this.timer = null; this.since = 0; } } // nobody waiting: rest, but remember the friends' codes

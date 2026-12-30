@@ -11,7 +11,7 @@ const { min, max, ceil } = Math, MAPS = ['arena', 'arena', 'tower'], CAST = ['ta
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
 export class Arena {
-  constructor({ code, send, close, may = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
+  constructor({ code, send, close, may = null, won = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, won, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
   get here() { return [...this.all.values()].filter(p => p.conn); }
   get seats() { return this.rules ? SEATS : RULE.players; }
   /* Quick fight: the friend who made the link chooses whether the two fight each other or together [owner, Dec 29, 2026]. */
@@ -47,6 +47,9 @@ export class Arena {
     p.late = false; const w = this.w; if (f.st === 'dead' || w.over) return; const keep = Object.fromEntries(['dmg', 'gauge', 'weapon', 'blade', 'uses', 'lives', 'kos', 'falls', 'dealt', 'el', 'shots', 'shield', 'store', 'wings'].map(k => [k, f[k]]));
     if (w.t > 1) { S.comeBack(w, f); Object.assign(f, keep); w.events.push({ type: 'spawn', id: f.id }); } f.inv = max(f.inv, S.RULES.spawnInv); w.events.push({ type: 'join', id: f.id });
   }
+
+  /* A global Fight is won: one more for that country, if a real player of the winning team is still here (ranks.js). */
+  score() { const t = this.w.winner; if (this.won && this.here.some(p => this.crew[p.seat]?.team === t)) this.won(this.crew.find(c => c.team === t).flag); }
 
   /* ---------- who is here ---------- */
   hello(conn, m, sure) {
@@ -140,7 +143,7 @@ export class Arena {
     else if (this.phase === 'count') { const was = ceil(this.left); this.left -= dt; if (this.left <= 0) this.begin(); else if (ceil(this.left) !== was) this.tell(); }
     else if (this.phase === 'fight' && this.hold > 0) this.hold -= dt;
     else if (this.phase === 'fight') {
-      this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) this.over = 1; }
+      this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) { this.over = 1; if (this.teams) this.score(); } }
       if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again || p.seat === undefined)) { // on to the next arena
         if (this.teams) { this.phase = 'done'; for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'done' })); this.close(p.conn, 'done'); } return; }
         for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; this.phase = 'wait'; this.idle = 0; this.tell(); } }
