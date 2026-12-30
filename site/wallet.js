@@ -22,15 +22,17 @@ export const ITEMS = { // [TEST] prices are first guesses
   ring: { name: 'Ring Champ', fit: 1, price: 600, about: 'A ring jacket and the title belt.' },
 };
 const KEY = 'brawler-wallet', KINDS = ['won', 'bought', 'test'];
-export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } } };
+export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }, deal(d) { try { if (d) localStorage.setItem('brawler-pass', JSON.stringify(d)); return JSON.parse(localStorage.getItem('brawler-pass')); } catch { return d || null; } } };
 const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
 export class Wallet {
   constructor(store = onPhone, now = Date.now) {
-    this.store = store; this.now = now; this.open(store.load());
+    this.store = store; this.now = now; this.deal = store.deal?.() || {}; this.open(store.load());
   }
   open(d) {
     d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.saved = true;
   }
+  /* All-access is sold for money: then only what the server says counts, never the coins. deal: { cash, country, pass: { on, how, until } } */
+  strike(d) { this.deal = { ...this.deal, ...d }; this.store.deal?.(this.deal); if (this.cape && !this.owns('cape')) { this.cape = false; this.save(); } if (d.pass?.on && !this.cape && !this.deal.worn) { this.deal.worn = 1; this.store.deal?.(this.deal); this.put_on('cape'); } }
   save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
@@ -50,9 +52,9 @@ export class Wallet {
   wear(back) { if (back && !wearable(back, k => this.found(k))) return false; this.back = back; this.save(); return true; }
   /* The golden outfit, for all 24 treasures. It goes over any hero, until you take it off or put on something from the shop. */
   wearGold(on = true) { if (on && !all(k => this.found(k))) return false; this.gold = on; this.save(); return true; }
-  owns(item) { return !!ITEMS[item]?.free || this.count(item) > 0 || item === 'cape' && this.count('pass') > 0; } // Tarn and Sable are everyone's from the start [owner, Dec 30]; All-access includes the flag cape
+  owns(item) { if (item === 'pass' && this.deal.cash) return !!this.deal.pass?.on; return !!ITEMS[item]?.free || this.count(item) > 0 || item === 'cape' && this.owns('pass'); } // Tarn and Sable are everyone's from the start [owner, Dec 30]; All-access includes the flag cape
   get lives() { return this.count('life'); }
-  can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }
+  can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : I.pass && this.deal.cash ? 'cash' : this.coins < this.price(item) ? 'short' : 'ok'; }
   /* Spends coins you won before coins you bought. */
   buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length + '-' + this.now().toString(36) : '')) { if (this.can(item) !== 'ok') return false; const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && this.gift ? { gift: 1 } : {}) }); }
   /* The first time you win the World Tour, one hero of your choice is free. */

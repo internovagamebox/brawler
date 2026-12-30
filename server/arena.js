@@ -11,7 +11,7 @@ const { min, max, ceil } = Math, MAPS = ['arena', 'arena', 'tower'], CAST = ['ta
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
 export class Arena {
-  constructor({ code, send, close, rng = Math.random }) { Object.assign(this, { code, send, close, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
+  constructor({ code, send, close, may = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
   get here() { return [...this.all.values()].filter(p => p.conn); }
   get seats() { return this.rules ? SEATS : RULE.players; }
   /* Quick fight: the friend who made the link chooses whether the two fight each other or together [owner, Dec 29, 2026]. */
@@ -49,9 +49,9 @@ export class Arena {
   }
 
   /* ---------- who is here ---------- */
-  hello(conn, m) {
+  hello(conn, m, sure) {
     const key = word(m.key, /^[\w-]{8,40}$/, ''); if (!key) return this.close(conn, 'hello'); let p = this.all.get(key); const own = isRoom(this.code); if (isMatch(this.code) && (!this.teams || !p)) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); }
-    if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } this.rules = clean(m.make); this.owner = key; }
+    if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } if (this.may && !sure) return void this.may(m.k).catch(() => false).then(y => { if (conn.readyState > 1) return; if (y) return this.hello(conn, m, true); this.send(conn, JSON.stringify({ t: 'pass' })); this.close(conn, 'pass'); }); this.rules = clean(m.make); this.owner = key; }
     if (!p) { if (this.all.size >= this.seats) { this.send(conn, JSON.stringify({ t: 'full' })); return this.close(conn, 'full'); } let id = 0; while ([...this.all.values()].some(q => q.id === id)) id++; p = { key, id }; this.all.set(key, p); this.first ||= key; }
     else if (p.conn && p.conn !== conn) { const old = p.conn; p.conn = null; this.send(old, JSON.stringify({ t: 'moved' })); this.close(old, 'moved'); }
     Object.assign(p, { conn, ...(this.teams ? {} : guest(m)), hold: 0, ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: p.late ? 99 : 0, /* a newcomer's fighter goes on by itself until their phone is ready */ seq: 0, said: 0 });

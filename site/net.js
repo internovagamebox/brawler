@@ -21,7 +21,7 @@ export class Net {
   say(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   note(m) {
     if (this.lostAt) { this.lostAt = 0; this.on.back(); }
-    if (['full', 'moved', 'closed', 'idle', 'done'].includes(m.t)) return this.end(m.t);
+    if (['full', 'pass', 'moved', 'closed', 'idle', 'done'].includes(m.t)) return this.end(m.t);
     if (m.t === 'room') { this.room = m; this.on.room(m); }
     if (m.t === 'go') this.go(m); if (m.t === 'swap' && this.playing) { const l = m.crew.map(([i, c]) => [this.who(i), { ...c, team: this.team(c.team) }]); if (this.world) this.on.swap?.(l); else this.swaps.push(l); } // somebody new has joined
   }

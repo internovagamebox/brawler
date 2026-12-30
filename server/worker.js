@@ -2,12 +2,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Arena } from './arena.js';
 import { Doorman } from './match.js';
-import { read, words, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js';
+import { read, words, allowed, Totals, HOMES } from './tally.js'; import { account, Keeper } from './account.js'; import { buy, Till, shopOn, modeOf } from './buy.js';
 const NEAR = { AF: 'afr', AS: 'apac', EU: 'weur', NA: 'enam', SA: 'sam', OC: 'oc' }, GULF = ['AE', 'SA', 'QA', 'KW', 'BH', 'OM', 'IL', 'JO', 'LB', 'IQ', 'YE'];
 const near = cf => GULF.includes(cf?.country) ? 'me' : cf?.continent === 'NA' && +cf.longitude < -100 ? 'wnam' : cf?.continent === 'EU' && +cf.longitude > 20 ? 'eeur' : NEAR[cf?.continent];
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url); if (u.pathname === '/count' || ['/totals.json', '/fault', '/faults'].includes(u.pathname)) return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env);
+    const u = new URL(req.url); if (u.pathname === '/count' || ['/totals.json', '/fault', '/faults'].includes(u.pathname)) return totals(req, env, u); if (u.pathname.startsWith('/account/')) return players(req, env); if (u.pathname.startsWith('/buy/')) return shop(req, env, u);
     const code = u.pathname.match(/^\/arena\/([A-Z0-9]{5})$/)?.[1], fight = u.pathname === '/fight'; if (!code && !fight) return new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is for the game', { status: 426 }); const from = req.headers.get('Origin'); if (!from || !URL.canParse(from) || new URL(from).host !== u.host) return new Response('Not from here', { status: 403 });
     const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: who })).success) return new Response('Too many tries. Wait a minute.', { status: 429 }); // one address, and a whole mobile network can share one, so the limit is generous
@@ -26,14 +26,22 @@ async function totals(req, env, u) {
 /* Every player's account is a small storage of its own, named by a fingerprint of their Google number. It wakes for a moment when they save. */
 async function players(req, env) {
   const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: 'account ' + who })).success) return new Response(null, { status: 429 });
-  return account(req, env, name => { const D = env.DOOR.get(env.DOOR.idFromName('player ' + name)); return Object.fromEntries(['ticket', 'enter', 'keep', 'out', 'erase'].map(k => [k, (...a) => D.player(k, ...a)])); });
+  return account(req, env, name => keeper(env, name));
 }
+const keeper = (env, name) => { const D = env.DOOR.get(env.DOOR.idFromName('player ' + name)); return Object.fromEntries(['ticket', 'enter', 'keep', 'out', 'erase', 'known', 'buys'].map(k => [k, (...a) => D.player(k, ...a)])); };
+/* Buying All-access. The shop's own storage is one more Door. */
+async function shop(req, env, u) {
+  const who = req.headers.get('CF-Connecting-IP') || ''; if (u.pathname !== '/buy/hook' && env.GATE && who && !(await env.GATE.limit({ key: 'buy ' + who })).success) return new Response(null, { status: 429 });
+  return buy(req, env, name => keeper(env, name), { ready: at => env.DOOR.get(env.DOOR.idFromName('shop ' + modeOf(env))).till(at) });
+}
+/* Only an account with All-access can open a room of its own, once it is sold for money. */
+const mayHost = env => shopOn(env) ? async k => { const [name, key] = String(k || '').split('.'); if (!/^[0-9a-f]{40}$/.test(name) || !/^[0-9a-f]{48}$/.test(key || '')) return false; const K = keeper(env, name), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(x => x.toString(16).padStart(2, '0')).join(''); return await K.known(h, Date.now()) && !!(await K.buys('pass', modeOf(env))).on; } : null;
 /* A phone says who it is at once. One that does not is hung up on, or it would keep a server awake for nothing. */
 const HELLO = 10000, speak = (ws, known) => setTimeout(() => { if (!known()) try { ws.close(1000, 'hello'); } catch {} }, HELLO);
 export class ArenaRoom extends DurableObject {
   make(code) {
     if (!this.timer) { this.was = Date.now(); this.timer = setInterval(() => this.beat(), 8); } this.since = Date.now();
-    return this.arena ||= new Arena({ code, send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.leave(c); } });
+    return this.arena ||= new Arena({ code, may: mayHost(this.env), send: (c, d) => { try { c.send(d); } catch {} }, close: (c, why) => { try { c.close(1000, why); } catch {} this.leave(c); } });
   }
   async fetch(req) {
     const code = new URL(req.url).pathname.slice(-5), [phone, ws] = Object.values(new WebSocketPair()); ws.binaryType = 'arraybuffer'; ws.accept();
@@ -59,6 +67,7 @@ export class Door extends DurableObject {
   broke(t) { (this.sums ||= new Totals(this.ctx.storage.sql)).broke(t); }
   faults() { return (this.sums ||= new Totals(this.ctx.storage.sql)).faults(); }
   totals() { return (this.sums ||= new Totals(this.ctx.storage.sql)).all(); }
+  till(at) { return (this.shop ||= new Till(this.ctx.storage.sql, this.env)).ready(at); } // this one in the Door called shop
   player(what, ...a) { return (this.keeper ||= new Keeper(this.ctx.storage.sql))[what](...a); } // and this one only in a player's own
   beat() { const now = Date.now(), dt = Math.max(0, (now - this.was) / 1000); this.was = now; this.door.run(dt); if (this.door.busy) this.since = now; else if (now - (this.since ||= now) > 60000) { clearInterval(this.timer); this.timer = null; this.since = 0; } } // nobody waiting: rest, but remember the friends' codes
 }
