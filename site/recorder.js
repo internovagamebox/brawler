@@ -1,7 +1,8 @@
 // When the game breaks on a phone we cannot hold in our hands, it says what it was doing. Nothing about who: no name, no id, no address (site/privacy.html, "If the game breaks").
 // The last steps are kept on the phone; a fault sends them once. After a fault the game also starts more carefully next time (SAFE), so it can find a way to run on that phone by itself.
-const at = globalThis.document?.documentElement.dataset.count ? '/fault' : '', KEY = 'brawler-steps', CARE = 'brawler-care', T0 = Date.now(), DAY = 864e5;
+const at = globalThis.document?.documentElement.dataset.count ? '/fault' : '', KEY = 'brawler-steps', CARE = 'brawler-care-2', T0 = Date.now(), DAY = 864e5;
 const get = k => { try { return JSON.parse(localStorage[k]); } catch { return null; } }, put = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
+// 'care-2': phones that had been made careful by the colour number fault (Dec 30, 2026) start afresh.
 const steps = []; let last = '', sent = 0;
 /* What is left out, each on top of the one before. 0: nothing. 1: the finish, and a small picture. 2: smoothing. 3: shadows. 4: the crowd behind the menu, and fetching ahead. 5: the painted distance. 6: every effect. From 7 on it is no longer a game, only for the phone check: 7 the layer for words and numbers, 8 the fighters, 9 the arena, 10 the sky, so an empty picture, 11 the menu too. */
 export const CUTS = ['as usual', 'small picture', 'no smoothing', 'no shadows', 'no crowd', 'no painted distance', 'no effects', 'no 2D layer', 'no fighters', 'no arena', 'no sky', 'no menu'], MOST = 11, WORST = 6;
