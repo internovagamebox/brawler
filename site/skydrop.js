@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { margin } from './sim.js';
 const { abs, sin, cos, min, max, atan2, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, smooth = k => (k = clamp(k, 0, 1)) * k * (3 - 2 * k);
-export const DROP = { fall: 3.55, cut: 1.0, high: 105, slant: .42, land: .55, ready: .55, late: .30 }; // seconds and metres. The view from above lasts 2.5 s [owner, Dec 29, 2026]
+export const DROP = { fall: 3.55, cut: 1.0, high: 105, slant: .42, low: 20, land: .55, ready: .55, late: .30 }; // seconds and metres. The view from above lasts 2.5 s [owner, Dec 29, 2026]
 const TOTAL = DROP.fall + DROP.land + DROP.ready;
 
-/* The direction to come in from: behind you if that way is clear, otherwise the nearest direction without a platform in it. */
-export function clearWay(w, f) {
-  const from = f.yaw + PI, blocked = (a, s) => { let n = 0; for (const I of w.isles) { const up = I.y === undefined ? 0 : I.y - f.y; if (I.state === 'gone' || up < 1.5) continue; for (const e of [0, 1.2]) { const d = (up + e) * s; if (margin(I, f.x + sin(a) * d, f.z + cos(a) * d) > -1.2) { n++; break; } } } return n; };
-  let best = { a: from, s: DROP.slant }, bn = 1e9; for (const s of [DROP.slant, .75, 1.15]) for (let i = 0; i < 12; i++) { const a = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * PI / 6, n = blocked(a, s); if (n < bn) { bn = n; best = { a, s }; } if (!n) return best; } return best; // under a wide floor the way in is flatter
+/* The direction to come in from: behind you if that way is clear, otherwise the nearest direction without a platform in it.
+   front: with Reduce Motion on, the picture stands still, so you come in from ahead, flat enough to be seen the whole way. */
+export function clearWay(w, f, front) {
+  const from = f.yaw + (front ? .35 : PI), slants = front ? [1.7, 2.1] : [DROP.slant, .75, 1.15], ways = front ? 5 : 12, blocked = (a, s) => { let n = 0; for (const I of w.isles) { const up = I.y === undefined ? 0 : I.y - f.y; if (I.state === 'gone' || up < 1.5) continue; for (const e of [0, 1.2]) { const d = (up + e) * s; if (margin(I, f.x + sin(a) * d, f.z + cos(a) * d) > -1.2) { n++; break; } } } return n; };
+  let best = { a: from, s: slants[0] }, bn = 1e9; for (const s of slants) for (let i = 0; i < ways; i++) { const a = from + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * PI / 6, n = blocked(a, s); if (n < bn) { bn = n; best = { a, s }; } if (!n) return best; } return best; // under a wide floor the way in is flatter
 }
 export class SkyDrop {
   constructor({ scene, fx, snd, calm }) {
@@ -20,16 +21,16 @@ export class SkyDrop {
   /* who: which fighters come down. The others are already standing at their posts. */
   start(world, who, done) {
     this.world = world; this.done = done; this.home = null; this.t = 0; this.on = true; this.hit = new Set(); this.windy = false; this.me = world.f[0]; this.from = new Map();
-    const mine = clearWay(world, this.me); let n = 0;
+    const mine = clearWay(world, this.me, this.calm); let n = 0;
     for (const f of world.f) if (who(f)) { const mate = f.id && f.team === this.me.team, k = mate ? n++ : 0; this.from.set(f.id, mate ? { ...mine, late: .10 + .10 * k, side: k % 2 ? -1 : 1 } : { ...(f.id ? clearWay(world, f) : mine), late: f.id ? DROP.late * ((f.id * 5 % 7) / 6 - .35) : 0, side: 0 }); } // your squad comes down beside you, rivals a moment before or after
     this.face = Object.fromEntries([...this.from].map(([id]) => [id, Object.create(world.f[id])])); this.lines.visible = !this.calm;
   }
   stop() { this.on = false; this.lines.visible = false; }
-  high(id) { const q = this.from.get(id), u = clamp((this.t - q.late) / DROP.fall, 0, 1); return DROP.high * (1 - u ** 1.12); }
+  high(id) { const q = this.from.get(id), u = clamp((this.t - q.late) / DROP.fall, 0, 1); return (this.calm ? DROP.low : DROP.high) * (1 - u ** 1.12); }
   /* The fighter as they should be drawn right now. */
   of(f, v) {
-    const q = this.from.get(f.id); if (!q) return f; const g = this.face[f.id], h = this.high(f.id), d = h * q.s, down = this.t - q.late - DROP.fall, w = q.side * 3.4 * smooth(h / 16), a = this.me.yaw;
-    Object.defineProperties(g, Object.fromEntries(Object.entries({ x: f.x + sin(q.a) * d + cos(a) * w + sin(a) * abs(w) * 1.1, y: f.y + h, z: f.z + cos(q.a) * d - sin(a) * w + cos(a) * abs(w) * 1.1, grounded: h <= 0, vx: 0, vz: 0, vy: h > 0 ? -24 : 0, glide: 0, jumps: 1, inv: 0, st: 'free', plunge: h > 0 ? (h < 17 ? 2 : 1) : down < DROP.land * .75 ? 3 : 0 }).map(([k, value]) => [k, { value, writable: true, configurable: true }])));
+    const q = this.from.get(f.id); if (!q) return f; const g = this.face[f.id], h = this.high(f.id), turn = this.calm && h > 1.5 && q.a !== undefined && (f === this.me || q.side) ? { yaw: q.a + PI } : { yaw: f.yaw }; const d = h * q.s, down = this.t - q.late - DROP.fall, w = q.side * 3.4 * smooth(h / 16), a = this.me.yaw;
+    Object.defineProperties(g, Object.fromEntries(Object.entries({ ...turn, x: f.x + sin(q.a) * d + cos(a) * w + sin(a) * abs(w) * 1.1, y: f.y + h, z: f.z + cos(q.a) * d - sin(a) * w + cos(a) * abs(w) * 1.1, grounded: h <= 0, vx: 0, vz: 0, vy: h > 0 ? -24 : 0, glide: 0, jumps: 1, inv: 0, st: 'free', plunge: h > 0 ? (h < 17 ? 2 : 1) : down < DROP.land * .75 ? 3 : 0 }).map(([k, value]) => [k, { value, writable: true, configurable: true }])));
     Object.assign(v, { px: g.x, py: g.y, pz: g.z }); return g;
   }
   tick(dt) {

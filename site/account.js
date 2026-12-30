@@ -10,6 +10,8 @@ export const inApp = (ua = navigator.userAgent) => /Instagram|FBAN|FBAV|FB_IAB|m
 /* What Google's page sent back is read and wiped from the address before the rest of the game looks at it. */
 let back = ''; { const m = AT && /^#hi=([\w.]{2,120})$/.exec(location.hash); if (m) { back = m[1]; history.replaceState(null, '', location.pathname + location.search); } }
 
+/* The same choices in any order are the same: compared as they came, a signed-in phone once reloaded for ever (Dec 30, 2026). */
+const flat = p => JSON.stringify(Object.entries(p || {}).sort(([a], [b]) => a < b ? -1 : 1));
 export class Account {
   /* g: grab() what this phone has · take(save, all) puts a merged save in place · idle() is the menu open · wipe() forget it all · snd */
   constructor(g) {
@@ -32,7 +34,7 @@ export class Account {
     try { const r = await this.ask('enter', { t, v, save: same ? this.mine() : empty() }); if (r.gone || !r.k) { this.said = 'That sign-in ran out. Try again.'; return this.draw(); } this.me = { k: r.k, owner: who }; this.said = ''; this.fit(r.save, true); this.draw(); } catch { this.said = 'No connection. Your progress is still on this phone. Try again.'; this.draw(); }
   }
   /* Puts the account's copy in place here. A new look or flag needs the page opened afresh, which only happens on the menu. */
-  fit(save, fresh) { const s = tidy(save), was = JSON.stringify(this.g.grab().own?.pick); this.known = new Set(s.log.map(e => e.id)); const all = fresh ? s : merge(s, this.mine()); this.g.take(all); this.me.at = all.at; this.me.own = JSON.stringify(this.g.grab().own); this.me.saved = Date.now(); this.keep(); if (JSON.stringify(all.own?.pick) !== was && all.own && this.g.idle()) { try { if (fresh) sessionStorage.setItem('brawler-hello', '1'); } catch {} location.reload(); } }
+  fit(save, fresh) { const s = tidy(save), was = flat(this.g.grab().own?.pick); this.known = new Set(s.log.map(e => e.id)); const all = fresh ? s : merge(s, this.mine()); this.g.take(all); this.me.at = all.at; this.me.own = JSON.stringify(this.g.grab().own); this.me.saved = Date.now(); this.keep(); if (flat(all.own?.pick) !== was && all.own && this.g.idle()) { try { if (fresh) sessionStorage.setItem('brawler-hello', '1'); } catch {} location.reload(); } }
   /* ---------- keeping the two copies the same ---------- */
   changed() { if (AT && this.on) this.soon(2500); }
   soon(ms) { if (!this.on) return; clearTimeout(this.late); this.late = setTimeout(() => this.sync(), ms); }
@@ -49,7 +51,7 @@ export class Account {
   open() { this.sure = 0; this.from = document.activeElement; $('acct').hidden = false; this.draw(); $('acctX').focus({ preventScroll: true }); }
   shut() { $('acct').hidden = true; this.said = ''; this.sure = 0; this.from?.focus?.({ preventScroll: true }); }
   draw() {
-    if (!AT) return; const on = this.on, app = !on && inApp(); $('saveB').classList.toggle('on', on && !this.fail); $('saveB').lastChild.textContent = on ? this.fail ? 'Not saved yet' : 'Saved' : 'Save progress';
+    if (!AT) return; const on = this.on, app = !on && inApp(); $('saveB').classList.toggle('on', on && !this.fail); $('saveB').classList.toggle('late', !!on && !!this.fail); $('saveB').lastChild.textContent = on ? this.fail ? 'Not saved yet' : 'Saved' : 'Save progress';
     $('acctT').textContent = on ? this.fail ? 'Not saved yet' : 'Your progress is saved' : 'Save your progress'; $('acctP').textContent = on ? this.fail ? 'There is no connection. The game keeps trying, and your progress is safe on this phone.' : 'Coins, outfits, treasures and your World Tour. Sign in on another phone and they will be there too.' : app ? 'Google does not let you sign in inside this app. Copy the link and open it in Safari or Chrome.' : 'Sign in to keep your coins, outfits, treasures and World Tour, even on a new phone.';
     $('acctS').textContent = this.said; $('acctS').hidden = !this.said; $('acctG').hidden = on || app; $('acctC').hidden = !app; $('acctN').textContent = this.sure ? 'This deletes the saved copy for good. What is on this phone stays here.' : on ? 'Signing out clears this phone. Your progress stays safe in your account.' : 'Google gives us an ID number. We never get your name or email.'; $('acctN').hidden = app;
     $('acctO').hidden = !on || !!this.sure; $('acctD').hidden = !on; $('acctD').textContent = this.sure ? 'Tap again to delete' : 'Delete account'; $('acctD').classList.toggle('sure', !!this.sure); $('acctX').textContent = this.sure ? 'Keep my account' : on ? 'Done' : 'Not now'; $('acctX').className = on ? 'go' : 'pick'; if (this.sure) $('acctX').onclick = () => { this.sure = 0; $('acctX').onclick = () => this.shut(); this.draw(); };

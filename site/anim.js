@@ -335,6 +335,7 @@ const DOWN = new THREE.Vector3(0, 0, -1);
 /* The flame under each of Severin's boots: white inside, blue outside, two plain cones. */
 let JET_G = null, JET_M = null; const JETS = new Set(['mKick', 'mPierce', 'mJet', 'mNova', 'mSky', 'mStar', 'fFly']);
 function jetShape() { const p = [], c = [], N = 8; for (const [r, l, a, b] of [[.044, .50, [.30, .62, 1], [.36, .85, 1]], [.026, .28, [1, 1, 1], [.75, .95, 1]]]) for (let i = 0; i < N; i++) { const t = i / N * 2 * PI, u = (i + 1) / N * 2 * PI; p.push(cos(t) * r, 0, sin(t) * r, cos(u) * r, 0, sin(u) * r, 0, -l, 0); c.push(...b, ...b, ...a); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; }
+const PLACE = THREE.Object3D.prototype.updateMatrixWorld;
 export class Rig {
   constructor(look, c1, c2, flagTex, { cape = false, fit = '' } = {}) { // everyone has a small flag on the arm; the cape and other outfits come from the shop
     const h = makeHero(look, c1, c2, hasFit(fit, look) ? fit : '', flagTex); this.caped = cape; Object.assign(this, h); this.size = sizeOf(look); this.sc = SCALE * this.size; this.root.scale.setScalar(this.sc); this.c1 = c1; this.c2 = c2; this.look = kin(look); this.build = BUILD[look] || null; this.plain = false; // plain: online, where a boss is a look and fights like everyone else
@@ -344,7 +345,7 @@ export class Rig {
     this.cur = Float32Array.from(STANCE.none); this.from = Float32Array.from(STANCE.none); this.tgt = new Float32Array(SIZE); this.key = ''; this.run = 0; this.turn = 0; this.flip = 0; this.lying = 0; this.ext = { L: 1, R: 1 }; this.squash = 0; this.kind = 'none'; this.hits = 0; this.yaw = 0; this.lean = 0; this.step = 0; this.blinkT = 2;
     this.gear = new THREE.Group(); this.body.add(this.gear); this.hand = { L: new THREE.Vector3(), R: new THREE.Vector3() }; this.foot = { L: new THREE.Vector3(), R: new THREE.Vector3() };
     this.sim = h.chains.map(ns => ({ ns, soft: /^br/.test(ns[0]) ? look === 'orbit' ? .13 : .05 : /^ct|^st|^sa|^hb|^kb/.test(ns[0]) ? .10 : /^lo/.test(ns[0]) ? .16 : .035, legs: /^ct|^st|^sa|^sc|^kb/.test(ns[0]), cape: look === 'freya' && /^s[ct]/.test(ns[0]), pts: ns.map(n => ({ p: new THREE.Vector3(), o: new THREE.Vector3(), l: 0 })), fresh: 1 })); for (const c of this.sim) c.ns.forEach((n, i) => { if (i) c.pts[i].l = this.len(c.ns[i - 1], n); });
-    this.makeCape(flagTex);
+    this.makeCape(flagTex); this.root.updateMatrixWorld = f => { if (!this.root.visible) return; if (this.placed) { this.placed = false; return; } PLACE.call(this.root, f); }; // its bones were just placed: not worked out twice for one picture, nor while it can't be seen
   }
   makeCape(tex) { // the flag, worn as a short cape: a small cloth of 5 by 5 points
     const n = this.cw = 5, m = this.ch = 5, g = new THREE.PlaneGeometry(1, 1, n - 1, m - 1); this.cape = Array.from({ length: n * m }, (_, i) => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.capeFresh = 1;
@@ -512,7 +513,7 @@ export class Rig {
     this.equip(f.weapon, f.blade); if (dt > 0) { this.rockTo = null; this.choose(f, dt, o.rules, o.clock, o.win, o.edge, o.calm); } this.solve();
     this.squash = lerp(this.squash, 0, ease(12, dt)); const s = this.squash; this.body.scale.set(1 + s * .45, 1 - s, 1 + s * .45); this.up = max(this.lift || 0, (this.up || 0) - 9 * dt); this.low2 = lerp(this.low2 || 0, this.sink || 0, dt > 0 ? ease(30, dt) : 0); this.root.position.set(o.x, o.y + this.up - this.low2, o.z); this.root.rotation.y = o.yaw;
     this.body.rotation.set(-this.flip, this.turn, this.roll || 0, 'YXZ'); V1.set(0, WAIST, 0).applyQuaternion(this.body.quaternion); this.body.position.set(-V1.x, WAIST - V1.y - this.lying * (WAIST - .15), -V1.z); if (dt > 0) { const r = this.rockTo, e = r ? ease(24, dt) : ease(16, dt); this.rock[0] += ((r ? r[0] : 0) - this.rock[0]) * e; this.rock[1] += ((r ? r[1] : 0) - this.rock[1]) * e; } const [ra, rb] = this.rock; if (abs(ra) + abs(rb) > .002) { RQ.setFromAxisAngle(V1.set(rb, 0, -ra).normalize(), hypot(ra, rb)); this.body.position.applyQuaternion(RQ); this.body.quaternion.premultiply(RQ); } this.slip[0] += ((this.rockTo?.[2] || 0) - this.slip[0]) * (dt > 0 ? ease(12, dt) : 0); this.slip[1] += ((this.rockTo?.[3] || 0) - this.slip[1]) * (dt > 0 ? ease(12, dt) : 0); this.body.position.x += this.slip[0]; this.body.position.z += this.slip[1]; this.root.updateMatrixWorld(true);
-    if (dt > 0) this.cloth(min(dt, 1 / 30), o.clock, o.calm); this.root.updateMatrixWorld(true);
+    if (dt > 0) this.cloth(min(dt, 1 / 30), o.clock, o.calm); PLACE.call(this.root, true); this.placed = !this.brolly;
   }
   toWorld(v, out) { return out.copy(v).applyMatrix4(this.body.matrixWorld); }
 }
