@@ -3,14 +3,14 @@ name: Is the game up
 on:
   schedule: [{ cron: '7,22,37,52 * * * *' }]
   workflow_dispatch:
-  push: { branches: [main], paths: [.github/workflows/watch.yml] } # a changed alarm rings once, as a test
+  push: { branches: [main], paths: [.github/workflows/watch.yml] } # a changed alarm looks at once
 permissions: { contents: read, issues: write }
 concurrency: watch
 jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', OWNER: '${{ github.repository_owner }}', WATCH: '' }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', OWNER: '${{ github.repository_owner }}', WATCH: 'https://brawler.internovagamebox.workers.dev/' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +20,3 @@ jobs:
           open=$(gh issue list --state open --limit 100 --json number,title --jq '[.[]|select(.title=="The game is down")][0].number // empty')
           if [ $up = 1 ] && [ -z "$open" ]; then { echo "@$OWNER"; echo; cat said.txt; echo; echo "Checked three times. This closes by itself when the game is back."; } | gh issue create --title "The game is down" --body-file -; fi
           if [ $up = 0 ] && [ -n "$open" ]; then gh issue close "$open" --comment "@$OWNER The game is back."; fi
-      - if: github.event_name == 'push'
-        run: |
-          u=$(gh issue create --title "Test: this is how the alert reaches you" --body "@$OWNER The game is fine. If this came by email, the alert works."); gh issue close "$u"

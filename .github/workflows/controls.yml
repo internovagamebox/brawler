@@ -1,0 +1,18 @@
+# The owner's buttons: Actions, Game controls, Run workflow. Only people who can change this project can press them.
+name: Game controls
+on:
+  workflow_dispatch:
+    inputs:
+      what: { description: What to do, type: choice, required: true, options: [Show Back soon, Bring the game back, Undo the last update] }
+      where: { description: Which game, type: choice, required: true, options: [Both, Website, Online game] }
+permissions: { contents: write }
+concurrency: controls
+jobs:
+  press:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { WHAT: '${{ inputs.what }}', WHERE: '${{ inputs.where }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: bash tools/controls.sh
