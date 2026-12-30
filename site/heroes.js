@@ -1,7 +1,7 @@
 // Fighters: loads the sculpted heroes, paints them (cel shading, ink outline, faces) and hangs them on a skeleton.
 // The sculpts are made by tools/sculpt.py. Weapons are built here.
 import { spare, LITE } from './spare.js';
-import * as THREE from 'three';
+import * as THREE from 'three'; import { Bones, hang } from './bones.js';
 import { HAIRS, made, read, looks } from './maker.js'; import { pack, part as fetchPart } from './packs.js';
 const { abs, max, hypot, atan2, sin, cos, PI } = Math;
 
@@ -275,8 +275,8 @@ export function makeHero(look, c1, c2, fit = '', flag = null) {
   if (!fit && HERO[look].made) fit = hasFit('starter', look) ? 'starter' : FIT_NAMES.find(f => hasFit(f, look)) || 'starter'; /* whatever has been fetched: never nothing */ const kit = fit ? dressed(look, fit) : store[look], { g, mid, tiny, d, lg } = kit, by = {}, bones = [], rest = {};
   for (const [n, par, x, y, z] of d.bones) { const b = new THREE.Bone(); b.name = n; rest[n] = new THREE.Vector3(x, y, z); b.position.copy(rest[n]); if (par) { b.position.sub(rest[par]); by[par].add(b); } by[n] = b; bones.push(b); }
   const pal = palette(look, c1, c2, fit), mat = toon(pal, faceSheet(look, c1, c2)), inkM = inkMat(true, pal), mesh = new THREE.SkinnedMesh(g, mat), root = new THREE.Group(), body = new THREE.Group(); root.add(body); if (HERO[look].fire) for (const m of [mat, inkM]) { m.uniforms.fire = { value: 1 }; m.uniforms.fireC = { value: HERO[look].fire.map(C) }; } if (kit.skin) { mat.uniforms.paint.value = fit && !kit.whole ? 0 : 1; for (const k in PAINT[look] || {}) if (!fit || k === '0' && !kit.whole) pal[k] = C(PAINT[look][k]); mat.uniforms.skin.value = kit.skin; mat.uniforms.bump.value = kit.skin.bump; inkM.defines = { SMOOTH: 1 }; } body.add(by.hips, mesh); root.updateMatrixWorld(true);
-  const sk = new THREE.Skeleton(bones); mesh.bind(sk, new THREE.Matrix4()); mesh.frustumCulled = false; const shade = new THREE.SkinnedMesh(lg, SHADE); shade.bind(sk, new THREE.Matrix4()); shade.castShadow = true; shade.frustumCulled = false; body.add(shade); shade.onBeforeShadow = () => lg.setDrawRange(0, Infinity); shade.onBeforeRender = () => lg.setDrawRange(0, 0); // seen by the sun, never by the camera
-  const ink = new THREE.SkinnedMesh(g, inkM); ink.bind(sk, new THREE.Matrix4()); ink.frustumCulled = false; body.add(ink);
+  const sk = new Bones(bones); hang(mesh, sk); mesh.frustumCulled = false; const shade = new THREE.SkinnedMesh(lg, SHADE); hang(shade, sk); shade.castShadow = true; shade.frustumCulled = false; body.add(shade); shade.onBeforeShadow = () => lg.setDrawRange(0, Infinity); shade.onBeforeRender = () => lg.setDrawRange(0, 0); // seen by the sun, never by the camera
+  const ink = new THREE.SkinnedMesh(g, inkM); hang(ink, sk); ink.frustumCulled = false; body.add(ink);
   let patch = null; if (flag && !kit.whole && !(kit.skin && HERO[look].wear) && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? (kit.skin && !fit ? .085 : .10) : look === 'sable' && !fit && kit.skin ? .085 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
   let back = null; if (fit === 'ninja' && mat) { back = new THREE.Group(); const p = palette(look, c1, c2, fit), geo = shapeCache.back ||= join(SHAPES.back()); back.add(new THREE.Mesh(geo, toon(p, null, false)), new THREE.Mesh(inkCache.back ||= weld(geo), inkMat(false, p))); back.position.set(.02, .10, -.178); back.rotation.set(0, 0, -.66); by.chest.add(back); }
   let stones = null; if (fit === 'gold') { mat.uniforms.gilt.value = 1; stones = new THREE.Mesh(shapeCache.stones ||= stonesShape(), STONE_M ||= new THREE.MeshBasicMaterial({ vertexColors: true })); stones.position.set(0, .08, HERO[look].fem ? STONES.f : STONES.m); by.chest.add(stones); }

@@ -465,17 +465,24 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
 }
 /* A room of friends: their squads start in pairs, two to an island, so they meet. */
 function meetUp(w, teams, spot) { [...w.near, ...teams.filter(t => !w.near.includes(t))].forEach((t, k) => w.home[t] = spot(k)); }
+/* Which squad starts where: squads with real people are kept apart first, then squads of one country. spots: the places, two on each island; of(spot) is its island. */
+function dealSpots(w, all, spots, of) {
+  const teams = [...new Set(all.map(c => c.team))], flag = t => all.find(c => c.team === t).flag, real = t => all.some(c => c.team === t && !c.bot), many = t => teams.filter(q => flag(q) === flag(t)).length, put = [];
+  teams.sort((a, b) => real(b) - real(a) || many(b) - many(a) || (flag(a) < flag(b) ? -1 : flag(a) > flag(b) ? 1 : a - b));
+  for (const t of teams) { let to = 0, bd = 1e9; spots.forEach((p, k) => { const used = put.filter(q => q.k === k).length, here = put.filter(q => of(spots[q.k]) === of(p)), d = used * 1e4 + here.filter(q => flag(q.t) === flag(t)).length * 1e3 + (real(t) ? here.filter(q => real(q.t)).length * 100 : 0) + here.length * 10 + k * .01; if (d < bd) { bd = d; to = k; } }); put.push({ t, k: to }); w.home[t] = spots[to]; }
+  return teams;
+}
 /* Two squads on opposite sides of each outer island, never two from the same country. */
 function startSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = { a: k % 4 + 1, side: k < 4 ? 1 : -1 }); if (w.near) meetUp(w, teams, k => ({ a: (k >> 1) % 4 + 1, side: k % 2 ? -1 : 1 })) /* a big room can have more than 8 teams: they share a side */; }
-  const h = w.home[f.team], I = w.isles[h.a], n = all.slice(0, i).filter(c => w.home[c.team].a === h.a && w.home[c.team].side === h.side).length - 1, d = I.hx ? 9.5 : I.hole ? 7 : I.r - 3, ns = h.a % 2; // squads face each other across the middle
-  const x = I.x + (I.hx ? d * h.side + (n ? .8 * h.side : 0) : ns ? d * h.side : n * 1.7), z = I.z + (I.hx ? n * 1.8 : ns ? n * 1.7 : d * h.side); place(f, x, 0, z); const g = groundAt(w, x, z); if (g) f.y = g; f.yaw = I.hole ? atan2(I.x + 7 * ns - x, I.z - z) : atan2(I.x - x, I.z - z);
+  if (!w.home.length) { const teams = dealSpots(w, all, [1, -1].flatMap(side => [1, 2, 3, 4].map(a => ({ a, side }))), p => p.a); if (w.near) meetUp(w, teams, k => ({ a: (k >> 1) % 4 + 1, side: k % 2 ? -1 : 1 })) /* a big room can have more than 8 teams: they share a side */; }
+  const h = w.home[f.team], I = w.isles[h.a], n = all.slice(0, i).filter(c => w.home[c.team].a === h.a && w.home[c.team].side === h.side).length - 1, d = I.hx ? 9.5 : I.hole ? (n ? 5.2 : 7) : I.r - 3, wide = I.hole ? 4.6 : 4.2, ns = h.a % 2; // squads face each other across the middle
+  let x = I.x + (I.hx ? d * h.side - (n ? 2.4 * h.side : 0) : ns ? d * h.side : n * wide), z = I.z + (I.hx ? n * 2.2 : ns ? n * wide : d * h.side); for (const p of w.pads) { const q = hypot(x - p.x, z - p.z); if (p.from === h.a && q < PAD.r + .3) { const k = (PAD.r + .35) / (q || 1), c = hypot(p.x - I.x, p.z - I.z) || 1; if (q > .2) { x = p.x + (x - p.x) * k; z = p.z + (z - p.z) * k; } else { x -= (p.x - I.x) / c * (PAD.r + .35); z -= (p.z - I.z) / c * (PAD.r + .35); } } } /* nobody starts on a booster */ place(f, x, 0, z); const g = groundAt(w, x, z); if (g) f.y = g; f.yaw = I.hole ? atan2(I.x + 7 * ns - x, I.z - z) : atan2(I.x - x, I.z - z);
 }
 
 /* The Spire: two squads on each big floor, one on the West and one on the Low Perch. Squads from one country start on different floors. */
 const PERCHES = [[0, .4], [1, 1], [2, 0], [3, 0], [0, .4 + PI], [1, 1 + PI], [2, PI], [5, 0]];
 function perchSpot(w, all, f, i) {
-  if (!w.home.length) { const teams = [...new Set(all.map(c => c.team))], n = t => all.find(c => c.team === t).flag, many = q => teams.filter(t => n(t) === q).length; teams.sort((a, b) => many(n(b)) - many(n(a)) || (n(a) < n(b) ? -1 : n(a) > n(b) ? 1 : a - b)).forEach((t, k) => w.home[t] = PERCHES[k % 8]); if (w.near) meetUp(w, teams, k => PERCHES[(k >> 1) % 4 + (k % 2 ? 4 : 0)]); }
+  if (!w.home.length) { const teams = dealSpots(w, all, PERCHES, p => p[0]); if (w.near) meetUp(w, teams, k => PERCHES[(k >> 1) % 4 + (k % 2 ? 4 : 0)]); }
   const [k, turn] = w.home[f.team], I = w.isles[k], n = all.slice(0, i).filter(c => w.home[c.team].join() === w.home[f.team].join()).length, d = I.r > 5 ? I.r - 2.2 : 1.6, step = I.r > 5 ? .3 : .8, way = (t, m) => t + (m - 1) * step, clear = t => [0, 1, 2].every(m => w.pads.every(p => p.from !== k || hypot(I.x + sin(way(t, m)) * d - p.x, I.z + cos(way(t, m)) * d - p.z) > PAD.r + .2));
   let t = turn; for (let q = 1; q < 64 && !clear(t); q++) t = turn + (q % 2 ? 1 : -1) * ceil(q / 2) * .1; const b = way(t, n); /* nobody starts on a booster */ place(f, I.x + sin(b) * d, I.y, I.z + cos(b) * d); f.grounded = true; f.yaw = I.r > 5 ? b + PI + (I.core ? 1.3 : 0) : atan2(-I.x, -I.z);
 }
@@ -952,7 +959,7 @@ export function step(w, inputs = {}) {
     if (f.y < ARENA.floor || !w.tall && m < -39 && f.y < 12 && !f.flyT && I.state !== 'gone') ko(w, f);
   }
   if (w.secrets) secrets(w);
-  if (w.melee && !w.over && solo < 0) crowded(w);
+  if (w.melee && !w.over && solo < 0) { crowded(w); if (w.full && w.phase < SPREAD.until && (w.spreadT = (w.spreadT ?? 1.5) - DT) <= 0) { w.spreadT = SPREAD.every; spreadOut(w); } }
   for (let i = 0; i < w.f.length; i++) for (let j = i + 1; j < w.f.length; j++) {
     const a = w.f[i], b = w.f[j]; if (solo >= 0 && i !== solo && j !== solo) continue; if (a.st === 'dead' || b.st === 'dead' || abs(a.y - b.y) > 1.4 || a.st === 'dodge' || b.st === 'dodge' || a.move?.roller || b.move?.roller || w.ten && (a.st === 'limit' || b.st === 'limit') || a.juggle >= 0 || b.juggle >= 0 || (a.st === 'stun' && !a.grounded) || (b.st === 'stun' && !b.grounded)) continue;
     const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz); const room_ = .85 + ((a.boss ? BOSS[a.boss].wide : 0) + (b.boss ? BOSS[b.boss].wide : 0)) * .6; if (d > room_ || d < .001) continue;
@@ -990,7 +997,7 @@ function ageItems(w) {
   if (w.items.some(i => i.gone)) w.items = w.items.filter(i => !i.gone);
 }
 /* The first step of the shortest way between two floors of The Spire: a pad, or a drop to the floor below. */
-const hop = (w, from, to) => { const seen = new Set([from]), line = [[from, null]]; for (const [k, first] of line) { if (k === to) return first; for (const p of w.pads) if (p.from === k && p.to !== k && padOn(w, p) && !seen.has(p.to)) { seen.add(p.to); line.push([p.to, first || p]); } if (k < 2 && !seen.has(k + 1)) { seen.add(k + 1); line.push([k + 1, first || 'drop']); } } return null; };
+const hop = (w, from, to) => { const seen = new Set([from]), line = [[from, null]]; for (const [k, first] of line) { if (k === to) return first; for (const p of w.pads) if (p.from === k && p.to !== k && padOn(w, p) && !seen.has(p.to)) { seen.add(p.to); line.push([p.to, first || p]); } if (w.tall && k < 2 && !seen.has(k + 1)) { seen.add(k + 1); line.push([k + 1, first || 'drop']); } } return null; };
 /* Launch pads throw you to another island; springs throw you up. */
 function ride(w, f, I) {
   if (f.st !== 'free' || f.climbCd > 0) { f.padT = 0; return; }
@@ -1024,10 +1031,10 @@ function beside(w, f, d, up) {
   const p = w.f[0], C = w.stage && p.st === 'dead' ? w.isles[w.quest.check] : p, y = gnd(w, C.x, C.z, C.y + 1) ?? C.y; let x = C.x, z = C.z; for (const a of [1.6, -1.6, 2.6, -2.6, 0]) { const q = C.x + sin((p.yaw || 0) + a) * d, r = C.z + cos((p.yaw || 0) + a) * d; if (abs((groundAt(w, q, r, C.y + .6) ?? 1e9) - y) < .6) { x = q; z = r; break; } }
   place(f, x, y + up, z); f.grounded = !up; f.yaw = p.yaw || 0; f.inv = 1; f.ai.apart = 0;
 }
-/* Return beside a living squadmate, on a safe island, as far from rivals as possible. */
-export function comeBack(w, f) {
+/* Return beside a living squadmate, on a safe island, as far from rivals as possible. In a full match also away from a crowd, and away from real people of other squads: another island is taken if the squadmate's is packed. */
+export function comeBack(w, f, join = false) { // join: they have just come in from a friend's link or the queue, and land beside their team
   if (f.pal) return beside(w, f, 1.4, 4.4); if (w.stage) return w.stage.back(w, f, place);
-  const safe = open(w), mate = w.f.find(q => q !== f && q.team === f.team && q.st !== 'dead' && safe.includes(isleAt(w, q.x, q.z, q.y)) && !(w.tall && q.y < -.5)), floors = w.tall && safe.filter(q => q.r > 5), I = w.tall && w.rng() < .6 && floors.length ? floors[Math.floor(w.rng() * floors.length)] : mate ? isleAt(w, mate.x, mate.z, mate.y) : safe[Math.floor(w.rng() * safe.length)] || w.isles[0]; let best = null, bd = -1;
+  const safe = open(w), mate = w.f.find(q => q !== f && q.team === f.team && q.st !== 'dead' && safe.includes(isleAt(w, q.x, q.z, q.y)) && !(w.tall && q.y < -.5)), floors = w.tall && safe.filter(q => q.r > 5), busy = i => w.f.filter(e => e !== f && e.lives > 0 && e.st !== 'dead' && isleAt(w, e.x, e.z, e.y) === i).reduce((n, e) => n + (e.bot || e.team === f.team ? 1 : 2.5), 0), calm = !join && w.melee && w.full && w.phase < SPREAD.until && [...(w.tall ? floors : safe)].sort((a, b) => busy(a) - (mate && isleAt(w, mate.x, mate.z, mate.y) === a ? 2 : 0) - busy(b) + (mate && isleAt(w, mate.x, mate.z, mate.y) === b ? 2 : 0))[0], I = calm || (w.tall && w.rng() < .6 && floors.length ? floors[Math.floor(w.rng() * floors.length)] : mate ? isleAt(w, mate.x, mate.z, mate.y) : safe[Math.floor(w.rng() * safe.length)] || w.isles[0]); let best = null, bd = -1;
   for (let n = 0; n < 8; n++) { const p = spotOn(w, I, 3); let d = 30; for (const e of w.f) if (isEnemy(f, e)) d = min(d, hypot(e.x - p.x, e.z - p.z)); if (d > bd) { bd = d; best = p; } }
   place(f, best.x, w.tall ? I.y + 4.4 : 6, best.z); if (w.tall) f.grounded = false; f.hideT = f.glow = f.hid = 0; const [nx, nz] = inland(I, f.x, f.z); f.yaw = atan2(nx, nz); bladeUp(w, f);
 }
@@ -1094,6 +1101,31 @@ export function ko(w, f) {
   if (alive.size <= 1 && !w.over) { if (alive.size && !w.places.includes([...alive][0])) w.places.unshift([...alive][0]); w.over = true; w.winner = alive.size ? [...alive][0] : f.team; w.events.push({ type: 'end' }); }
 }
 
+/* ---------- several small fights instead of one big one [owner, Dec 30, 2026: "Fights are best between 3-4 players"] ----------
+   Twice a second the arena is looked over. Too many in one place: two computer rivals take their fight to a free spot. Somebody left alone: the nearest free computer rival comes. Real people are never moved; until the Showdown only. */
+export const SPREAD = { every: .5, link: 4.2, best: 4, far: 7.5, alone: 6, time: 8, hop: 12, settle: 5, until: 3 };
+const spotsOf = I => I.hx ? [-8, 0, 8].map(x => [I.x + x, I.z]) : I.hole ? [0, 1, 2].map(k => [I.x + sin(k * 2.094) * 7, I.z + cos(k * 2.094) * 7]) : I.r < 6 ? [[I.x, I.z]] : [-1, 1].map(k => [I.x + sin(.8) * k * (I.core ? 5 : I.r - 3.4), I.z + cos(.8) * k * (I.core ? 5 : I.r - 3.4)]);
+export function knots(w) { // who stands with whom
+  const L = w.f.filter(f => f.lives > 0 && f.st !== 'dead' && f.y > (w.tall ? -9 : -2)), seen = new Set(), all = [];
+  for (const f of L) { if (seen.has(f)) continue; const l = [], q = [f]; seen.add(f); while (q.length) { const a = q.pop(); l.push(a); for (const b of L) if (!seen.has(b) && abs(a.y - b.y) < 3 && horiz(a, b) < SPREAD.link) { seen.add(b); q.push(b); } } for (const m of l) m.mob = l.length; all.push(l); } return all;
+}
+function spreadOut(w) {
+  const K = SPREAD, all = knots(w), isle = f => w.isles.indexOf(isleAt(w, f.x, f.z, f.y)), free = f => f.bot && f.bot !== 'still' && !f.ai.post && f.st === 'free' && f.grounded && !(f.ai.calm > w.t);
+  for (const f of w.f) if (f.ai.post && (f.st === 'dead' || w.t > f.ai.post.till || w.isles[f.ai.post.isle].state !== 'safe')) f.ai.post = null;
+  const spots = w.isles.flatMap((I, isle) => I.state === 'safe' ? spotsOf(I).map(([x, z]) => ({ x, z, isle, y: I.y || 0 })) : []);
+  for (const p of spots) p.n = w.f.filter(f => f.lives > 0 && (f.ai.post ? f.ai.post.x === p.x && f.ai.post.z === p.z && f.ai.post.isle === p.isle : f.st !== 'dead' && abs(f.y - p.y) < 3 && hypot(f.x - p.x, f.z - p.z) < 5)).length;
+  const best = (f, n, c) => { let to = null, b = 1e9; const k = isle(f); for (const p of spots) { if (p.n + n > K.best || c && p.isle === k && hypot(p.x - c.x, p.z - c.z) < K.far) continue; const d = hypot(p.x - f.x, p.z - f.z) + (p.isle === k ? 0 : K.hop) - (p.n ? n < 2 ? p.n === 2 ? 8 : 5 : 6 : 0); if (d < b && (p.n || n > 1)) { b = d; to = p; } } return to; };
+  const send = (f, p) => { f.ai.post = { x: p.x, z: p.z, isle: p.isle, till: w.t + K.time }; f.ai.calm = w.t + K.time + 2; p.n++; };
+  for (const l of all.sort((a, b) => b.length - a.length)) { if (l.length <= K.best) break; const c = { x: l.reduce((n, f) => n + f.x, 0) / l.length, z: l.reduce((n, f) => n + f.z, 0) / l.length }, people = l.filter(f => !f.bot);
+    const go = l.filter(free).sort((a, b) => horiz(b, c) - horiz(a, c) + (people.length ? min(...people.map(p => horiz(b, p))) - min(...people.map(p => horiz(a, p))) : 0)); let over = l.length - K.best + 1;
+    while (over > 1) { const a = go.shift(), b = a && go.find(q => q.team !== a.team); if (!b) break; const p = best(a, 2, c); if (!p) break; go.splice(go.indexOf(b), 1); send(a, p); send(b, p); a.ai.on = b.id; b.ai.on = a.id; over -= 2; }
+  }
+  // nobody is left alone for long: a person first, then computer fighters
+  const lonely = w.f.filter(f => f.lives > 0 && f.st !== 'dead' && f.y > -2 && !f.ai.post && !w.f.some(e => isEnemy(f, e) && abs(e.y - f.y) < 3 && horiz(e, f) < K.alone)).sort((a, b) => !!a.bot - !!b.bot);
+  for (const f of lonely) { if (!f.bot) { if (w.f.some(q => q.ai.post?.who === f.id)) continue; const q = w.f.filter(q => free(q) && isEnemy(f, q) && !(q.mob > 1 && q.mob < 4)).sort((a, b) => horiz(a, f) - horiz(b, f) + (isle(a) !== isle(f) ? K.hop : 0) - (isle(b) !== isle(f) ? K.hop : 0))[0], k = isle(f); if (q && w.isles[k].state === 'safe') { send(q, { x: f.x, z: f.z, isle: k, n: 0 }); q.ai.post.who = f.id; } }
+    else if (free(f)) { const p = best(f, 1); if (p && hypot(p.x - f.x, p.z - f.z) > 4) send(f, p); } }
+}
+
 /* ---------- computer players ---------- */
 /* Your squadmate stays with you, fights whoever comes near, and leaps across to you when you have gone on ahead. Only you can do the task of a stage. */
 const PAL = { far: 10, high: 3, wait: 1, see: 7 };
@@ -1133,6 +1165,11 @@ function think(w, f) {
     if (I.hole) { const cx = f.x - I.x, cz = f.z - I.z, c = hypot(cx, cz) || 1, t = max(0, min(q, -(cx * ax + cz * az))); if (hypot(cx + ax * t, cz + az * t) < I.hole + 1) { const s = cx * az - cz * ax > 0 ? 1 : -1; ax = -cz / c * s; az = cx / c * s; const fix = (7 - c) * .25; ax += cx / c * fix; az += cz / c * fix; } }
     o.mx = ax; o.mz = az; a.stuck = f.grounded && f.st === 'free' && hypot(f.vx, f.vz) < 2 ? (a.stuck || 0) + DT : 0; if (a.stuck > .3) { o.jump = 1; a.stuck = 0; } if (!pad && m < 1.4 && I.plats.length < 9) { o.mx += inX; o.mz += inZ; }
   };
+  if (a.post && I.state !== 'warn' && f.st === 'free' && f.grounded) { // on the way to a fight of their own
+    const p = a.post, k = w.isles.indexOf(I), who = p.who !== undefined && w.f[p.who]; if (who && who.st !== 'dead') { p.x = who.x; p.z = who.z; }
+    if (k === p.isle) { if (hypot(p.x - f.x, p.z - f.z) < 2.6) { a.post = null; a.stay = SPREAD.settle; } else { walk(p.x, p.z); return o; } }
+    else { const way = w.pads.length && hop(w, k, p.isle); if (way === 'drop') { const b = atan2(f.x, f.z); walk(sin(b) * (I.r + 1.2), cos(b) * (I.r + 1.2), true); return o; } if (way) { a.pad = way.id; walk(way.x, way.z, true); return o; } a.post = null; }
+  }
   // Leave a falling island, or go where the fight is.
   if (w.pads.length) {
     a.stay = (a.stay || 0) - DT; if (w.tall && a.lurk > 0) { a.lurk -= DT; const c = room(w, f); if (c && f.st === 'free' && f.hid && !w.f.some(x => isEnemy(f, x) && abs(x.y - f.y) < 3 && horiz(x, f) < 4.2)) { const b = c.doors[a.side > 0 ? 0 : 1] + .95, gx = sin(b) * 2.1 - f.x, gz = cos(b) * 2.1 - f.z; if (hypot(gx, gz) > .4) { o.mx = gx; o.mz = gz; } return o; } } // lie in wait beside a doorway
@@ -1144,14 +1181,14 @@ function think(w, f) {
       else { const t = w.f.filter(x => isEnemy(f, x) && x.st !== 'dead').map(x => w.isles.indexOf(isleAt(w, x.x, x.z, x.y))).filter(q => q !== k)[0], way = hop(w, k, k === H ? t ?? k : H); a.lurk = 0; if (way === 'drop') { if (!a.drop) { const b = atan2(f.x, f.z); a.drop = [sin(b) * (I.r + 1.2), cos(b) * (I.r + 1.2)]; a.fall = k + 1; } walk(...a.drop, true); return o; } a.drop = null; if (way) { a.last = way.from; a.pad = way.id; walk(way.x, way.z, true); return o; } }
     } else if (here) a.home = 8;
     if ((flee || !here && a.stay < 0 && !hold || a.trip < 0) && f.st === 'free' && f.grounded) {
-      let p = w.pads[a.pad]; if (!p || w.isles[p.from] !== I || !padOn(w, p)) { const crowd = k => w.f.filter(x => isEnemy(f, x) && on(w, w.isles[k], x) && seen(w, f, x)).length, mates = k => w.f.filter(x => x !== f && x.team === f.team && x.st !== 'dead' && on(w, w.isles[k], x)).length, cost = q => hypot(q.x - f.x, q.z - f.z) * (flee ? 1 : .4) - (flee ? 0 : min(4, crowd(q.to)) * 2 + mates(q.to) * 3) + (crowd(q.to) > 7 ? 8 : 0) + (w.tall ? (a.last === q.to ? 6 : 0) + rnd() * 6 - (w.isles[q.to].r < 5 && !flee ? rnd() * (q.to === 5 ? 40 : 16) : 0) - (q.kind === 'sky' ? 6 : 0) : 0); if (w.tall && I.r > 5 && w.isles[w.isles.indexOf(I) + 1].state === 'safe' && I.y > 0 && rnd() < .35 + .15 * crowd(I.y > 9 ? 1 : 2)) { const b = atan2(f.x, f.z); a.drop = [sin(b) * (I.r + 1.2), cos(b) * (I.r + 1.2)]; a.stay = 3 + rnd() * 3; } p = w.pads.filter(q => w.isles[q.from] === I && padOn(w, q)).map(q => [cost(q), q]).sort((x, y) => x[0] - y[0])[0]?.[1]; a.pad = p ? p.id : -1; }
+      let p = w.pads[a.pad]; if (!p || w.isles[p.from] !== I || !padOn(w, p)) { const crowd = k => w.f.filter(x => isEnemy(f, x) && on(w, w.isles[k], x) && seen(w, f, x)).length, mates = k => w.f.filter(x => x !== f && x.team === f.team && x.st !== 'dead' && on(w, w.isles[k], x)).length, cost = q => hypot(q.x - f.x, q.z - f.z) * (flee ? 1 : .4) - (flee ? 0 : min(4, crowd(q.to)) * 2 + mates(q.to) * 3) + (crowd(q.to) > (w.melee ? 4 : 7) ? 8 : 0) + (w.tall ? (a.last === q.to ? 6 : 0) + rnd() * 6 - (w.isles[q.to].r < 5 && !flee ? rnd() * (q.to === 5 ? 40 : 16) : 0) - (q.kind === 'sky' ? 6 : 0) : 0); if (w.tall && I.r > 5 && w.isles[w.isles.indexOf(I) + 1].state === 'safe' && I.y > 0 && rnd() < .35 + .15 * crowd(I.y > 9 ? 1 : 2)) { const b = atan2(f.x, f.z); a.drop = [sin(b) * (I.r + 1.2), cos(b) * (I.r + 1.2)]; a.stay = 3 + rnd() * 3; } p = w.pads.filter(q => w.isles[q.from] === I && padOn(w, q)).map(q => [cost(q), q]).sort((x, y) => x[0] - y[0])[0]?.[1]; a.pad = p ? p.id : -1; }
       if (a.drop && w.isles[w.isles.indexOf(I) + 1]?.state === 'safe') { walk(...a.drop, true); return o; } a.drop = null;
       if (p) { a.last = p.from; walk(p.x, p.z, true); return o; }
     } else if (here && !flee && !(a.trip < 0)) { a.pad = -1; a.drop = null; }
     if (a.drop) { if (f.grounded && f.st === 'free' && !here && w.isles[w.isles.indexOf(I) + 1]?.state === 'safe') { walk(...a.drop, true); return o; } a.drop = null; }
   }
   let e = null, bd = 99;
-  for (const x of w.f) if (isEnemy(f, x) && (!w.pads.length || hypot(x.x - f.x, x.z - f.z) < 24) && (!w.tall && abs(x.y - f.y) < 12 || w.tall && abs(x.y - f.y) < 4 && seen(w, f, x))) { const others = w.f.filter(q => q !== f && q.bot && q.ai.on === x.id).length, d = horiz(x, f) + (w.melee ? (rivalOf(w, x) === f.id ? -5 : rivalOf(w, x) >= 0 ? 7 : 0) + (others > 1 ? 9 : others * 3) + (a.on === x.id ? -3 : 0) : others * 3 + (a.on === x.id ? -1.5 : 0)) + (x.y < -.5 ? 6 : 0); if (d < bd) { bd = d; e = x; } }
+  for (const x of w.f) if (isEnemy(f, x) && (!w.pads.length || hypot(x.x - f.x, x.z - f.z) < 24) && (!w.tall && abs(x.y - f.y) < 12 || w.tall && abs(x.y - f.y) < 4 && seen(w, f, x))) { const others = w.f.filter(q => q !== f && q.bot && q.ai.on === x.id).length, d = horiz(x, f) + (w.melee ? (rivalOf(w, x) === f.id ? -5 : rivalOf(w, x) >= 0 ? 7 : 0) + (others > 1 ? 9 : others * 3) + (w.full && w.phase < SPREAD.until && x.mob >= SPREAD.best && horiz(x, f) > 3 ? 7 : 0) + (a.on === x.id ? -3 : 0) : others * 3 + (a.on === x.id ? -1.5 : 0)) + (x.y < -.5 ? 6 : 0); if (d < bd) { bd = d; e = x; } }
   if (!e) return o; a.on = o.target = e.id; const queue = w.melee && !(a.turn && a.turnOn === e.id); if (queue) a.wait = max(a.wait, .6);
   const dx = e.x - f.x, dz = e.z - f.z, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, reach = f.weapon === 'gun' ? 2 : comboOf(f, f.weapon)[0].reach;
 

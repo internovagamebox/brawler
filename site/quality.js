@@ -19,7 +19,7 @@ export function timeChip(gl) {
     const N = 1024, rt = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false }), s = new THREE.Scene(), c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), px = new Uint8Array(4);
     const m = new THREE.ShaderMaterial({ depthTest: false, uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){vec3 p=vec3(gl_FragCoord.xy*.01,k);for(int i=0;i<48;i++)p=abs(fract(p.yzx*1.31+sin(p*2.1+float(i)))*2.-1.);gl_FragColor=vec4(p,1.);}' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q);
     const was = gl.getRenderTarget(), run = n => { const t = performance.now(); for (let i = 0; i < n; i++) { m.uniforms.k.value = i * .37; gl.render(s, c); } gl.readRenderTargetPixels(rt, 0, 0, 1, 1, px); return performance.now() - t; };
-    gl.setRenderTarget(rt); const first = run(1); let n = 2, t = first > 60 ? first * 2 : run(n); while (t < 25 && n < 64) { n *= 2; t = run(n); } gl.setRenderTarget(was); rt.dispose(); m.dispose(); q.geometry.dispose(); return t / n;
+    gl.setRenderTarget(rt); const first = run(1); let n = first > 60 ? 1 : 2, t = run(n); /* the first pass also makes the drawing program, which says nothing about the chip */ while (t < 25 && n < 64) { n *= 2; t = run(n); } gl.setRenderTarget(was); rt.dispose(); m.dispose(); q.geometry.dispose(); return t / n;
   } catch { return 9; }
 }
 /* Which level to start on. memory is in GB, or undefined where the phone does not say. */
