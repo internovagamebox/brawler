@@ -1,4 +1,5 @@
 // The island and everything around it. Heights and sizes that matter to the fight come from sim.js.
+import { spare } from './spare.js';
 import * as THREE from 'three';
 import * as S from './sim.js';
 import { url, first } from './packs.js';
@@ -42,7 +43,8 @@ export const FLOOR = [
   { base: ['#c4b8b2', '#b8aca7', '#cfc5bf', '#ada19d'], joint: '#7d7277', ink: '#c23a4a', ink2: '#c23a4a' },
   { base: ['#bccbc6', '#b0c0bb', '#c8d5d1', '#a4b5b1'], joint: '#778a88', ink: '#e0559a', ink2: '#1f9c96' },
 ];
-export function floorTexture(I, F, size = 1024) {
+export function floorTexture(I, F, size = 1024) { const from = seed, t = new THREE.CanvasTexture(floorArt(I, F, size)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return spare(t, () => { const was = seed; seed = from; const cv = floorArt(I, F, size); seed = was; return cv; }); }
+function floorArt(I, F, size) {
   const hw = I.hx || I.r, hh = I.hz || I.r, k = size / (2 * hw), cv = document.createElement('canvas'); cv.width = size; cv.height = Math.round(2 * hh * k); const x = cv.getContext('2d'); x.scale(k, k); x.translate(hw, hh); x.fillStyle = F.joint; x.fillRect(-hw, -hh, 2 * hw, 2 * hh); x.lineJoin = x.lineCap = 'round';
   const cell = (path, i, j) => { x.fillStyle = F.base[floor(hash(i, j, I.x + 3) * 4)]; path(); x.fill(); x.strokeStyle = '#ffffff'; x.globalAlpha = .28; x.lineWidth = .05; x.stroke(); x.globalAlpha = 1; };
   if (I.hx) for (let i = 0; i < 27; i++) for (let j = 0; j < 4; j++) { const w = 2 * hw / 26, y0 = -hh + j * 2 + (i % 2 ? 1 : 0) - 1; cell(() => { x.beginPath(); x.roundRect(-hw + i * w + .03, y0 + .03, w - .06, 1.94, .08); }, i, j); if (j === 3) cell(() => { x.beginPath(); x.roundRect(-hw + i * w + .03, y0 + 2.03, w - .06, 1.94, .08); }, i, 9); }
@@ -54,12 +56,15 @@ export function floorTexture(I, F, size = 1024) {
   if (I.hx) { x.lineWidth = .2; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(-hw, s * (hh - .75)); x.lineTo(hw, s * (hh - .75)); x.stroke(); } for (let i = -2; i <= 2; i++) { x.beginPath(); x.arc(i * 4.6, 0, .9, 0, 7); x.stroke(); } }
   else if (I.hole) { x.lineWidth = .24; for (const r of [5.0, 9.0]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } x.lineWidth = .12; for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI; x.beginPath(); x.moveTo(cos(a) * 8.7, sin(a) * 8.7); x.lineTo(cos(a + .13) * 8.0, sin(a + .13) * 8.0); x.lineTo(cos(a + .26) * 8.7, sin(a + .26) * 8.7); x.stroke(); } }
   else { x.lineWidth = .24; x.beginPath(); x.arc(0, 0, I.r - 1.1, 0, 7); x.stroke(); x.strokeStyle = F.ink2; x.lineWidth = .14; x.beginPath(); x.arc(0, 0, 2.7, 0, 7); x.stroke(); if (!I.x && !I.z && !I.core) { x.fillStyle = F.ink; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI - PI / 2, r = i % 2 ? 1.0 : 2.35; x.lineTo(cos(a) * r, sin(a) * r); } x.fill(); x.fillStyle = F.ink2; x.beginPath(); x.arc(0, 0, .62, 0, 7); x.fill(); } }
-  x.globalAlpha = 1; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  x.globalAlpha = 1; return cv;
 }
 
 /* Star Fleet, the battleship at night: hexagonal steel panels, with the markings on a second sheet that glows. */
 const STEEL = { base: ['#b3b2cc', '#a5a4c0', '#c0bfd8', '#9796b4'], joint: '#3b3568', neon: ['#2fe6ff', '#ff48d4', '#9d6bff', '#2fe6ff', '#ff48d4'] };
 function neonFloor(I, n) {
+  const art = neonArt(I, n), tex = q => { const t = new THREE.CanvasTexture(art[q]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return spare(t, () => neonArt(I, n)[q]); }; return toonMat({ map: tex(0), emissiveMap: tex(1), emissive: '#ffffff', emissiveIntensity: .75 });
+}
+function neonArt(I, n) {
   const hw = I.hx || I.r, hh = I.hz || I.r, k = 1024 / (2 * hw), make = (w, q) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(hh / hw * w); const x = cv.getContext('2d'); x.scale(q, q); x.translate(hw, hh); return [cv, x]; }, [cv, x] = make(1024, k), [gv, g] = make(512, k / 2), c1 = STEEL.neon[n], c2 = c1 === '#2fe6ff' ? '#ff48d4' : '#2fe6ff', hex = (c, px, py, r) => { c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(px + cos(i * PI / 3) * r, py + sin(i * PI / 3) * r); c.closePath(); };
   x.fillStyle = STEEL.joint; x.fillRect(-hw, -hh, 2 * hw, 2 * hh); g.fillStyle = '#000'; g.fillRect(-hw, -hh, 2 * hw, 2 * hh); const R = 1.15, dx = R * 1.5, dy = R * Math.sqrt(3);
   for (let i = -10; i <= 10; i++) for (let j = -8; j <= 8; j++) { const px = i * dx, py = (j + (i % 2 ? .5 : 0)) * dy; if (abs(px) > hw + 2 || abs(py) > hh + 2) continue; x.fillStyle = STEEL.base[floor(hash(i, j, n + 5) * 4)]; hex(x, px, py, R - .045); x.fill(); x.strokeStyle = '#ffffff'; x.globalAlpha = .4; x.lineWidth = .045; x.stroke(); x.globalAlpha = .3; x.strokeStyle = STEEL.joint; hex(x, px, py, R * .68); x.stroke(); x.globalAlpha = 1; if (hash(i, j, n + 20) < .16) { x.fillStyle = '#6a659a'; hex(x, px, py, R * .5); x.fill(); g.fillStyle = hash(i, j, 3) < .5 ? c1 : c2; hex(g, px, py, R * .26); g.fill(); x.fillStyle = g.fillStyle; hex(x, px, py, R * .26); x.fill(); } }
@@ -67,7 +72,7 @@ function neonFloor(I, n) {
     if (I.hx) { for (const q of [-1, 1]) stroke(c1, .12, () => { c.moveTo(-hw + .6, q * (hh - .75)); c.lineTo(hw - .6, q * (hh - .75)); }); for (let i = -2; i <= 2; i++) stroke(c2, .1, () => { c.moveTo(i * 4.6 - .5, -.9); c.lineTo(i * 4.6 + .5, 0); c.lineTo(i * 4.6 - .5, .9); }); }
     else if (I.hole) { ring(5, c1); ring(9, c1); for (let i = 0; i < 12; i++) stroke(c2, .1, () => { const b = i / 12 * 2 * PI; c.moveTo(cos(b) * 6.2, sin(b) * 6.2); c.lineTo(cos(b) * 7.8, sin(b) * 7.8); }); }
     else { ring(I.r - 1.1, c1); for (let i = 0; i < 4; i++) ring(I.r - 1.9, c2, .1, i * PI / 2 + .3, i * PI / 2 + 1.27); ring(2.6, c2, .1); if (!I.x && !I.z) { ring(1.7, c1, .1); stroke('#ffffff', .12, () => { for (let i = 0; i <= 6; i++) c.lineTo(cos(i * PI / 3) * 1.0, sin(i * PI / 3) * 1.0); }); } } }
-  const tex = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; return toonMat({ map: tex(cv), emissiveMap: tex(gv), emissive: '#ffffff', emissiveIntensity: .75 });
+  return [cv, gv];
 }
 /* A stepped metal hull instead of rock. */
 const HULL = [[1.015, 0], [1.015, -.55], [.95, -.68], [.95, -1.5], [.80, -1.9], [.80, -2.6], [.50, -3.7], [.44, -5.0], [.20, -5.7], [.05, -7.4]];

@@ -8,7 +8,7 @@ export function start({ ac: c, out } = {}) { if (!c || !out || ac) return; ac = 
 export const ahead = (...ks) => { if (on) soon(ks.map(k => 'music-' + k)); };
 export const all = () => Promise.all(['menu', 'battle', 'final', 'victory'].map(ready));
 function begin(k, fade = .05) {
-  if (now?.k === k) return; stop(fade * 4 + .1); const t = bufs[k]; if (!t) { if (ac && on) ready(k); return; } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = t.buf; s.loop = true; [s.loopStart, s.loopEnd] = t.loop.map(q => q + .06); g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(LEVEL[k] || LOUD, ac.currentTime + fade); s.connect(g); g.connect(under); s.start(); now = { k, s, g };
+  if (now?.k === k) return; stop(fade * 4 + .1); const t = bufs[k]; if (!t) { if (ac && on) ready(k); return; } for (const o of k === 'menu' ? ['battle', 'final', 'victory'] : k === 'final' || k === 'battle' ? ['menu'] : []) if (bufs[o]) { delete bufs[o]; delete raw[o].opening; } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = t.buf; s.loop = true; [s.loopStart, s.loopEnd] = t.loop.map(q => q + .06); g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(LEVEL[k] || LOUD, ac.currentTime + fade); s.connect(g); g.connect(under); s.start(); now = { k, s, g };
 }
 const LOUD = .34; // under the hits, never over them
 const LEVEL = { victory: .5, menu: .42 }; // no fight to stay under

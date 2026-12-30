@@ -13,7 +13,7 @@ import * as music from './music.js';
 import { count } from './count.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, homeOf, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
-import { NAME as NICK, why, cleanName } from './names.js'; import { Quality } from './quality.js'; import { picture, guard, wasIn, letGo } from './picture.js';
+import { NAME as NICK, why, cleanName } from './names.js'; import { Quality } from './quality.js'; import { picture, guard, wasIn, letGo, note } from './picture.js'; import { LITE } from './spare.js';
 import { Learn } from './learn.js';
 import { Traps } from './traps.js';
 
@@ -59,7 +59,7 @@ function suggested() { try { const z = Intl.DateTimeFormat().resolvedOptions().t
 
 /* ---------- scene ---------- */
 const gl = await picture($('gl'));
-let ratio = 1, nearBy = 6.5, resizeNext = false; const gfx = new Quality(gl, q => { ratio = min(devicePixelRatio || 1, q.ratio); nearBy = q.near; AIR.rich.value = q.rich; setShadow(q.shadow); resizeNext = true; }, window.LOOK); setArt(gfx.art);
+let ratio = 1, nearBy = 6.5, resizeNext = false; const gfx = new Quality(gl, q => { ratio = min(devicePixelRatio || 1, q.ratio); nearBy = q.near; AIR.rich.value = q.rich; setShadow(q.shadow); resizeNext = true; }, window.LOOK); setArt(gfx.art); LITE.on = gfx.i > 1; note(gfx.label);
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 420);
 buildStage(scene, HOSTS, flagTex); const fx = new FX(scene, calm), trap = new Traps(scene, fx, calm); let placeNow = 'day', tower = null, spire = null, perils = null; const SHOWS = { brazil: { home: 'br', load: () => Promise.all([import('./carnival.js'), import('./brazil.js')]) }, nigeria: { home: 'ng', load: () => Promise.all([import('./party.js'), import('./nigeria.js')]) }, mexico: { home: 'mx', load: () => Promise.all([import('./fiesta.js'), import('./mexico.js')]) }, egypt: { home: 'eg', load: () => Promise.all([import('./dunes.js'), import('./egypt.js')]) }, japan: { home: 'jp', wear: 'gi', load: () => Promise.all([import('./neon.js').then(async D => (await D.ready, D)), import('./japan.js')]) }, england: { home: 'en', wear: 'guard', load: () => Promise.all([import('./bigben.js'), import('./england.js')]) }, iceland: { home: 'is', wear: 'wool', load: () => Promise.all([import('./aurora.js'), import('./iceland.js')]) }, usa: { home: 'us', wear: 'flight', load: () => Promise.all([import('./launch.js'), import('./usa.js')]) } }, shows = {}, MOD = {}; // each arena's drawing and rules

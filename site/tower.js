@@ -1,4 +1,5 @@
 // The Spire at sunset: a ruined stone tower with autumn ivy. Sizes and rules come from sim.js (map 'tower'); this file only draws them. Each floor is its own group, so it can fall.
+import { spare } from './spare.js';
 import * as THREE from 'three';
 import * as S from './sim.js';
 import { circle, crag, floorTexture, merge, PINK, rays, toonMat, turf, VIOLET } from './stage.js';
@@ -14,11 +15,12 @@ const CSS = `#tw{--end:13px;--arrow:polygon(var(--end) 0,calc(100% - var(--end))
 @media(orientation:portrait){#tw{align-content:end}#tw h1{position:absolute;top:calc(20px + var(--t));left:0;right:0;text-align:center}}@media(max-height:460px){#tw{gap:7px}#tw h1{font-size:30px}#tw li{padding:5px 18px 5px 14px;font-size:13px}}`;
 const ROCK = ['#7d6670', '#9b8080', '#c09f8f', '#523f55'], S_R = S.spire().isles.map(I => I.r);
 /* Brick for the core, inside and out, on one picture: the top half is the sunny outside, the bottom half the shady inside. */
-function bricks() {
+function bricks() { const t = new THREE.CanvasTexture(brickArt()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return spare(t, brickArt); }
+function brickArt() {
   const c = document.createElement('canvas'), W = 1024, R = 12; c.width = c.height = W; const x = c.getContext('2d'), r = (i, j, k) => abs(sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5) % 1;
   for (const [y0, cols, joint] of [[0, WALL, '#7d6468'], [W / 2, INNER, '#4d3f4e']]) { x.fillStyle = joint; x.fillRect(0, y0, W, W / 2); const h = W / 2 / R; for (let j = 0; j < R; j++) { const n = 14; for (let i = -1; i < n; i++) { const w = W / n, px = (i + (j % 2) * .5) * w, k = r(i, j, y0); x.fillStyle = cols[k * 4 | 0]; for (const q of [px, px + W]) { x.beginPath(); x.roundRect(q + 2, y0 + j * h + 2, w - 4, h - 4, 6); x.fill(); x.save(); x.clip(); x.fillStyle = '#ffffff30'; x.fillRect(q, y0 + j * h, w, 7); x.fillStyle = '#3a205024'; x.fillRect(q, y0 + (j + 1) * h - 10, w, 10); x.restore(); x.fillStyle = cols[k * 4 | 0]; } } }
     x.strokeStyle = joint; x.lineWidth = 3; x.lineCap = 'round'; for (let i = 0; i < 16; i++) { let px = r(i, 1, 5) * W, py = y0 + 20 + r(i, 2, 5) * (W / 2 - 80), a = 1.2; x.beginPath(); x.moveTo(px, py); for (let q = 0; q < 4; q++) { a += r(i, q, 8) * 1.8 - .9; px += cos(a) * 14; py += abs(sin(a)) * 14; x.lineTo(px, py); } x.stroke(); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; return t;
+  return c;
 }
 /* Curved wall pieces with brick on them: [radius, bottom, top, from angle, angle, facing in?] */
 function walls(list, seg = 24) {

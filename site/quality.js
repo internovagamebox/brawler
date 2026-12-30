@@ -26,7 +26,7 @@ export function timeChip(gl) {
 export function chooseLevel(ms, memory) { let n = ms <= LIMITS.fast ? 'High' : ms <= LIMITS.fair ? 'Medium' : 'Low'; if (memory <= 2) n = 'Low'; else if (memory <= 4 && n === 'High') n = 'Medium'; return n; }
 export class Quality {
   constructor(gl, apply, force) {
-    this.ms = force ? 0 : timeChip(gl); this.apply = apply; this.slow = 0; this.i = START[force] ?? START[chooseLevel(this.ms, navigator.deviceMemory)]; this.fixed = !!force;
+    this.ms = force ? 0 : timeChip(gl); this.apply = apply; this.slow = 0; this.i = START[force] ?? START[chooseLevel(this.ms, navigator.deviceMemory ?? (globalThis.matchMedia?.('(pointer:coarse)').matches ? 4 : undefined))]; this.fixed = !!force;
     if (!force) try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Date.now() - s.at < WEEK && s.i > this.i && s.i < STEPS.length) this.i = s.i; } catch {} // what this phone settled on last time
     this.top = this.i;
   }

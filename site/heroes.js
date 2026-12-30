@@ -1,5 +1,6 @@
 // Fighters: loads the sculpted heroes, paints them (cel shading, ink outline, faces) and hangs them on a skeleton.
 // The sculpts are made by tools/sculpt.py. Weapons are built here.
+import { spare, LITE } from './spare.js';
 import * as THREE from 'three';
 import { HAIRS, made, read, looks } from './maker.js'; import { pack, part as fetchPart } from './packs.js';
 const { abs, max, hypot, atan2, sin, cos, PI } = Math;
@@ -151,8 +152,11 @@ export function palette(look, c1, c2, fit) {
 /* Drawn to grown-up proportions: narrow angled eyes, low brows, the nose half way from eyes to chin, a small firm mouth two thirds down. */
 const faces = {}, STYLE = { bold: {}, gentle: { sy: 1.16, in: -9, out: 11, T: .74, smile: 7 }, sharp: { sy: .84, sx: 1.05, tilt: -.13, in: 3, out: -5, T: 1.12, thin: 1 }, warm: { sx: .97, sy: 1.08, tilt: .03, in: -5, out: 7, nose: 1.5, lips: 1.35, smile: 4 } }; // the four faces a player can choose
 const kept = []; const keep = (key, drop) => { kept.push([key, drop]); if (kept.length > 5) kept.shift()[1](); }; // faces of made-up characters: only the last few stay in memory
-export function faceSheet(look, c1, c2, big = 1) { // calm, shouting, hurt, focused
-  const H = HERO[look], fkey = look + (H.extra === 'paint' ? c1 + c2 : '') + (big > 1 ? big : ''); if (faces[fkey]) return faces[fkey]; const Y = STYLE[H.face] || {}, fuller = Y.lips || 1, wide = Y.nose || 1, N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N * 2 * big; const x = cv.getContext('2d'); x.scale(big, big); x.lineCap = x.lineJoin = 'round'; const INK = '#0c0a10', tone = C(H.skin), dark = tone.x * .3 + tone.y * .6 + tone.z * .1 < .46;
+export function faceSheet(look, c1, c2, big = 1) {
+  const H = HERO[look], fkey = look + (H.extra === 'paint' ? c1 + c2 : '') + (big > 1 ? big : ''); if (faces[fkey]) return faces[fkey]; const art = () => faceArt(look, c1, c2, big > 1 ? big : LITE.on ? .5 : 1), t = new THREE.CanvasTexture(art()); t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (H.made) keep(fkey, () => { t.dispose(); delete faces[fkey]; }); return faces[fkey] = spare(t, art);
+}
+function faceArt(look, c1, c2, big) { // calm, shouting, hurt, focused
+  const H = HERO[look], Y = STYLE[H.face] || {}, fuller = Y.lips || 1, wide = Y.nose || 1, N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N * 2 * big; const x = cv.getContext('2d'); x.scale(big, big); x.lineCap = x.lineJoin = 'round'; const INK = '#0c0a10', tone = C(H.skin), dark = tone.x * .3 + tone.y * .6 + tone.z * .1 < .46;
   for (let k = 0; k < 4; k++) { x.save(); x.translate((k % 2) * N, (k >> 1) * N); x.beginPath(); x.rect(0, 0, N, N); x.clip(); const ey = 166, fem = H.fem, m = N / 2;
     for (const s of [-1, 1]) { x.save(); x.translate(m + s * 104, ey); x.scale(s * 1.36 * (Y.sx || 1), (fem ? 1.56 : 1.46) * (Y.sy || 1)); x.rotate(Y.tilt || 0); const open = [1, 1.22, 1, .86][k];
       if (k === 2) { x.strokeStyle = INK; x.lineWidth = 9; x.beginPath(); x.moveTo(-40, -14); x.lineTo(28, 5); x.lineTo(-36, 20); x.stroke(); }
@@ -175,7 +179,7 @@ export function faceSheet(look, c1, c2, big = 1) { // calm, shouting, hurt, focu
         x.strokeStyle = line; x.lineWidth = 5; x.beginPath(); if (k === 2) { x.moveTo(m - 40, my + 7); x.lineTo(m - 14, my - 7); x.lineTo(m + 12, my + 8); x.lineTo(m + 40, my - 6); } else { x.moveTo(m - 47, my + 3 - sm); x.quadraticCurveTo(m - 20, my - 4 + sm, m, my + 1 + sm); x.quadraticCurveTo(m + 20, my - 4 + sm, m + 47, my + (k ? 5 : 1) - sm * 1.4); } x.stroke();
         if (k !== 2) { x.lineWidth = 3; x.globalAlpha = .6; x.beginPath(); x.moveTo(m - 17, my + 24); x.quadraticCurveTo(m, my + 29, m + 17, my + 24); x.stroke(); x.globalAlpha = 1; } } }
     x.restore(); }
-  const t = new THREE.CanvasTexture(cv); t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (H.made) keep(fkey, () => { t.dispose(); delete faces[fkey]; }); return faces[fkey] = t;
+  return cv;
 }
 /* Marks on the face: drawn under the nose and mouth, over the skin. */
 function extras(x, H, m, c1, c2, dark) {
