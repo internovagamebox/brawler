@@ -7,6 +7,9 @@ const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = 
 /* Every number here is a first guess, to be tuned with real players.
    low, high: how far a drum throws you, plain and with Jump pressed as you land (early, late: the seconds that count). hits: a plain hit cracks a sun once, a timed one twice. */
 export const DRUM = { r: 2.9, h: 1, low: 5.3, high: 6.4, early: .32, late: .13, near: 3 }, SUN = { hits: 3, up: 8.2, r: 1.6, reach: 3.2 };
+/* While a drum still has its sun you go straight up [owner, Dec 30, 2026: a running jump used to throw you off the front]. With the stick still you drift to the middle; pushing it walks you off slowly. */
+const UP = { walk: 1.3, home: 1.6 };
+function upright(f, d, inp) { const v = hypot(f.vx, f.vz), m = hypot(inp?.mx || 0, inp?.mz || 0); if (m < .25) { f.vx = (d.x - f.x) * UP.home; f.vz = (d.z - f.z) * UP.home; } else if (v > UP.walk) { f.vx *= UP.walk / v; f.vz *= UP.walk / v; } }
 /* The confetti cannons: they turn after you, hiss for `fuse` seconds without turning, then fire straight across, low enough to bounce over. */
 export const GUN = { aim: 1.8, fuse: 1.25, blow: .3, rest: 1.8, turn: 1.9, reach: 17, half: 1.25, high: 3.3, hit: { dmg: 8, kb: 15, gr: .03, lift: .6 } };
 export const ROCK = { every: 1.5, fall: 1.15, r: 1, hit: { dmg: 7, kb: 6, gr: .03, lift: .9 } };
@@ -152,10 +155,10 @@ export const BRAZIL = {
   drums(w, q, inputs, ev) {
     const G = w.tune.gravity;
     for (const f of w.f) {
-      if (f.st === 'dead') continue; const n = [0, 1, 2].find(n => overDrum(w, f, n, .2)), inp = f.id ? null : inputs[0]; if (n === undefined) { f.bounce = 0; continue; } const d = at(w, 'd' + n), h = f.y - d.y;
+      if (f.st === 'dead') continue; const n = [0, 1, 2].find(n => overDrum(w, f, n, .2)), inp = f.id ? null : inputs[0]; if (n === undefined) { f.bounce = 0; continue; } const d = at(w, 'd' + n), h = f.y - d.y; if (!f.id && f.bounce && !f.grounded && q.suns[n] > 0 && ['free', 'attack'].includes(f.st)) upright(f, d, inp);
       if (inp?.jump) { if (f.bounced !== undefined && w.t - f.bounced < DRUM.late && !f.power) { f.power = 1; f.vy = max(f.vy, sqrt(2 * G * DRUM.high) - G * (w.t - f.bounced)); inp.jump = 0; ev('timed', { id: f.id, n }); } else if (f.vy < -3 && h < DRUM.near && !f.grounded) { f.timed = w.t; inp.jump = 0; } }
       if (f.grounded && abs(h) < .1 && f.st === 'free') {
-        const timed = f.id ? 0 : w.t - (f.timed ?? -9) < DRUM.early || f.buf === 'jump'; if (f.buf === 'jump') f.buf = ''; Object.assign(f, { vy: sqrt(2 * G * (timed ? DRUM.high : DRUM.low)), grounded: false, coyote: 0, bounced: w.t, power: timed ? 1 : 0, struck: 0, bounce: 1, air: 0, timed: -9 }); f.y += .02; q.beat = w.t; ev('bounce', { id: f.id, n, x: f.x, y: d.y, z: f.z, timed }); if (timed) ev('timed', { id: f.id, n });
+        const timed = f.id ? 0 : w.t - (f.timed ?? -9) < DRUM.early || f.buf === 'jump'; if (f.buf === 'jump') f.buf = ''; Object.assign(f, { vy: sqrt(2 * G * (timed ? DRUM.high : DRUM.low)), grounded: false, coyote: 0, bounced: w.t, power: timed ? 1 : 0, struck: 0, bounce: 1, air: 0, timed: -9 }); if (!f.id && q.suns[n] > 0) f.vx = f.vz = 0; f.y += .02; q.beat = w.t; ev('bounce', { id: f.id, n, x: f.x, y: d.y, z: f.z, timed }); if (timed) ev('timed', { id: f.id, n });
       }
       const sun = q.suns[n] > 0 ? d.y + SUN.up : 0; if (!sun) continue; const off = hypot(f.x - d.x, f.z - d.z); if (off < SUN.r && f.y > sun - SUN.r - 1.6) { f.y = min(f.y, sun - SUN.r - 1.6); f.vy = min(f.vy, 0); }
       if (!f.id && !f.struck && ['attack', 'dive'].includes(f.st) && f.armed && !f.grounded && hypot(off, sun - f.y - 1) < SUN.reach) {

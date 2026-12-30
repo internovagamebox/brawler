@@ -95,6 +95,7 @@ export class Queue {
     ws.onmessage = e => { if (ws !== this.ws || this.shut) return; const m = JSON.parse(e.data); clearTimeout(this.slow); if (m.t === 'spot') { this.tries = 0; this.code = m.code; this.on.spot(m); } else if (m.t === 'meet') { this.stop(); this.on.meet(m); } else if (m.t === 'moved') this.fail('moved'); else if (m.t === 'busy') { this.code = ''; ws.close(); } };
     ws.onclose = () => { if (ws !== this.ws || this.shut) return; clearTimeout(this.slow); if (++this.tries > 5) return this.fail('lost'); this.retry = setTimeout(() => this.open(), 700); };
   }
+  say(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   share() { if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'share' })); }
   fail(why) { this.stop(); this.on.end(why); }
   stop() { if (this.shut) return; this.shut = true; clearTimeout(this.retry); clearTimeout(this.slow); const ws = this.ws; if (ws.readyState === 1) ws.send('{"t":"bye"}'); ws.close(); }

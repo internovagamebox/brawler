@@ -450,7 +450,7 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
-      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0,
+      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0,
       ai: { wait: .8 + rng(), side: rng() < .5 ? 1 : -1, seen: '', guardT: 0, plan: 0, end: 0, on: -1 },
     };
     if (f.pal) beside(w, f, 1.6, 0); else if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
@@ -502,6 +502,8 @@ export function nearest(w, f, range) {
   for (const e of w.f) if (isEnemy(f, e) && near(w, f, e)) { const d = horiz(e, f); if (d < bd) { bd = d; best = e; } }
   return best;
 }
+/* Swords and hammers send people further [owner, Dec 30, 2026]: up to this much more speed on every hit that launches. Holding combo hits, the pop straight up and Limit Breaks stay as they were, and bosses are paid for in their own way. The Laser Sword counts as a sword. */
+export const HEFT = { sword: 1.2, hammer: 1.25 }, heft = (f, m, dmg) => { const k = max(0, min(1, (dmg - 35) / 40)); return 1 + (f.boss ? 0 : (HEFT[f.weapon] || 1) - 1) * (m.max ? k : .5 + k / 2); }; // half at first and all of it once they are hurt; a full charge starts from none. So nobody fresh, standing in the middle, is thrown off the island by one swing
 export const launchSpeed = (m, dmg, T, surge) => (m.kb + m.gr * dmg * T.growth) * T.kb * (T.push || 1) * (surge ? RULES.surgeKb : 1);
 const fill = (f, v) => { const was = f.gauge; f.gauge = min(100, f.gauge + v); return was < 100 && f.gauge >= 100; };
 const gain = (w, f, v) => { if (f.st !== 'limit' && fill(f, v * f.zeal)) w.events.push({ type: 'full', id: f.id }); };
@@ -603,7 +605,7 @@ function dodge(w, f, x, z) {
 }
 
 /* ---------- landing hits ---------- */
-function damage(w, f, e, amount) { const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal); gain(w, e, d * RULES.gaugeTake); return d; }
+function damage(w, f, e, amount) { const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1) * (e.frail || 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal); gain(w, e, d * RULES.gaugeTake); return d; }
 function fling(e, dir, v, vy) { v /= e.tough; vy /= e.tough; e.vx = sin(dir) * v; e.vz = cos(dir) * v; e.vy = vy; e.grounded = false; e.coyote = 0; }
 function interrupt(e, stun) { Object.assign(e, { iceT: 0, back: 0, air: 0, glide: 0, tapT: 0, ct: 0, full: 0, spin: 0, st: 'stun', t: 0, stun, move: null, buf: '', chain: 0, chainT: 0 }); }
 
@@ -682,7 +684,7 @@ function strike(w, f, m, inp) {
       e.driven = 0; v = launchSpeed(m, e.dmg, T, f.surgeT > 0);
       const push = hypot(inp.mx, inp.mz), can = e.juggle < 0 && f.st !== 'dive' && !m.air && !m.bolt && !m.max;
       if (f.st === 'dive' || m.burst || m.roller) dir = m.roller ? f.yaw + max(-1.1, min(1.1, off)) : to; else if (push > .35 && !m.bolt) dir = atan2(inp.mx, inp.mz); else if (m.max && !m.bolt) dir = to; else if (can) up = true; if (w.melee && !m.bolt) { const b = bowls(w, f, e, up ? f.yaw : dir); if (b !== null) { dir = b; up = false; } } // stick aims it, no stick sends them up
-      interrupt(e, min(.85, .14 + v * .022));
+      if (!up) v *= heft(f, m, e.dmg); interrupt(e, min(.85, .14 + v * .022));
       if (up) { fling(e, dir, 1.2, min(9 + v * .3, 16)); e.juggle = f.id; e.stun = .75; }
       else if (m.max) { fling(e, dir, v, m.rise); e.stun = R.charge.stun; e.spin = 1; }
       else fling(e, dir, v, m.air && gnd(w, e.x, e.z, e.y) === null ? -4 : v * m.lift);

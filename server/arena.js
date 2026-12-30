@@ -3,7 +3,7 @@
 import * as S from '../site/sim.js';
 import { fillTeams, tagsOf, POOL, ROOM } from '../site/rooms.js';
 import { SEATS, clean, sides, canStart, teamSize, isRoom, isMatch, worldRules } from '../site/custom.js';
-import { guest } from './guest.js';
+import { guest, change } from './guest.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
 export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, bot: 'normal' };
 /* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. slow: a host's Start waits this long for phones still loading. */
@@ -54,12 +54,12 @@ export class Arena {
     if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } this.rules = clean(m.make); this.owner = key; }
     if (!p) { if (this.all.size >= this.seats) { this.send(conn, JSON.stringify({ t: 'full' })); return this.close(conn, 'full'); } let id = 0; while ([...this.all.values()].some(q => q.id === id)) id++; p = { key, id }; this.all.set(key, p); this.first ||= key; }
     else if (p.conn && p.conn !== conn) { const old = p.conn; p.conn = null; this.send(old, JSON.stringify({ t: 'moved' })); this.close(old, 'moved'); }
-    Object.assign(p, { conn, ...(this.teams ? {} : guest(m)), ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: p.late ? 99 : 0, /* a newcomer's fighter goes on by itself until their phone is ready */ seq: 0, said: 0 });
+    Object.assign(p, { conn, ...(this.teams ? {} : guest(m)), hold: 0, ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: p.late ? 99 : 0, /* a newcomer's fighter goes on by itself until their phone is ready */ seq: 0, said: 0 });
     this.tell(); if (this.phase === 'fight' && p.seat !== undefined) this.send(conn, this.go(p)); return p;
   }
   find(conn) { for (const p of this.all.values()) if (p.conn === conn) return p; }
   gone(conn) { const p = this.find(conn); if (!p) return; p.conn = null; p.quiet = 99; if (this.teams) return; if (this.phase !== 'fight' || p.seat === undefined) { this.all.delete(p.key); if (this.phase === 'count' && !(this.rules && canStart(this.rules, this.all.size))) this.phase = 'wait'; if (!this.rules || !canStart(this.rules, this.here.length)) this.wanted = 0; } this.tell(); }
-  tell() { const s = JSON.stringify({ t: 'room', code: this.code, n: this.n, phase: this.phase, left: this.left || 0, ...(this.teams ? { match: 1 } : this.rules ? {} : { pals: this.pals ? 1 : 0, host: this.chooser?.id ?? -1 }), ...(this.rules ? { rules: this.rules, host: this.host?.id ?? -1, go: this.wanted ? 1 : 0 } : {}), players: [...this.all.values()].map(p => ({ id: p.id, flag: p.flag, look: p.look, fit: p.fit, ...(p.prize ? { prize: p.prize } : {}), ...(p.name ? { name: p.name } : {}), here: !!p.conn, ...(this.rules ? { ok: this.set(p) } : {}) })) }); for (const p of this.here) this.send(p.conn, s.slice(0, -1) + `,"you":${p.id}}`); }
+  tell() { const s = JSON.stringify({ t: 'room', code: this.code, n: this.n, phase: this.phase, left: this.left || 0, ...(this.teams ? { match: 1 } : this.rules ? {} : { pals: this.pals ? 1 : 0, host: this.chooser?.id ?? -1 }), ...(this.rules ? { rules: this.rules, host: this.host?.id ?? -1, go: this.wanted ? 1 : 0 } : {}), players: [...this.all.values()].map(p => ({ id: p.id, flag: p.flag, look: p.look, fit: p.fit, ...(p.prize ? { prize: p.prize } : {}), ...(p.name ? { name: p.name } : {}), here: !!p.conn, ...(p.hold ? { hold: 1 } : {}), ...(this.rules ? { ok: this.set(p) } : {}) })) }); for (const p of this.here) this.send(p.conn, s.slice(0, -1) + `,"you":${p.id}}`); }
 
   message(conn, data) {
     const p = this.find(conn);
@@ -67,6 +67,9 @@ export class Arena {
       if (data.length > 600) return this.close(conn, 'size'); let m; try { m = JSON.parse(data); } catch { return this.close(conn, 'talk'); } if (!m || typeof m !== 'object') return this.close(conn, 'talk');
       if (!p) return m.t === 'hi' ? void this.hello(conn, m) : this.close(conn, 'hello'); if (++p.said > RULE.talk) return this.close(conn, 'talk');
       if (m.t === 'ready' && m.n === this.n) { const was = this.set(p); p.ready = this.n; p.at = word(m.at, /^[a-z]{1,8}$/, ''); if (this.rules && !was && this.set(p)) this.tell(); }
+      /* Choosing a fighter in the waiting room: a quick fight waits for them, a room waits as long as for a slow phone, and a big Fight goes on [owner, Dec 30, 2026]. */
+      if (m.t === 'hold' && !this.teams && !p.hold && (this.phase === 'wait' || this.phase === 'count' && !this.rules)) { p.hold = 1; p.ready = -1; this.phase = 'wait'; this.left = 0; this.tell(); }
+      if (m.t === 'look' && this.phase !== 'fight') { Object.assign(p, change(m), { hold: 0 }); this.tell(); }
       if (m.t === 'pals' && p === this.chooser && this.phase !== 'fight' && !!m.on !== !!this.pals) { this.pals = !!m.on; this.phase = 'wait'; this.left = 0; this.idle = 0; this.tell(); } // counts down afresh, so nobody is surprised
       if (this.rules && this.phase === 'wait' && p === this.host) { if (m.t === 'rules') { this.rules = clean({ ...this.rules, ...(typeof m.rules === 'object' ? m.rules : {}) }); this.wanted = 0; this.idle = 0; this.tell(); } if (m.t === 'start' && !this.wanted && canStart(this.rules, this.here.length)) { this.wanted = 1; this.idle = 0; this.tell(); } } if (m.t === 'again') p.again = true; if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); if (this.phase === 'fight') { if (this.w?.f[p.seat]) this.w.f[p.seat].bot = this.level; this.all.delete(p.key); } } return;
     }

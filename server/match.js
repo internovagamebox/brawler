@@ -3,7 +3,7 @@
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import { Lobby, ROOM } from '../site/rooms.js';
 import { MATCH, isMatch } from '../site/custom.js';
-import { guest } from './guest.js';
+import { guest, change } from './guest.js';
 export const DOOR = { talk: 20, book: 8, land: 8, rooms: 5000 }; // messages a phone may send in a second; seconds to find a fight server before everyone is asked again; and from then until a fight has loaded and everyone has landed; codes remembered at once
 const KEY = /^[\w-]{8,40}$/, word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
@@ -16,7 +16,7 @@ export class Doorman {
   message(conn, data, where = '') {
     if (typeof data !== 'string' || data.length > 600) return this.close(conn, 'talk'); let m; try { m = JSON.parse(data); } catch { return this.close(conn, 'talk'); } if (!m || typeof m !== 'object') return this.close(conn, 'talk');
     const p = this.conns.get(conn); if (!p) return m.t === 'hi' ? this.hello(conn, m, where) : this.close(conn, 'hello'); if (++p.said > DOOR.talk) return this.close(conn, 'talk');
-    if (m.t === 'share' && this.lobby.players.has(p.key)) this.lobby.share(p.key); if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); }
+    if (m.t === 'share' && this.lobby.players.has(p.key)) this.lobby.share(p.key); if (m.t === 'look') Object.assign(p, change(m)); if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); }
   }
   hello(conn, m, where) {
     const key = word(m.key, KEY, ''), L = this.lobby; if (!key) return this.close(conn, 'hello');
