@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { HUNT, LANDS, SETS } from './treasures.js'; let wearPrize = null, Trophies = null, tip = null, room3 = null; /* the prizes, the trophy room and the Hint button: fetched only when needed */ import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames } from './rooms.js';
+import { count } from './count.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames } from './rooms.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, homeOf, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -447,8 +447,9 @@ const setup = (demo, crew, how) => { falling.stop(); document.body.classList.rem
   lockId = -1; lockHold = 0; floats = []; acc = 0; pitch = 0; const p = world.f[0]; camYaw = p.yaw; camP.set(p.x - sin(camYaw) * 9, p.y + 5, p.z - cos(camYaw) * 9);
   if (!demo) buildPanels();
 };
+let kind = '', told = 0; /* for the daily totals */
 function start(crew, how) {
-  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); tip?.play(); audioOn(); endT = lostT = 0; clearInput(); setup(false, crew, how); show('play'); music.play(''); music.play('battle'); if (world.stage && HUNT.on) music.treats(); music.ahead('victory', ...(world.stage ? [] : ['final'])); const go = () => { toast('Fight!', .9, 1, world.stage ? 'low' : ''); snd('fight', 1); }, boss = !world.stage && !trial && world.f.find(f => f.id && f.boss), begin = () => { if (boss) meet(boss, go); else go(); };
+  const P = fightPacks(); if (!have(P)) return hold(P, { t: 'Getting the arena ready' }, () => start(crew, how)); kind = trial || STAGE || learn ? '' : career.trip ? 'tour' : room?.rules ? 'custom' : 'fight'; if (kind) { count('start-' + kind); if (!told) { told = 1; count('flag-' + pick.flag); } } tip?.play(); audioOn(); endT = lostT = 0; clearInput(); setup(false, crew, how); show('play'); music.play(''); music.play('battle'); if (world.stage && HUNT.on) music.treats(); music.ahead('victory', ...(world.stage ? [] : ['final'])); const go = () => { toast('Fight!', .9, 1, world.stage ? 'low' : ''); snd('fight', 1); }, boss = !world.stage && !trial && world.f.find(f => f.id && f.boss), begin = () => { if (boss) meet(boss, go); else go(); };
   if (!skyDrop || learn || trial) return begin(); const stage = world.stage; document.body.classList.add('falling'); // everyone comes down, but on a World Tour stage the rivals are already waiting at their posts
   falling.start(world, f => !stage || f.team === 0, () => { document.body.classList.remove('falling'); for (const k in press) press[k] = 0; atkDown = -1; const p = world.f[0]; camYaw = p.yaw; pitch = 0; begin(); }); }
 /* Where the fight's own camera stands behind you while you wait. */
@@ -594,6 +595,7 @@ function cheerTick(dt) {
 }
 const blankO = new THREE.Object3D(); $('cheer').addEventListener('pointerup', () => { if (mode === 'cheer' && cheerT > .8) finish(); }); addEventListener('keydown', e => { if (mode === 'cheer' && cheerT > .8 && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); finish(); } });
 function finish() {
+  if (kind) count('end-' + kind); kind = '';
   if (trial?.over) return trial.over(); if (career.trip) { clearInput(); show('end'); return career.won(world.f[0].lives, world); } if (STAGE) { clearInput(); const w = world; cheerT = 0; setup(false); show('view'); music.play(''); return tower.result(w); }
   const me = world.f[0], win = world.winner === 0, place = world.places.indexOf(0) + 1; clearInput(); show('end'); if (room) { lobby.finish(room); nextT = ROOM.next + .99; }
   const flagOf = squadFlag, name = squadName; $('endP').textContent = place ? nth(place) : ''; $('endP').className = place === 1 ? 'first' : ''; $('endT').textContent = wonSay();
@@ -1012,6 +1014,6 @@ if (LIMITS) { // the ten-hit Limit Breaks: watch each one, then use it with the 
     home() { learn = null; clearInput(); view = this.panel; setup(false); view.reset(world, M); show('view'); view.open(true); } };
   trial.home();
 }
-markHero(); window.ready = true; $('load').remove(); requestAnimationFrame(loop);
+markHero(); window.ready = true; count('open'); $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
 if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { get star() { return star; }, have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
