@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { HUNT, LANDS, SETS } from './treasures.js'; let wearPrize = null, Trophies = null, tip = null, room3 = null; /* the prizes, the trophy room and the Hint button: fetched only when needed */ import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { count } from './count.js'; import { SAFE, step, trial as phoneCheck } from './recorder.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
+import { count } from './count.js'; import { SAFE, step, drew, trial as phoneCheck } from './recorder.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, homeOf, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { NAME as NICK, why, cleanName } from './names.js'; import { Quality } from './quality.js'; import { picture, guard, wasIn, letGo, note } from './picture.js'; import { LITE } from './spare.js';
@@ -365,7 +365,7 @@ function tenSwing(f, v) {
 /* Each of the nine: a cut hanging in the air for the sword, a crack of force for the rest. */
 function tenHit(e, w, v, mine) {
   const y = e.y + .35, c = TEN_C[w.weapon], [n, , , , heavy] = S.tenOf(w).hits[e.n - 1] || []; if (!e.n) return;
-  if (w.weapon === 'sword') fx.slit(e.x, y, e.z, { slashR: .5, slashL: -.6, rise: 1.2, wide: .12, thrust: .02, spinW: -.1, spin2: .25, lStab: .1, lStab2: 1.0, lBack: -.1, lRise: .9, lSpin: -.15, lDash: 0, lTurn: .3, lLow: -.05, lCyclone: 1.35 }[n] + (random() - .5) * .3, heavy ? 2.6 : 1.9, c, heavy ? .42 : .30);
+  if (w.weapon === 'sword') fx.slit(e.x, y, e.z, ({ slashR: .5, slashL: -.6, rise: 1.2, wide: .12, thrust: .02, spinW: -.1, spin2: .25, lStab: .1, lStab2: 1.0, lBack: -.1, lRise: .9, lSpin: -.15, lDash: 0, lTurn: .3, lLow: -.05, lCyclone: 1.35, oCut: .35, oBack: -.45, oRise: 1.2, oSweep: .05, mCut: .35, mBack: -.3, mRise: 1.25 }[n] || 0) + (random() - .5) * .3, heavy ? 2.6 : 1.9, c, heavy ? .42 : .30);
   if (w.weapon === 'none' && bladed(n)) fx.slit(e.x, y, e.z, ({ oCut: .35, oBack: -.45, oRise: 1.2, oSweep: .05, mCut: .35, mBack: -.3, mRise: 1.25 }[n] || 0) + (random() - .5) * .3, heavy ? 2.7 : 2, ENERGY[kin(w.look)], heavy ? .42 : .30);
   if (heavy) { fx.ring(e.x, y, e.z, 1.55, c, .24, false, e.dir, .22); fx.puff(e.x, y, e.z, { n: 9, c: FIRE, s: .24, sp: 8, up: 1.6, life: .38 }); if (w.weapon === 'hammer') { fx.ring(e.x, e.y - .9, e.z, 3, c, .34); fx.rocks(e.x, e.y - 1, e.z, 7, ['#8d8494', '#b9afa9', '#6d6577']); if (n === 'pound') fx.cracks(e.x, e.y - .95, e.z, 2.6, c, 1.1); } if (w.weapon === 'none') fx.spark(e.x, y, e.z, { n: 16, c: ['#ffd84a', '#ff9a3d', '#ffffff'], sp: 20, len: .08, w: .08, life: .32, dir: e.dir, up: n === 'knee' ? 3 : n === 'axe' ? -2 : .3, spread: .9 }); if (w.weapon === 'gun') fx.sparkFloor(e.x, e.y - 1, e.z, 1.7, c, 4); }
 }
@@ -1038,12 +1038,14 @@ export function frame(dt) {
     }
     const shift = live && !falling.on; if (!cheerT) watch(); if (shift) { live.ease(dt); live.shift(M, 1); } sortFighters(); falling.tick(dt); /* first, so fighter and camera are drawn at the same moment however slow the phone */ world.f.forEach((f, i) => pose(M[i], falling.on ? falling.of(f, M[i]) : f, dt, acc / S.DT)); if (shift) live.shift(M, -1); crowdDone(); items(dt); shotsFx(dt); fx.tick(dt, cam); starTick(dt); if (mode === 'play') learn?.tick?.(dt); cheerT ? cheerTick(dt) : camera(dt, inp); trap.tick(world, clock, dt, camYaw, cam.position); hidden?.draw(dt); perils?.tick(world, clock, dt, cam.position); tower?.tick(dt, clock, world, M, eye, cam); { const k = idle() || cheerT || world.f[0].st === 'dead' ? 0 : trap.alert(world, S.isleAt(world, M[eye].x, M[eye].z, M[eye].y), clock), o = k.toFixed(2); if (o !== alertK) { alertK = o; $('alert').style.opacity = o; } } stageTick(clock, calm, world, dt, idle() || cheerT ? 0 : M[eye].x, idle() || cheerT ? 0 : M[eye].z, tower ? idle() ? 16 : cheerT ? cheerY : M[eye].y : 0); trouble(dt); if (!idle() && !cheerT) hud(dt); if (endT > 0 && (endT -= dt) <= 0 && world.over) celebrate(); if (lostT > 0 && (lostT -= dt) <= 0 && mode === 'play') { clearInput(); if (STAGE) finish(); else if (career.trip) career.lost(world); }
   }
-  gl.render(scene, cam); overlay(paused() ? 0 : dt);
+  keepShaders(); gl.render(scene, cam); overlay(paused() ? 0 : dt);
 }
 function loop(t) {
   if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); frame(dt);
   frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
 }
+/* A drawing program stays once it has been made. Effects come and go many times a minute; making and throwing away their programs each time is work for nothing, and risky on iPhones. */
+const kept = new WeakSet(), keepShaders = () => { for (const p of gl.info.programs) if (!kept.has(p)) { kept.add(p); p.usedTimes++; } };
 const resizeGL = () => { gl.setPixelRatio(ratio); gl.setSize(W, H, false); };
 
 /* ---------- menus ---------- */
@@ -1138,6 +1140,6 @@ account = new Account({ idle: () => mode === 'menu' && $('atlas').hidden, grab: 
 career.wallet.changed = () => account.changed(); career.account = account;
 guard(gl, () => ONLINE && mode !== 'menu' && !career.trip ? room?.code || stay : ''); { const c = ONLINE && wasIn(); if (c) setTimeout(() => join(c)); } // after a fresh start: straight back to the same fight
 if (phoneCheck) import('./check.js').then(m => m.check({ canvas: gl.domElement, playing: () => mode === 'play', fight: () => { career.openMap(); career.go(0); } }));
-step('ready'); markHero(); window.ready = true; count('open'); $('load').remove(); requestAnimationFrame(loop);
+drew(() => fx.said.map(([n, t]) => n + ' ' + ((Date.now() - t) / 1000).toFixed(1)).join(' ')); if (SAFE > 5) fx.off(); step('ready'); markHero(); window.ready = true; count('open'); $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
 if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { account, get star() { return star; }, have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, goOnline, get net() { return net; }, get queue() { return queue; }, seatKey, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });

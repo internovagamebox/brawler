@@ -7,9 +7,11 @@ const quad = n => { const g = new THREE.InstancedBufferGeometry(); g.setAttribut
 
 /* a billowing ball: a sphere pushed out into rounded lobes, so an explosion never looks like a smooth balloon */
 const billow = (seed, deep = .34) => { const g = new THREE.SphereGeometry(1, 34, 24), p = g.attributes.position, c = []; for (let i = 0; i < 26; i++) { const y = 1 - 2 * (i + .5) / 26, r = Math.sqrt(1 - y * y), a = i * 2.39996 + seed; c.push([cos(a) * r, y, sin(a) * r, .7 + .3 * sin(seed * 7 + i * 5)]); } for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let b = 0; for (const [u, v, w, s] of c) { const d = (x * u + y * v + z * w - .84) / .16; if (d > 0) b = max(b, s * Math.sqrt(1 - (1 - d) ** 2)); } const k = 1 - deep * .5 + deep * b; p.setXYZ(i, x * k, y * k, z * k); } return g; };
+/* A place, turn or size that is not a number can jam an iPhone's graphics chip and freeze the whole phone [Dec 30, 2026], so such a thing is never drawn. */
+const sound = o => { const p = o.position, q = o.quaternion, s = o.scale; return Number.isFinite(p.x + p.y + p.z + q.x + q.y + q.z + q.w + s.x + s.y + s.z); };
 export class FX {
   constructor(scene, calm) {
-    this.scene = scene; this.calm = calm; this.puffs = []; this.sparks = []; this.stars = []; this.live = []; this.NP = 300; this.NS = 260; this.NB = 24;
+    this.scene = scene; this.calm = calm; this.puffs = []; this.sparks = []; this.stars = []; this.live = []; this.gone = []; this.said = []; this.NP = 300; this.NS = 260; this.NB = 24;
     // puffs: round billows shaded in two tones, with a thin dark rim
     this.pg = quad(this.NP); this.pm = new THREE.Mesh(this.pg, new THREE.ShaderMaterial({ vertexShader: 'attribute vec4 a, c; varying vec2 u; varying vec4 vc; void main(){ u = position.xy; vc = c; vec4 p = viewMatrix * vec4(a.xyz, 1.); p.xy += position.xy * a.w; gl_Position = projectionMatrix * p; }',
       fragmentShader: 'varying vec2 u; varying vec4 vc; void main(){ float r = length(u), g = atan(u.y, u.x); float e = .84 + .16 * pow(abs(sin(g * 2.5 + vc.w * 40.)), .6); if (r > e) discard; float l = dot(vec3(u, sqrt(max(0., 1. - r * r))), normalize(vec3(.45, .75, .45))); vec3 c = mix(vc.rgb * vec3(.70, .76, .92), vc.rgb, step(.30, l)); c = mix(c, vc.rgb * vec3(.42, .46, .66), step(e - .10, r)); gl_FragColor = vec4(c, 1.); }' }));
@@ -22,11 +24,14 @@ export class FX {
     for (const m of [this.pm, this.sm, this.bm]) { m.frustumCulled = false; scene.add(m); } this.pm.renderOrder = 1; this.sm.renderOrder = 6; this.bm.renderOrder = 7;
   }
   clear() { this.puffs.length = this.sparks.length = this.stars.length = 0; for (const l of this.live) this.drop(l); this.live.length = 0; }
-  drop(l) { l.o.parent?.remove(l.o); l.o.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); }
+  /* Out of the picture at once, but thrown away a moment later: a phone may still be drawing with it. */
+  drop(l) { l.o.parent?.remove(l.o); this.gone.push({ o: l.o, n: 20 }); }
+  sweep() { while (this.gone.length && --this.gone[0].n <= 0) this.bin(this.gone.shift().o); }
+  bin(o) { o.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); }
   puff(x, y, z, o = {}) { const { n = 1, c = '#ffffff', s = .3, sp = 2, up = 1, life = .45, dir = null, spread = 1.1, grow = .5, fall = 0 } = o; for (let i = 0; i < n; i++) { if (this.puffs.length >= this.NP) this.puffs.shift(); const a = dir === null ? random() * 2 * PI : dir + (random() - .5) * 2 * spread, v = sp * (.4 + random() * .8); this.puffs.push({ x: x + (random() - .5) * s, y: y + (random() - .5) * s * .6, z: z + (random() - .5) * s, vx: sin(a) * v, vy: up * (.3 + random()), vz: cos(a) * v, s: s * (.6 + random() * .7), l: life * (.75 + random() * .5), t: 0, c: rgb(pick(c)), g: grow, f: fall, r: random() }); } }
   spark(x, y, z, o = {}) { const { n = 8, c = '#ffd84a', sp = 12, len = .06, w = .05, life = .22, dir = null, up = null, spread = PI } = o; for (let i = 0; i < n; i++) { if (this.sparks.length >= this.NS) this.sparks.shift(); let vx, vy, vz; const v = sp * (.45 + random() * .75); if (dir === null) { const a = random() * 2 * PI, b = Math.asin(random() * 2 - 1); vx = sin(a) * cos(b); vy = sin(b); vz = cos(a) * cos(b); } else { const a = dir + (random() - .5) * 2 * spread; vx = sin(a); vz = cos(a); vy = (up ?? .3) + (random() - .5) * spread; const l = hypot(vx, vy, vz); vx /= l; vy /= l; vz /= l; } this.sparks.push({ x: x + vx * .15, y: y + vy * .15, z: z + vz * .15, vx: vx * v, vy: vy * v, vz: vz * v, len, w: w * (.6 + random() * .8), l: life * (.6 + random() * .7), t: 0, c: rgb(pick(c)) }); } }
   star(x, y, z, size, c, life = .16, n = 11) { if (this.stars.length >= this.NB) this.stars.shift(); this.stars.push({ x, y, z, s: size, l: life, t: 0, c: rgb(c), n, r: random() }); }
-  add(o, d, tick) { this.scene.add(o); this.live.push({ o, t: 0, d, tick }); return o; }
+  add(o, d, tick) { this.scene.add(o); this.live.push({ o, t: 0, d, tick: l => { tick(l); o.visible = sound(o); } }); return o; }
   ring(x, y, z, R, c, d = .28, flat = true, dir = 0, w = .22) { // shock ring: flat on the ground or facing a direction
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, c: { value: new THREE.Vector3(...rgb(c)) }, w: { value: w } }, vertexShader: 'varying vec2 u; void main(){ u = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float k, w; uniform vec3 c; void main(){ float r = length(u), a = atan(u.y, u.x), e = 1. - pow(1. - k, 2.5), q = e * (.95 + .05 * sin(a * 9.)), t = w * (1. - k); if (r > q || r < q - t) discard; gl_FragColor = vec4(mix(c, vec3(1.), step(q - t * .5, r)), 1.); }' });
     const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); o.scale.setScalar(R); o.position.set(x, y, z); if (flat) o.rotation.x = -PI / 2; else o.rotation.y = dir; o.renderOrder = 4; this.add(o, d, l => m.uniforms.k.value = l.t / l.d);
@@ -124,7 +129,7 @@ export class FX {
     for (const [r, s] of [[0, 1], [PI / 2, .8]]) { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, .5, 0); g.rotateX(PI / 2); g.rotateZ(r); this.shape(g, frag, col, d, { order: 6, tick: m => { m.position.set(x, y, z); m.rotation.set(-pitch, yaw, 0, 'YXZ'); m.scale.set(.62 * wide * s, .62 * wide * s, len); } }); }
   }
   /* a cut left hanging in the air */
-  slit(x, y, z, roll, len, c, d = .34, w = .085) { const m = this.shape(new THREE.PlaneGeometry(2, 2), 'vec2 p = u * 2. - 1.; float w = (1. - abs(p.x)) * (1. - k * k), q = abs(p.y); if (q > w) discard; float head = k * 5.; if (p.x * .5 + .5 > head) discard; gl_FragColor = vec4(mix(c, vec3(1.), step(q, w * .5)), 1.);', c, d, { order: 7, tick: o => { o.position.set(x, y, z); if (this.eye) o.quaternion.copy(this.eye); o.rotateZ(roll); o.scale.set(len, w * len * .8, 1); } }); m.material.depthTest = false; }
+  slit(x, y, z, roll, len, c, d = .34, w = .085) { roll = roll || 0; const m = this.shape(new THREE.PlaneGeometry(2, 2), 'vec2 p = u * 2. - 1.; float w = (1. - abs(p.x)) * (1. - k * k), q = abs(p.y); if (q > w) discard; float head = k * 5.; if (p.x * .5 + .5 > head) discard; gl_FragColor = vec4(mix(c, vec3(1.), step(q, w * .5)), 1.);', c, d, { order: 7, tick: o => { o.position.set(x, y, z); if (this.eye) o.quaternion.copy(this.eye); o.rotateZ(roll); o.scale.set(len, w * len * .8, 1); } }); m.material.depthTest = false; }
   /* fire, drawn in four flat tones. hot: 0 is a ball that burns, 1 lets it break up as it dies */
   fire(geo, d, dying, o = {}) { const { a = '#fff6c4', b = '#ffc928', e = '#ff7a1a', g = '#c22a14' } = o, v = h => 'vec3(' + rgb(h).map(n => n.toFixed(3)).join() + ')'; return this.shape(geo, `vec2 p = vec2(u.x * 11., u.y * 5. - k * ${o.speed || 5}.); float f = n(p + r * 9.) * .65 + n(p * 2.3 + 3.) * .35, life = ${dying ? 'smoothstep(.22, 1., k)' : '0.'}; if (f < life * 1.05 - .04) discard; float q = f - life * .95; vec3 o = q > .52 ? ${v(a)} : q > .34 ? ${v(b)} : q > .15 ? ${v(e)} : ${v(g)}; gl_FragColor = vec4(o, 1.);`, '#ffffff', d, o); }
   /* a ball of fire that swells in the hand, then flies. from(): where the hand is, to: where it lands */
@@ -168,7 +173,9 @@ export class FX {
   /* the hammer: the floor heaves, and jets of fire burst up round the crater one after another */
   quake(x, y, z, R) { this.blaze(x, y, z, R * .74); const a0 = this.at ? Math.atan2(x - this.at.x, z - this.at.z) - 1.9 : 0; // none between the camera and the fight
      for (let i = 0; i < 6; i++) { const a = a0 + i / 5 * 3.8, r = R * .82, px = x + sin(a) * r, pz = z + cos(a) * r, wait = .05 + (i % 3) * .06, g = new THREE.CylinderGeometry(.06, .85, 1, 16, 1, true); g.translate(0, .5, 0); this.shape(g, `float K = clamp((k - ${(wait / .8).toFixed(3)}) / ${(1 - wait / .8).toFixed(3)}, 0., 1.); if (K <= 0.) discard; float f = n(vec2(u.x * 8., u.y * 3.5 - K * 9.)), top = min(1., K * 5.) * (1. - smoothstep(.35, 1., K)) * (.6 + .5 * f); if (u.y > top || f < smoothstep(.45, 1., K) * .8 + u.y * .28 - .05) discard; float q = u.y / max(top, .01) + (f - .5) * .5; gl_FragColor = vec4(q < .28 ? vec3(1., .96, .72) : q < .6 ? vec3(1., .76, .16) : vec3(.95, .34, .08), 1.);`, '#ffffff', .8, { order: 4, tick: m => { m.position.set(px, y, pz); m.scale.set(.9, R * (.95 + .3 * (i % 2)), .9); } }); } this.cracks(x, y + .06, z, R * 1.45, '#ff8a1a', 1.5); this.rocks(x, y, z, 22, ['#8d8494', '#b9afa9', '#6d6577'], 11); }
-  tick(dt, cam) {
+  /* Nothing is drawn at all, for a phone on which effects break the picture (recorder.js). */
+  off() { for (const k of KINDS) this[k] = () => {}; for (const m of [this.pm, this.sm, this.bm]) m.visible = false; }
+  tick(dt, cam) { this.sweep();
     if (cam) { this.eye = cam.quaternion; this.at = cam.position; }
     let n = 0; const P = this.pg.A, S = this.sg.A, B = this.bg.A; for (let i = this.puffs.length; i--;) { const p = this.puffs[i]; p.t += dt; if (p.t >= p.l) { this.puffs.splice(i, 1); continue; } const d = .04 ** dt; p.vx *= d; p.vy = p.vy * d - p.f * dt; p.vz *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     for (const p of this.puffs) { const k = p.t / p.l, s = p.s * min(1, .55 + k * 5) * (1 + p.g * k) * (k > .45 ? 1 - ((k - .45) / .55) ** 1.6 : 1); P.a.setXYZW(n, p.x, p.y, p.z, max(0, s)); P.c.setXYZW(n, ...p.c, p.r); n++; } this.pg.instanceCount = n; P.a.needsUpdate = P.c.needsUpdate = true; n = 0;
@@ -177,6 +184,9 @@ export class FX {
     for (let i = this.live.length; i--;) { const l = this.live[i]; if (!l.still?.(l.t)) l.t += dt; if (l.t >= l.d) { this.drop(l); this.live.splice(i, 1); } else l.tick(l); }
   }
 }
+/* Every kind of effect notes when it was last asked for, so a fault report can say what was being drawn (recorder.js). */
+const KINDS = Object.getOwnPropertyNames(FX.prototype).filter(k => !['constructor', 'clear', 'drop', 'sweep', 'bin', 'off', 'add', 'tick', 'sheet'].includes(k));
+for (const k of KINDS) { const f = FX.prototype[k]; FX.prototype[k] = function (...a) { const s = this.said; if (s.at(-1)?.[0] === k) s.at(-1)[1] = Date.now(); else { s.push([k, Date.now()]); if (s.length > 14) s.shift(); } return f.apply(this, a); }; }
 
 /* things that surround a fighter: Limit flame, Plasma Shield, guard */
 export const auraMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, p: { value: 1 }, c: { value: new THREE.Vector3(1, .72, .1) } }, vertexShader: 'varying vec2 u; void main(){ u = position.xy; vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.); vec4 up = viewMatrix * vec4(0., 1., 0., 0.); p.xy += vec2(position.x * 1.25, 0.); p.xyz += normalize(up.xyz) * (position.y * 1.75 + .35); p.z -= .7; gl_Position = projectionMatrix * p; }',
