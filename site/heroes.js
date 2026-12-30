@@ -47,39 +47,43 @@ const mixC = (a, b, k) => C(a).lerp(C(b), k);
 const VERT = skinned => `
 #include <common>
 #include <skinning_pars_vertex>
-attribute vec2 sa; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform float fire, fireT;
+attribute vec2 sa; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform float fire, fireT;
 void main(){
   ${skinned ? '#include <skinbase_vertex>' : ''}
   vec3 objectNormal = normal; vec3 transformed = position; ${skinned ? FIRE_MOVE : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
-  vP = position; vS = sa.x; vA = sa.y; vUv2 = uv; vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz;
+  vP = position; vK = floor(sa.y * .5 + .2); vS = sa.x; vA = sa.y - vK * 2.; vUv2 = uv; vec4 w = modelMatrix * vec4(transformed, 1.); vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA; uniform vec3 airC, floorC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform vec3 airC, floorC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 ${BURNT}
 void main(){
-  int s = int(vS + .5); vec3 c = pal[0]; for (int i = 1; i < 12; i++) if (i == s) c = pal[i]; bool own = s >= 20; float made = 1.; if (own) { vec4 t = texture2D(skin, vUv2); c = t.rgb; made = t.a; if (s > 20) { vec3 k = mix(pal[2], pal[3], smoothstep(.4, .6, t.b / max(t.r + t.b, .01))); float v = max(t.r, t.b); k = mix(vec3(dot(k, vec3(.3, .59, .11))), k, .84); c = mix(c, k * v, max(smoothstep(.42, .64, (t.r - max(t.g, t.b * .5)) / max(t.r, .01)), smoothstep(.08, .34, (t.b - max(t.r, t.g)) / max(t.b, .01)))); } } // 21: painted cloth in the country's two colours, kept in the picture as pure red and pure blue
+  /* Painted models run the very same steps as the others, and their picture is blended in with plain sums. */
+  float own = step(.5, vK); vec4 skinT = texture2D(skin, vUv2); int s = int(vS + .5); vec3 c = pal[0]; for (int i = 1; i < 12; i++) if (i == s) c = pal[i];
+  vec3 k2 = mix(pal[2], pal[3], smoothstep(.4, .6, skinT.b / max(skinT.r + skinT.b, .01))); k2 = mix(vec3(dot(k2, vec3(.3, .59, .11))), k2, .84) * max(skinT.r, skinT.b);
+  vec3 coat = mix(skinT.rgb, k2, step(1.5, vK) * max(smoothstep(.42, .64, (skinT.r - max(skinT.g, skinT.b * .5)) / max(skinT.r, .01)), smoothstep(.08, .34, (skinT.b - max(skinT.r, skinT.g)) / max(skinT.b, .01)))); c = mix(c, coat, own); float made = 1.; // 21: painted cloth in the country's two colours, kept in the picture as pure red and pure blue
   vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
   float l = dot(n, sun) * .5 + .5, e = fwidth(l) * .8 + .004, a = smoothstep(.15, .95, vA); l = l * mix(.55, 1., a) + (a - 1.) * .12;
   bool pen = s == 6 && vA < .02;
-  bool flesh = s == 0, hair = s == 1, metal = s == 7 || s == 8; if (own) { metal = made < .765; flesh = !metal && made < .92; } float drawn = 0.;
+  bool flesh = s == 0, hair = s == 1, metal = s == 7 || s == 8; float drawn = 0.;
   if (s == 0 && vUv2.x > .002 && vP.z > .028) { vec4 f = texture2D(face, (vUv2 + faceAt) * .5); drawn = f.a; c = mix(c, f.rgb, f.a); l = max(l, .30 + f.a * .3); }
   bool full = rich > .5, cloth = s == 2 || s == 3 || s == 4 || s == 9 || s == 10, hide = s == 5 || s == 6 || s == 11; float px = fwidth(vP.y) + fwidth(vP.x) + fwidth(vP.z), near = 0., wash = .5;
   if (full) { near = smoothstep(.012, .003, px); wash = n3(vP * 7.) * .6 + n3(vP * 19.) * .4;
   if (drawn < .5) c *= .93 + .14 * wash;
-  if (cloth) { c = mix(c * vec3(.72, .70, .86), c * 1.06, smoothstep(-.05, .75, vP.y * .55 + wash * .25)); float q = n3(vec3(vP.x * 15., vP.y * 6. + vP.x * 7., vP.z * 15.)), f = 1. - abs(q * 2. - 1.); float w = fwidth(f) + .02; l -= smoothstep(.88 - w, .90 + w, f) * .05; l += smoothstep(.55, .72, q) * .03; vec3 t = vP * 210.; c *= 1. - near * near * .035 * step(.5, fract((t.x + t.z) * .5 + step(.5, fract(t.y * .5)) * .5)) * step(.25, fract(t.y)); }
+  coat = c; if (cloth) { c = mix(c * vec3(.72, .70, .86), c * 1.06, smoothstep(-.05, .75, vP.y * .55 + wash * .25)); float q = n3(vec3(vP.x * 15., vP.y * 6. + vP.x * 7., vP.z * 15.)), f = 1. - abs(q * 2. - 1.); float w = fwidth(f) + .02; l -= smoothstep(.88 - w, .90 + w, f) * .05; l += smoothstep(.55, .72, q) * .03; vec3 t = vP * 210.; c *= 1. - near * near * .035 * step(.5, fract((t.x + t.z) * .5 + step(.5, fract(t.y * .5)) * .5)) * step(.25, fract(t.y)); }
   if (hide) { float q = n3(vP * 46.); c = mix(c * .80, c * 1.35 + .025, smoothstep(.35, .8, q * .5 + wash * .5)); }
   if (hair) { float st = n3(vec3(vP.x * 70., vP.y * 9., vP.z * 70.)), s2 = n3(vec3(vP.x * 26., vP.y * 5., vP.z * 26.)); c = mix(c * vec3(.86, .87, .93), c * 1.20 + .02, smoothstep(.30, .62, st * .4 + s2 * .6)); c = mix(c, min(c * 1.5 + .05, 1.), smoothstep(1.62, 1.95, vP.y) * .45); }
-  }
-  if (!pen && !(hair && fire > .5)) { if (!own) { made = metal ? .68 : flesh || paint > .5 && s == 5 ? .84 : 1.; if (drawn < .5) { float gy = dot(c, vec3(.3, .59, .11)); c = mix(vec3(gy), c, flesh ? 1. : .80); c *= mix(vec3(.46, .42, .50), vec3(1.), a); if (metal) c = mix(c * c * .55 + c * .32, c * vec3(.98, .90, .80), gilt); else if (!flesh && !hair) c *= .90; } } // a painted model: its own colours and surface, with one soft drawn shadow over them and nothing else
-    vec3 dx = dFdx(vW), dy = dFdy(vW), t = texture2D(bump, vUv2).xyz * 2. - 1.; vec2 ux = dFdx(vUv2), uy = dFdy(vUv2); vec3 p1 = cross(dy, n), p0 = cross(n, dx), T = p1 * ux.x + p0 * uy.x, B = p1 * ux.y + p0 * uy.y; float d = max(dot(T, T), dot(B, B)); vec3 m = n; if (own && d > 0.) m = normalize((T * t.x - B * t.y) * inversesqrt(d) + n * t.z);
+  c = mix(c, coat, own); }
+  if (!pen && !(hair && fire > .5)) { coat = c; made = metal ? .68 : flesh || paint > .5 && s == 5 ? .84 : 1.; if (drawn < .5) { float gy = dot(c, vec3(.3, .59, .11)); c = mix(vec3(gy), c, flesh ? 1. : .80); c *= mix(vec3(.46, .42, .50), vec3(1.), a); if (metal) c = mix(c * c * .55 + c * .32, c * vec3(.98, .90, .80), gilt); else if (!flesh && !hair) c *= .90; } c = mix(c, coat, own); made = mix(made, skinT.a, own); // a painted model: its own colours and surface, with one soft drawn shadow over them and nothing else
+    vec3 m = n;
+    vec3 dx = dFdx(vW), dy = dFdy(vW), t = texture2D(bump, vUv2).xyz * 2. - 1.; vec2 ux = dFdx(vUv2), uy = dFdy(vUv2); vec3 p1 = cross(dy, n), p0 = cross(n, dx), T = p1 * ux.x + p0 * uy.x, B = p1 * ux.y + p0 * uy.y; float d = max(max(dot(T, T), dot(B, B)), 1e-20); m = normalize(n + own * ((T * t.x - B * t.y) / sqrt(d) + n * (max(t.z, .1) - 1.)));
     float q = dot(m, sun) * .5 + .5, lit = smoothstep(.36, .50, q), iron = 1. - smoothstep(.70, .82, made), sk = smoothstep(.76, .84, made) * (1. - smoothstep(.88, .97, made)), rm = 1. - max(dot(m, v), 0.);
-    vec3 o = c * mix(mix(own ? vec3(.92, .92, 1.08) : vec3(.66, .65, .80), own ? vec3(1.12, .94, .88) : vec3(.82, .68, .64), sk), own ? vec3(1.42, 1.39, 1.32) : vec3(1.13, 1.11, 1.06), max(lit, drawn * .8)) * (.90 + .16 * smoothstep(.5, .95, q)); if (!own) o *= mix(.70 + .42 * smoothstep(.12, .92, q), 1., drawn) * mix(1., .80 + .24 * smoothstep(-.6, .7, m.y), 1. - drawn);
+    vec3 o = c * mix(mix(mix(vec3(.66, .65, .80), vec3(.92, .92, 1.08), own), mix(vec3(.82, .68, .64), vec3(1.12, .94, .88), own), sk), mix(vec3(1.13, 1.11, 1.06), vec3(1.42, 1.39, 1.32), own), max(lit, drawn * .8)) * (.90 + .16 * smoothstep(.5, .95, q)); o *= mix(mix(.70 + .42 * smoothstep(.12, .92, q), 1., drawn) * mix(1., .80 + .24 * smoothstep(-.6, .7, m.y), 1. - drawn), 1., own);
     o += airC * max(m.y, 0.) * .05 + floorC * max(-m.y, 0.) * .05; float sp = max(dot(m, normalize(sun + v)), 0.); o += vec3(1., .97, .9) * iron * (pow(sp, 40.) * .5 + pow(sp, 9.) * .14); o += (airC * .5 + c) * smoothstep(.55, .95, rm) * .22 * (.4 + .6 * lit) * (1. - drawn);
-    if (!own && metal) { vec3 r = reflect(-v, m); o = mix(o, mix(mix(floorC * .5, vec3(.62, .40, .16), gilt), mix(airC * 1.15, vec3(1.34, 1.20, .92), gilt), smoothstep(-.25, .35, r.y)) * (c * 1.3 + mix(.22, .10, gilt)), .45); if (gilt > .5) { float g = vP.y + vP.x * .5 + vP.z * .3, at = fract(fireT * .17) * 6. - .6; o += vec3(1., .93, .70) * smoothstep(.085, .0, abs(g - at)) * .55; } } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
+    if (metal) { vec3 r = reflect(-v, m); o = mix(o, mix(mix(floorC * .5, vec3(.62, .40, .16), gilt), mix(airC * 1.15, vec3(1.34, 1.20, .92), gilt), smoothstep(-.25, .35, r.y)) * (c * 1.3 + mix(.22, .10, gilt)), .45); if (gilt > .5) { float g = vP.y + vP.x * .5 + vP.z * .3, at = fract(fireT * .17) * 6. - .6; o += vec3(1., .93, .70) * smoothstep(.085, .0, abs(g - at)) * .55; } } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
     o = mix(o, glowC, glow * (.45 + .55 * rm)); o = mix(o, vec3(1.), flash); gl_FragColor = vec4(min(o, 1.), 1.); return; }
   vec3 sh = flesh ? c * vec3(.80, .64, .60) : c * vec3(.56, .54, .66) + vec3(.0, .002, .02), dk = flesh ? sh * vec3(.90, .84, .86) : sh * .84;
   vec3 o = mix(sh, c, smoothstep(.40 - e, .40 + e, l)); o = mix(dk, o, smoothstep(.215 - e, .215 + e, l));
@@ -105,7 +109,7 @@ const INK_V = skinned => `
 #endif
 attribute vec2 sa; attribute vec3 sn; uniform float thick, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC, vP; varying float vF;
 void main(){
-  vP = position; vF = fire > .5 && int(sa.x + .5) == 1 ? 1. : 0.; int s = int(sa.x + .5); vC = pal[s > 11 ? 11 : s] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
+  vP = position; vF = fire > .5 && int(sa.x + .5) == 1 ? 1. : 0.; int s = int(sa.x + .5); vC = pal[clamp(s, 0, 11)] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
   ${skinned ? '#include <skinbase_vertex>' : ''}
   vec3 objectNormal = normal;
   #ifdef SMOOTH
@@ -113,7 +117,7 @@ void main(){
   #endif
   vec3 transformed = position; ${skinned ? FIRE_MOVE + ' if (fire > .5 && s == 1) vC = mix(fireC[3], fireC[2], .8);' : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
-  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * THIN * (.55 + .45 * sa.y) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
+  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * THIN * (.55 + .45 * (sa.y - floor(sa.y * .5 + .2) * 2.)) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
 }`;
 const INK_F = `varying vec3 vC, vP; varying float vF; uniform float fireT;
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -122,7 +126,7 @@ ${BURNT}
 void main(){ if (vF > .5 && burnt(vP)) discard; gl_FragColor = vec4(vC, 1.); }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
 const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
-export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide, uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
+export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide,  uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
 export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, ...NOFIRE } });
 
 
@@ -232,9 +236,11 @@ function dressed(look, fit) {
 }
 const FLAT = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); FLAT.needsUpdate = true; // no fine surface: without it the light on a weapon bends any way it likes
 const BLADES = {}; // weapons that came with a fighter's model
-function arm(d) { const b = open(d), w = new THREE.BufferGeometry(), t = new THREE.TextureLoader().load(d.skin), at = (k, n, s, by) => w.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(n, q => q / by), s)); t.flipY = false; t.anisotropy = 8; at('position', b.p, 3, 12000); at('normal', b.n, 3, 127); at('uv', b.uv16, 2, 65535); at('sa', new Uint8Array(b.p.length / 3 * 2).map((_, i) => i % 2 ? 1 : d.team ? 21 : 20), 2, 1); w.setIndex(new THREE.BufferAttribute(b.f, 1)); BLADES[d.kind] = { w, t }; }
+/* Every point carries a colour number and its shade. The colour number must stay inside the list of 12: painted surfaces once used 20 and 21, and although the drawing code checked first, iPhones looked past the end of the list and lost the 3D picture (Dec 30, 2026). A painted surface is now number 2 with 2 (its own picture) or 4 (cloth in the country's colours) added to the shade. */
+const label = (n, shade) => n < 12 ? [n, shade] : [2, shade + (n === 21 ? 4 : 2)], labels = sa => { const o = new Float32Array(sa.length); for (let i = 0; i < sa.length; i += 2) [o[i], o[i + 1]] = label(sa[i], sa[i + 1] / 255); return o; };
+function arm(d) { const b = open(d), w = new THREE.BufferGeometry(), t = new THREE.TextureLoader().load(d.skin), at = (k, n, s, by) => w.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(n, q => q / by), s)); t.flipY = false; t.anisotropy = 8; at('position', b.p, 3, 12000); at('normal', b.n, 3, 127); at('uv', b.uv16, 2, 65535); at('sa', new Float32Array(b.p.length / 3 * 2).map((_, i) => label(d.team ? 21 : 20, 1)[i % 2]), 2, 1); w.setIndex(new THREE.BufferAttribute(b.f, 1)); BLADES[d.kind] = { w, t }; }
 function build(d) {
-  const make = d => { d = open(d); const g = new THREE.BufferGeometry(), at = (k, n, w, norm) => g.setAttribute(k, new THREE.BufferAttribute(n, w, norm)); at('position', Float32Array.from(d.p, q => q / 12000), 3); if (d.sn) at('sn', Float32Array.from(d.sn, q => q / 127), 3); if (d.uv16) at('uv', Float32Array.from(d.uv16, q => q / 65535), 2); if (d.n) { at('normal', Float32Array.from(d.n, q => q / 127), 3); at('sa', Float32Array.from(d.sa, (q, i) => i % 2 ? q / 255 : q), 2); if (d.uv) at('uv', Float32Array.from(d.uv, (q, i) => i % 2 && (q || d.uv[i - 1]) ? 1 - q / 255 : q / 255), 2); }
+  const make = d => { d = open(d); const g = new THREE.BufferGeometry(), at = (k, n, w, norm) => g.setAttribute(k, new THREE.BufferAttribute(n, w, norm)); at('position', Float32Array.from(d.p, q => q / 12000), 3); if (d.sn) at('sn', Float32Array.from(d.sn, q => q / 127), 3); if (d.uv16) at('uv', Float32Array.from(d.uv16, q => q / 65535), 2); if (d.n) { at('normal', Float32Array.from(d.n, q => q / 127), 3); at('sa', labels(d.sa), 2); if (d.uv) at('uv', Float32Array.from(d.uv, (q, i) => i % 2 && (q || d.uv[i - 1]) ? 1 - q / 255 : q / 255), 2); }
     at('skinIndex', d.bi, 4); at('skinWeight', d.bw, 4, true); g.setIndex(new THREE.BufferAttribute(d.f, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.5); return g; };
   const g = make(d); let skin = null; if (d.skin) { skin = new THREE.TextureLoader().load(d.skin); skin.flipY = false; skin.anisotropy = 8; if (d.bump) { skin.bump = new THREE.TextureLoader().load(d.bump); skin.bump.flipY = false; skin.bump.anisotropy = 4; } } // a model made outside carries its own painted picture
   if (d.blade) arm(d.blade);
@@ -305,7 +311,7 @@ const SHAPES = {
 const shapeCache = {}, inkCache = {};
 function weld(geo) { // hard-edged shapes need shared corners so the ink line has no gaps
   const g = geo.clone(), p = g.attributes.position, n = g.attributes.normal, sum = new Map(), key = i => [p.getX(i), p.getY(i), p.getZ(i)].map(q => Math.round(q * 400)).join(); for (let i = 0; i < p.count; i++) { const k = key(i), v = sum.get(k) || new THREE.Vector3(); v.add(new THREE.Vector3().fromBufferAttribute(n, i)); sum.set(k, v); }
-  for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone().normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; }
+  for (let i = 0; i < p.count; i++) { const v = sum.get(key(i)).clone(); if (v.lengthSq() < 1e-6) v.fromBufferAttribute(geo.attributes.normal, i); if (v.lengthSq() < 1e-6) v.set(0, 1, 0); v.normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; }
 export function weaponMesh(kind, c1 = '#3b6fd4', ninja = false) {
   const g = new THREE.Group(); if (!SHAPES[kind]) return g; const key = ninja && kind === 'sword' ? 'katana' : kind, geo = shapeCache[key] ||= join(SHAPES[key]()), p = palette('tarn', '#33415e', c1); p[7] = C(kind === 'hammer' ? '#8d9bb0' : '#d5dfeb'); if (kind === 'gun') p[2] = C('#f0782a'); if (kind === 'odachi') { p[3] = C('#f0b83f'); p[8] = C('#c98a2b'); p[4] = C('#8494ae'); p[7] = C('#eef4fb'); p[9] = C('#6d34bd'); p[10] = C('#1d1c2b'); }
   if (kind === 'star') { p[3] = C('#c3cddf'); p[8] = C('#58c8ff'); p[4] = C('#c3cddf'); p[7] = C('#eef4fc'); p[9] = C('#58c8ff'); p[10] = C('#14151e'); }
