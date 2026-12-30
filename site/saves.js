@@ -1,6 +1,6 @@
 // One player's progress, as it travels between a phone and their account, and how two copies become one. The phone and the server share this file.
 // Coins, prizes and purchases are a list where every entry has its own id, so putting two lists together never loses a win and never counts one twice.
-import { LIST } from './flags-data.js';
+import { cleanName } from './names.js'; import { LIST } from './flags-data.js';
 const LAND = new Set(LIST.map(l => l[0])), KINDS = ['won', 'test', 'spent', 'used', 'prize'], int = (v, m) => Number.isInteger(v) && Math.abs(v) <= m, text = (v, n) => typeof v === 'string' ? v.replace(/[<>&"]/g, '').slice(0, n) : '', name = v => typeof v === 'string' && /^[a-z]{1,16}$/.test(v) ? v : '';
 export const MOST = 6000;
 /* What anyone sends is checked piece by piece, and anything odd is left out. There are no payments yet, so no entry may add bought coins. */
@@ -8,7 +8,7 @@ const entry = e => e && typeof e.id === 'string' && /^[\w-]{1,60}$/.test(e.id) &
 const tour = t => { if (!t || !/^[\w]{1,16}$/.test(t.id) || !Array.isArray(t.flags) || ![8, 9].includes(t.flags.length) || !t.flags.every(f => LAND.has(f)) || !Array.isArray(t.done) || t.done.length !== 8 || !int(t.at, 7) || t.at < 0) return null; const lost = {}; for (let i = 0; i < 8; i++) if (int(t.lost?.[i], 1e4) && t.lost[i] > 0) lost[i] = t.lost[i]; return { id: t.id, flags: [...t.flags], at: t.at, done: t.done.map(d => !!d), tries: int(t.tries, 1e6) ? Math.max(0, t.tries) : 0, ...(Object.keys(lost).length ? { lost } : {}) }; };
 const made = v => typeof v === 'string' && /^[@\w.:,-]{0,200}$/.test(v) ? v : '';
 /* The choices: what you wear and who you are. They go together, with the moment you last changed one. */
-const choices = c => { if (!c || typeof c !== 'object') return null; const fits = {}; for (const k of Object.keys(c.fits || {}).slice(0, 40)) if (name(k) && name(c.fits[k])) fits[k] = c.fits[k]; const p = c.pick || {}; return { cape: !!c.cape, back: name(c.back), gold: !!c.gold, arm: name(c.arm), fits, pick: { flag: LAND.has(p.flag) ? p.flag : '', chosen: !!p.chosen, look: made(p.look), mine: made(p.mine), made: !!p.made, learned: !!p.learned, pro: !!p.pro } }; };
+const choices = c => { if (!c || typeof c !== 'object') return null; const fits = {}; for (const k of Object.keys(c.fits || {}).slice(0, 40)) if (name(k) && name(c.fits[k])) fits[k] = c.fits[k]; const p = c.pick || {}; return { cape: !!c.cape, back: name(c.back), gold: !!c.gold, arm: name(c.arm), fits, pick: { flag: LAND.has(p.flag) ? p.flag : '', chosen: !!p.chosen, look: made(p.look), mine: made(p.mine), name: cleanName(p.name), made: !!p.made, learned: !!p.learned, pro: !!p.pro } }; };
 export function tidy(s) { if (!s || typeof s !== 'object') return empty(); const seen = new Set(), log = []; for (const e of Array.isArray(s.log) ? s.log.slice(0, MOST) : []) { const q = entry(e); if (q && !seen.has(q.id)) { seen.add(q.id); log.push(q); } } return { log, tour: tour(s.tour), hard: tour(s.hard), own: choices(s.own), at: Number.isFinite(s.at) ? Math.min(s.at, Date.now() + 6e4) : 0 }; }
 export const empty = () => ({ log: [], tour: null, hard: null, own: null, at: 0 });
 const far = t => t.done.filter(Boolean).length * 10 + t.at;

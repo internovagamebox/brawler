@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id), COIN = '<svg class="coin" aria-hidd
 export class Career {
   constructor(g) {
     this.g = g; this.wallet = new Wallet(); this.trip = null; this.tryOn = null; this.item = 'ninja'; this.stop = 0; this.turn = 0; this.sure = 0; this.hard = false; this.pal = false;
-    $('tourB').onclick = () => this.openMap(); $('shopB').onclick = $('purse').onclick = () => this.openShop('menu');
+    $('tour').style.setProperty('--map', `url(${url('art/world.svg')})`); $('tourB').onclick = () => this.openMap(); $('shopB').onclick = $('purse').onclick = () => this.openShop('menu');
     for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => this[b.dataset.go]();
     for (const b of $('tourH').children) b.onclick = () => { if (this.hard === !!b.dataset.v) return; this.hard = !!b.dataset.v; this.pal = false; this.g.snd('tap'); this.openMap(); };
     $('tourPal').onclick = () => { this.pal = !this.pal; this.g.snd('tap'); this.drawMap(); };

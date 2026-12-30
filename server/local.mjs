@@ -1,7 +1,7 @@
 // The same arena on an ordinary computer: node server/local.mjs [folder with the game] [port]. Used by the tests, and it shows the game can move to another host.
 // DELAY and SHAKE (milliseconds) pretend the players are far away: every message waits that long, plus up to SHAKE more.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { WebSocketServer } from 'ws'; import { Arena } from './arena.js'; import { Doorman } from './match.js'; import { DatabaseSync } from 'node:sqlite'; import { read, allowed, Totals } from './tally.js'; import { account, Keeper } from './account.js';
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
 export function serve({ root, port = 0, delay = 0, shake = 0, seed, google, keys = {} }) {
   const arenas = new Map(), dir = path.resolve(root), stats = { out: 0, in: 0, msgs: 0, worst: 0 }; let s = seed || 0; const rng = seed ? () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 : Math.random;
   const sql = () => { const db = new DatabaseSync(':memory:'); return { exec: (w, ...v) => { const p = db.prepare(w); return /^SELECT/.test(w) ? p.all(...v) : p.run(...v) && []; } }; }, sums = new Totals(sql()), players = new Map(), keeper = n => { if (!players.has(n)) players.set(n, new Keeper(sql())); return players.get(n); };
