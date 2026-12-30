@@ -625,8 +625,8 @@ const rivalOf = (w, x) => { const y = x.bot ? x.ai.on : x.duelT > w.t ? x.duel :
 const flows = (w, e, f) => w.melee && e.st === 'attack' && e.duelT > w.t && e.duel !== f.id && e.idx >= 1 || w.melee && f.aim !== e.id && e.duelT > w.t && e.duel !== f.id; // or clipped by a swing meant for somebody else; in the middle of a combo on somebody else
 const bowls = (w, f, e, dir) => { let best = null, b = CROWD.aim; for (const o of w.f) { if (o === e || !isEnemy(f, o) || o.inv > 0 || abs(o.y - e.y) > 2.5) continue; const d = horiz(o, e), k = abs(wrap(atan2(o.x - e.x, o.z - e.z) - dir)); if (d < CROWD.far && k < b) { b = k; best = o; } } return best && atan2(best.x - e.x, best.z - e.z); };
 const hurl = (w, f, e, n = 0) => { e.bowlT = w.t + CROWD.time; e.bowlBy = f.id; e.bowlN = n; e.pins = new Set([e.id]); };
-/* A gentle start [owner, Dec 31, 2026: "go easy on real players for the first 15 seconds"]: in a full match, or from the moment somebody joins one. One computer rival at a time, short light combos and longer pauses; nothing that sends them flying. Other people don't hold back. */
-export const GENTLE = { time: 15, turns: 1, plan: 2, wait: [1.8, 3], near: 3.2 };
+/* A gentle start [owner, Dec 31, 2026: "go easy on real players for the first 15 seconds", then "make the gentle start 10 seconds"]: in a full match, or from the moment somebody joins one. One computer rival at a time, short light combos and longer pauses; nothing that sends them flying. Other people don't hold back. */
+export const GENTLE = { time: 10, turns: 1, plan: 2, wait: [1.8, 3], near: 3.2 };
 export const gentle = (w, e) => !!e && !e.bot && w.melee && w.full && w.t < (e.easyT ?? GENTLE.time);
 function soften(w, f, o) {
   const e = w.f[f.ai.on], a = f.ai, mine = gentle(w, e); if (!f.bot || !mine && !w.f.some(p => gentle(w, p) && isEnemy(f, p) && abs(p.y - f.y) < 3 && horiz(p, f) < GENTLE.near)) return o; /* nor a big swing at somebody else right beside them */ o.heavy = o.charge = o.limit = 0; a.plan = min(a.plan, GENTLE.plan); a.end = 0; a.up = false; a.glide = false;
