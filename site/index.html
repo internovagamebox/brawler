@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Brawler World Cup prototype</title>
+<title>Brawler World Cup</title>
 <meta name="claude:search" content="A playable 3D arena brawler for phone and computer browsers. Make your own anime-style character, play for any country, and fight on floating islands with five-hit combos, blocks, found weapons, power-ups and a Limit Break. Includes a World Tour against other nations with climbing arenas, 24-player arenas filled by computer rivals, and a shop with outfits and heroes bought with coins earned in play. Touch or keyboard, in the style of a platform fighter with damage percent and ring-outs.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
@@ -280,7 +280,7 @@ h1,h2,.big{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height
 <div id="hold" class="sheet blind" role="dialog" aria-labelledby="holdT" hidden><div class="card"><i id="holdF"></i><h2 id="holdT"></h2><p id="holdS"></p><div id="holdB" class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><div id="holdE" hidden><p>That did not load. Check your connection.</p><div class="row"><button class="go" id="holdR">Try again</button><button class="pick" id="holdX">Go back</button></div></div></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script>addEventListener('error',e=>{const t=document.getElementById('loadT');if(t&&!window.ready)t.textContent='The game could not start: '+(e.message||'a file did not load')+'. Reload the page to try again.'},true);
-loaded=k=>{const b=document.querySelector('#loadB i');if(b)b.style.transform='scaleX('+k+')'};loaded(.12);addEventListener('unhandledrejection',()=>{const t=document.getElementById('loadT');if(t&&!window.ready){t.innerHTML='The game did not finish loading. Check your connection.<br><button class="go" onclick="location.reload()">Try again</button>';document.getElementById('loadB').hidden=true}})</script>
+loaded=k=>{const b=document.querySelector('#loadB i');if(b)b.style.transform='scaleX('+k+')'};loaded(.12);addEventListener('unhandledrejection',()=>{const t=document.getElementById('loadT');if(t&&!window.ready){t.innerHTML='The game did not finish loading. Check your connection.<br><button class="go">Try again</button>';t.querySelector('button').onclick=()=>location.reload();document.getElementById('loadB').hidden=true}})</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
