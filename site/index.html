@@ -339,11 +339,14 @@ html,body{color-scheme:dark}#load{background:var(--night)}.sheet,#mv,#lm,#pv{--w
 /* saving your progress */
 @media(orientation:landscape) and (max-height:330px){#won{gap:3px!important;padding-top:4px!important;padding-bottom:4px!important}#won h2{font-size:24px!important}#wonC div{padding-top:1px!important;padding-bottom:1px!important}}
 #saveB{background:#0d1129d9}#acct .pick{clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);border-radius:0}#acct .go{outline:0;filter:none;box-shadow:none}#acct .pick:focus-visible{outline:0;background:#6f82d8;color:#fff}#acct{background:#080b1ecc}#acct .card{background:var(--night);color:#fff;border-radius:10px;box-shadow:0 14px 40px #000a,inset 0 0 0 1.25px #5d6fc0}#acct h2{color:#fff}#acct #acctN{color:var(--soft2)}#acct #acctS{color:#ffe27a}#acct .pick{min-height:46px}#acctD.sure{background:#b81f1b}
+/* when the phone takes the 3D picture away */
+#noPic{z-index:30;background:var(--night);color:#fff;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center}#noPic[hidden],#noPic [hidden]{display:none}#noPic h2{font:400 26px/1.25 "Lilita One",Rubik;max-width:15em;margin:0;color:#fff}
 </style>
 <div id="load"><div class="big" style="font-size:34px">Brawler World Cup</div><div id="loadT">Loading the arena…</div><div id="loadB" class="bar"><i></i></div></div>
+<div id="noPic" class="sheet" role="alert" hidden><h2 id="noPicT"></h2><button class="go" id="noPicB" hidden>Try again</button></div>
 <div id="hold" class="sheet blind" role="dialog" aria-labelledby="holdT" hidden><div class="card"><i id="holdF"></i><h2 id="holdT"></h2><p id="holdS"></p><div id="holdB" class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><div id="holdE" hidden><p>That did not load. Check your connection.</p><div class="row"><button class="go" id="holdR">Try again</button><button class="pick" id="holdX">Go back</button></div></div></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
-<script>addEventListener('error',e=>{const t=document.getElementById('loadT');if(t&&!window.ready)t.textContent='The game could not start: '+(e.message||'a file did not load')+'. Reload the page to try again.'},true);
+<script>addEventListener('error',e=>{const t=document.getElementById('loadT');if(t&&!window.ready)t.textContent='The game could not start. Reload the page to try again.';console.error(e.message)},true);
 loaded=k=>{const b=document.querySelector('#loadB i');if(b)b.style.transform='scaleX('+k+')'};loaded(.12);addEventListener('unhandledrejection',()=>{const t=document.getElementById('loadT');if(t&&!window.ready){t.innerHTML='The game did not finish loading. Check your connection.<br><button class="go">Try again</button>';t.querySelector('button').onclick=()=>location.reload();document.getElementById('loadB').hidden=true}})</script>
 <script type="module" src="game.js"></script>
 </body>
