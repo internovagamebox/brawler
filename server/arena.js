@@ -5,8 +5,8 @@ import { fillTeams, tagsOf, POOL, ROOM } from '../site/rooms.js';
 import { SEATS, clean, sides, canStart, teamSize, isRoom, isMatch, worldRules } from '../site/custom.js';
 import { guest, change } from './guest.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
-export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, bot: 'normal' };
-/* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. slow: a host's Start waits this long for phones still loading. */
+export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, tap: 6, played: 8, bot: 'normal' };
+/* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. slow: a host's Start waits this long for phones still loading. tap: a frozen fighter's taps count this many steps apart at most, so a tapping program gets out no sooner than quick thumbs. played: seconds of moving or fighting before a win counts for a country, so a phone left lying there, or a program that only connects, wins it nothing (tests/cheat.mjs). */
 const { min, max, ceil } = Math, MAPS = ['arena', 'arena', 'tower'], CAST = ['tarn', 'sable', 'rook', 'juno'];
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
@@ -48,8 +48,8 @@ export class Arena {
     if (w.t > 1) { S.comeBack(w, f, true); Object.assign(f, keep); w.events.push({ type: 'spawn', id: f.id }); } f.inv = max(f.inv, S.RULES.spawnInv); f.easyT = w.t + S.GENTLE.time; w.events.push({ type: 'join', id: f.id });
   }
 
-  /* A global Fight is won: one more for that country, if a real player of the winning team is still here (ranks.js). */
-  score() { const t = this.w.winner; if (this.won && this.here.some(p => this.crew[p.seat]?.team === t)) this.won(this.crew.find(c => c.team === t).flag); }
+  /* A global Fight is won: one more for that country, if a real player of the winning team is still here and took part in it (ranks.js). */
+  score() { const t = this.w.winner; if (this.won && this.here.some(p => this.crew[p.seat]?.team === t && p.acts >= RULE.played)) this.won(this.crew.find(c => c.team === t).flag); }
 
   /* ---------- who is here ---------- */
   hello(conn, m, sure) {
@@ -117,7 +117,7 @@ export class Arena {
   join(Q) { const [a, b] = Q; for (const k of ['light', 'heavy', 'jump', 'limit']) b[k] |= a[k]; Q.shift(); }
   step() {
     const w = this.w, inp = {}; this.tick++;
-    for (const p of this.all.values()) { const f = w.f[p.seat]; if (!f) continue; p.quiet += S.DT; const away = !p.conn || p.quiet > RULE.cover; if (away !== !!f.bot) { f.bot = away ? this.level : null; if (!away) { p.queue.length = 0; if (p.late) this.arrive(p, f); } } if (!away) inp[p.seat] = this.input(p); else { while (p.queue.length) p.ack = p.queue.shift().seq; this.lag.delete(p.seat); } }
+    for (const p of this.all.values()) { const f = w.f[p.seat]; if (!f) continue; p.quiet += S.DT; const away = !p.conn || p.quiet > RULE.cover; if (away !== !!f.bot) { f.bot = away ? this.level : null; if (!away) { p.queue.length = 0; if (p.late) this.arrive(p, f); } } if (!away) { const i = inp[p.seat] = { ...this.input(p) }, tap = i.light || i.heavy || i.jump || i.limit; if (tap && f.iceT > 0) { if (this.tick - (p.tapAt || -99) < RULE.tap) i.light = i.heavy = i.jump = i.limit = 0; else p.tapAt = this.tick; } if (f.lives > 0 && (tap || i.charge || i.guard || Math.hypot(i.mx || 0, i.mz || 0) > .3)) p.acts = (p.acts || 0) + S.DT; } else { while (p.queue.length) p.ack = p.queue.shift().seq; this.lag.delete(p.seat); } }
     S.step(w, inp); this.past[this.tick % (RULE.back + 1)] = w.f.map(f => ({ x: f.x, y: f.y, z: f.z })); if (w.events.length) { this.evs.push(...w.events.map(tidy)); w.events.length = 0; }
     if (this.tick % SEND === 0) this.show();
   }

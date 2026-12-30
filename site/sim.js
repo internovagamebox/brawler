@@ -35,9 +35,9 @@ const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches st
 /* Mystery orbs [trial, owner Dec 29, 2026]: touch one, a slot spins, and the prize starts by itself. Off unless the world is made with `orbs`.
    again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo for all three shots. */
 export const ORB = {
-  first: 10, every: 24, warn: 3, spin: 1.2, shots: 3, range: 13, homing: 1.1,
+  first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 3, range: 13, homing: 1.1,
   odds: { fire: .24, ice: .24, bolt: .24, shield: .18, limit: .10 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
-  fire: { speed: 19, dmg: 5, stun: .24, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 4, stun: .22, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 5, stun: .20, hold: .6, again: 3, jump: 5.5, share: .5 },
+  fire: { speed: 19, dmg: 5, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 4, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 5, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
 };
 export const ELEMENTS = ['fire', 'ice', 'bolt'];
 export const COMBOS = {
@@ -66,7 +66,7 @@ export const UNLEASH = {
    RUSH: tap at full speed with nobody in arm's reach. A lunge that opens the combo; a miss leaves you open. Not with the stun gun, which keeps its distance.
    TRIP: pull the stick away from a rival close by and tap. A low sweep under a block. Jumping, dodging or any quicker hit beats it.
    SPIKE: the same in the air. Sends the rival straight down. */
-const CAST = Object.fromEntries(Object.entries({ none: 'cross', sword: 'slashR', hammer: 'slashR', gun: 'bolt' }).map(([k, n]) => [k, hit(n, .13, .05, .02, .15, 0, 0, 0, { cast: 1, lunge: 0 })]));
+const CAST = Object.fromEntries(Object.entries({ none: 'cross', sword: 'slashR', hammer: 'slashR', gun: 'bolt' }).map(([k, n]) => [k, hit(n, .08, .04, .02, .08, 0, 0, 0, { cast: 1, lunge: 0 })])); // a quick burst, about one in a quarter of a second; the flinch in ORB is shorter than that gap, so the next shot can always be blocked [owner, Dec 31, 2026]
 const rush = (anim, s, dmg, reach) => hit(anim, s, .18, .05, .40, dmg, reach, 110, { step: 15, near: 1.3, lunge: 10, hy: 1.3, rush: 1 });
 export const RUSH = { none: rush('flykick', .16, 6, 1.8), sword: rush('thrust', .16, 7, 2.3), hammer: rush('ram', .22, 9, 2.3) };
 export const TRIP = hit('trip', .24, .10, .02, .34, 5, 2.1, 220, { step: 9, near: 1.2, lunge: 3, hy: .4, trip: 1 });
@@ -447,7 +447,7 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   if (stage) { w.stage = stage; w.posts = stage.posts || []; stage.begin(w); } if (full && hazards) { w.traps = 1; w.stormT = between(w, STORM.first); w.shipT = between(w, SHIP.first); w.slipT = between(w, SLIP.first); }
   if (tall && !stage && hazards && (w.full || tour)) { w.traps = 1; w.rollT = between(w, ROLL.first); w.ventT = between(w, VENT.first); w.wyrmT = between(w, WYRM.first); }
   if (secrets && full) { w.secrets = { stone: { p: L.isles[SECRET.isle].plats[SECRET.stone], isle: SECRET.isle, chips: 0, gone: 0 }, gold: 0, teach: 0, ...secrets }; w.vaultT = SECRET.first; if (!w.traps) w.slipT = 1e9; }
-  w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, next: '', ...orbs }; w.orbT = w.orbs.first; }
+  w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, ...(w.melee && w.full ? ORB.full : {}), next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
       id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0,
@@ -714,10 +714,18 @@ function strike(w, f, m, inp) {
 /* ---------- mystery orbs: the slot, the three shots, and what they do ---------- */
 /* An orb lands where it is a risk to fetch: close to an edge, or on a small platform to the side. */
 function dropOrbs(w) {
-  if ((w.orbT -= DT) > 0) return; w.orbT = w.orbs.every; const safe = open(w), n = w.f.filter(f => f.lives > 0).length; if (!safe.length || w.phase > 2 || w.items.filter(i => i.type === 'orb').length >= max(1, Math.round(n / 8))) return;
-  const small = safe.filter(i => i.r < 5), I = small.length && w.rng() < .5 ? small[Math.floor(w.rng() * small.length)] : safe[Math.floor(w.rng() * safe.length)]; let best = null, bm = 99;
-  for (let k = 0; k < 14; k++) { const p = spotOn(w, I, 1.2), m = margin(I, p.x, p.z); if (m >= 1.1 && m < bm) { bm = m; best = p; } } best ||= spotOn(w, I, 1.2); dropOrb(w, best.x, best.z, best.y + .5, w.orbs.warn);
+  if ((w.orbT -= DT) > 0) return; w.orbT = w.orbs.every; const safe = open(w), n = w.f.filter(f => f.lives > 0).length, O = w.orbs, lying = w.items.filter(i => i.type === 'orb').length; if (!safe.length || w.phase > 2) return;
+  if (O.spots) { // several islands at once
+    for (let k = min(O.spots, max(1, ceil(n / 8))), left = 2 * O.spots - lying; k > 0 && safe.length && left > 0; k--) {
+      const I = safe.splice(Math.floor(w.rng() * safe.length), 1)[0], at = [brink(w, I)], x = w.rng(), G = O.group, want = min(left, x < G[0] ? 1 : x < G[0] + G[1] ? 2 : 3); while (at.length < want) { const p = beyond(w, I, at); if (!p) break; at.push(p); }
+      for (const p of at) { dropOrb(w, p.x, p.z, p.y + .5, O.warn); left--; }
+    } return;
+  }
+  if (lying >= max(1, Math.round(n / 8))) return; const small = safe.filter(i => i.r < 5), I = small.length && w.rng() < .5 ? small[Math.floor(w.rng() * small.length)] : safe[Math.floor(w.rng() * safe.length)], p = brink(w, I); dropOrb(w, p.x, p.z, p.y + .5, O.warn);
 }
+const brink = (w, I) => { let best = null, bm = 99; for (let k = 0; k < 14; k++) { const p = spotOn(w, I, 1.2), m = margin(I, p.x, p.z); if (m >= 1.1 && m < bm) { bm = m; best = p; } } return best || spotOn(w, I, 1.2); };
+/* A place for the next orb of a group: near enough to see each other, too far to take two at once. */
+const beyond = (w, I, at) => { for (let k = 0; k < 24; k++) { const p = spotOn(w, I, 1.2), D = at.map(a => hypot(p.x - a.x, p.z - a.z)); if (min(...D) >= ORB.apart[0] && min(...D) <= ORB.apart[1]) return p; } return null; };
 export function dropOrb(w, x, z, y, wait = 0) { addItem(w, 'orb', x, z, wait, '?', y); }
 /* Decided the moment it is touched, so the pictures can land on it. Whoever is behind has a better chance of the jackpot, never a sure one. */
 export function pickPrize(w, f) {
@@ -1089,7 +1097,7 @@ function pickAll(w, f) {
         if (f.swapId !== i.id) { f.swapId = i.id; f.swapT = 0; } if ((f.swapT += DT) < RULES.swap) continue; fresh = loose(w, f, i, .3); on = null;
       }
       f.weapon = i.kind; f.blade = i.blade || ''; f.uses = uses; f.chainT = 0; }
-    else if (i.type === 'orb') { if (f.slot) continue; i.gone = 1; openOrb(w, f, i); continue; }
+    else if (i.type === 'orb') { if (f.slot || f.shots > 0 && w.orbs?.spots) continue; /* throw yours first: the others are for somebody else */ i.gone = 1; openOrb(w, f, i); continue; }
     else if (i.rise && f.bot || !wants(f, i.kind)) continue; // a prize out of the stone is a person's
     const who = i.type === 'power' ? power(w, f, i.kind) : [f.id];
     i.gone = 1; w.events.push({ type: 'pickup', id: f.id, item: i, swap: fresh ? 1 : 0, who });
