@@ -1040,8 +1040,9 @@ export function frame(dt) {
   }
   keepShaders(); if (SAFE > 7) strip(); gl.render(scene, cam); if (SAFE < 7) overlay(paused() ? 0 : dt);
 }
+let readout = null; if (location.hash === '#speed') import('./speed.js').then(m => { readout = m.speed({ gl, gfx, mode: () => mode }); });
 function loop(t) {
-  if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); frame(dt);
+  if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); const began = performance.now(); frame(dt); readout?.(raw, performance.now() - began);
   frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls ${sizes} sizes`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
 }
 /* A drawing program stays once it has been made. Effects come and go many times a minute; making and throwing away their programs each time is work for nothing, and risky on iPhones. */

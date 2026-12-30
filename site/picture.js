@@ -16,7 +16,7 @@ export async function picture(canvas) {
   hello();
   for (const [ms, o] of [[0, { antialias: true, powerPreference: 'high-performance' }], [500, { antialias: true }], [1200, { antialias: true }], [1500, { antialias: false }], [3000, { antialias: false }], [5000, { antialias: false }]]) {
     if (ms) { await wait(ms); const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; } // a canvas that failed once never works again
-    try { const gl = new THREE.WebGLRenderer({ canvas, ...o, ...(SAFE > 1 ? { antialias: false } : {}) }); if (!gl.getContext().isContextLost()) { step('3D ' + ms); return gl; } step('lost at once ' + ms); } catch { step('refused ' + ms); }
+    try { const gl = new THREE.WebGLRenderer({ canvas, ...o, ...(SAFE > 1 ? { antialias: false } : {}) }); if (!gl.getContext().isContextLost()) { gl.debug.checkShaderErrors = location.hostname === 'localhost'; /* asking makes a phone stop and wait for every new effect */ step('3D ' + ms); return gl; } step('lost at once ' + ms); } catch { step('refused ' + ms); }
   }
   const t = $('loadT'), b = document.createElement('button'), bar = $('loadB'); if (bar) bar.hidden = true; const j = jammed(); fault('start: ' + (j ? 'all 3D refused' : 'small 3D allowed'), false); t.style.maxWidth = '340px'; t.textContent = advice(j); b.className = 'go'; b.textContent = 'Try again'; b.style.cssText = 'display:block;margin:16px auto 0'; b.onclick = () => location.reload(); t.append(b, tale('start, ' + (j ? 'all 3D refused' : 'small 3D allowed'))); window.stuck = true; return new Promise(() => {});
 }

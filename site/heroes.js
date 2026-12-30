@@ -73,7 +73,7 @@ void main(){
   bool full = rich > .5, cloth = s == 2 || s == 3 || s == 4 || s == 9 || s == 10, hide = s == 5 || s == 6 || s == 11; float px = fwidth(vP.y) + fwidth(vP.x) + fwidth(vP.z), near = 0., wash = .5;
   if (full) { near = smoothstep(.012, .003, px); wash = n3(vP * 7.) * .6 + n3(vP * 19.) * .4;
   if (drawn < .5) c *= .93 + .14 * wash;
-  coat = c; if (cloth) { c = mix(c * vec3(.72, .70, .86), c * 1.06, smoothstep(-.05, .75, vP.y * .55 + wash * .25)); float q = n3(vec3(vP.x * 15., vP.y * 6. + vP.x * 7., vP.z * 15.)), f = 1. - abs(q * 2. - 1.); float w = fwidth(f) + .02; l -= smoothstep(.88 - w, .90 + w, f) * .05; l += smoothstep(.55, .72, q) * .03; vec3 t = vP * 210.; c *= 1. - near * near * .035 * step(.5, fract((t.x + t.z) * .5 + step(.5, fract(t.y * .5)) * .5)) * step(.25, fract(t.y)); }
+  coat = c; if (cloth && own < .5) { c = mix(c * vec3(.72, .70, .86), c * 1.06, smoothstep(-.05, .75, vP.y * .55 + wash * .25)); float q = n3(vec3(vP.x * 15., vP.y * 6. + vP.x * 7., vP.z * 15.)), f = 1. - abs(q * 2. - 1.); float w = fwidth(f) + .02; l -= smoothstep(.88 - w, .90 + w, f) * .05; l += smoothstep(.55, .72, q) * .03; vec3 t = vP * 210.; c *= 1. - near * near * .035 * step(.5, fract((t.x + t.z) * .5 + step(.5, fract(t.y * .5)) * .5)) * step(.25, fract(t.y)); }
   if (hide) { float q = n3(vP * 46.); c = mix(c * .80, c * 1.35 + .025, smoothstep(.35, .8, q * .5 + wash * .5)); }
   if (hair) { float st = n3(vec3(vP.x * 70., vP.y * 9., vP.z * 70.)), s2 = n3(vec3(vP.x * 26., vP.y * 5., vP.z * 26.)); c = mix(c * vec3(.86, .87, .93), c * 1.20 + .02, smoothstep(.30, .62, st * .4 + s2 * .6)); c = mix(c, min(c * 1.5 + .05, 1.), smoothstep(1.62, 1.95, vP.y) * .45); }
   c = mix(c, coat, own); }
@@ -244,7 +244,8 @@ function build(d) {
     at('skinIndex', d.bi, 4); at('skinWeight', d.bw, 4, true); g.setIndex(new THREE.BufferAttribute(d.f, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.5); return g; };
   const g = make(d); let skin = null; if (d.skin) { skin = new THREE.TextureLoader().load(d.skin); skin.flipY = false; skin.anisotropy = 8; if (d.bump) { skin.bump = new THREE.TextureLoader().load(d.bump); skin.bump.flipY = false; skin.bump.anisotropy = 4; } } // a model made outside carries its own painted picture
   if (d.blade) arm(d.blade);
-  return { g, mid: d.mid ? make(d.mid) : g, lg: make(d.low), d, skin };
+  let mid = g; if (d.mid) mid = make(d.mid); else if (typeof d.mf === 'string') { mid = new THREE.BufferGeometry(); for (const k in g.attributes) mid.setAttribute(k, g.attributes[k]); mid.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(d.mf)), 1)); mid.boundingSphere = g.boundingSphere; } // the same points, joined by fewer triangles
+  return { g, mid, lg: make(d.low), d, skin };
 }
 /* Where the flag patch sits: on the outside of the upper arm, just clear of whatever is worn there. */
 const DOWN = new THREE.Vector3(.70, -.714, 0), OUTW = new THREE.Vector3(.714, .70, 0), PATCH = { len: .062, turn: .62 };
