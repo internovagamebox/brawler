@@ -3,8 +3,9 @@
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import { Lobby, ROOM } from '../site/rooms.js';
 import { MATCH, isMatch } from '../site/custom.js';
+import { guest } from './guest.js';
 export const DOOR = { talk: 20, book: 8, land: 8, rooms: 5000 }; // messages a phone may send in a second; seconds to find a fight server before everyone is asked again; and from then until a fight has loaded and everyone has landed; codes remembered at once
-const KEY = /^[\w-]{8,40}$/, LOOK = /^(@[a-z0-9-]{1,59}|[a-z]{2,12})$/, word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
+const KEY = /^[\w-]{8,40}$/, word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
 export class Doorman {
   /* send, close: to one phone. book(code, order): opens a fight server, a promise. join(code, player): a place in a fight that is already on, a promise of true or false. */
@@ -18,9 +19,9 @@ export class Doorman {
     if (m.t === 'share' && this.lobby.players.has(p.key)) this.lobby.share(p.key); if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); }
   }
   hello(conn, m, where) {
-    const key = word(m.key, KEY, ''), flag = word(m.flag, /^[a-z]{2}$/, 'us'), L = this.lobby; if (!key) return this.close(conn, 'hello');
+    const key = word(m.key, KEY, ''), L = this.lobby; if (!key) return this.close(conn, 'hello');
     const old = this.all.get(key); if (old) { this.drop(old); this.send(old.conn, JSON.stringify({ t: 'moved' })); this.close(old.conn, 'moved'); }
-    const p = { key, conn, flag, where, look: word(m.look, LOOK, ''), fit: word(m.fit, /^[a-z]{1,12}$/, ''), cape: m.cape ? 1 : 0, prize: word(m.prize, /^[a-z]{1,12}$/, ''), said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
+    const p = { key, conn, where, ...guest(m), said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
     const code = word(m.code, /^[A-Z0-9]{5}$/, ''); if (isMatch(code) && !L.rallies.has(code) && L.rallies.size < DOOR.rooms) L.rallies.set(code, L.t); // a friend's link still works after the doorman has been asleep
     this.place(p, code);
   }

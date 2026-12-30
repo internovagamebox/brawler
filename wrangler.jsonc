@@ -6,6 +6,7 @@
   "assets": { "directory": "./dist-online", "binding": "ASSETS" },
   "durable_objects": { "bindings": [{ "name": "ARENA", "class_name": "ArenaRoom" }, { "name": "DOOR", "class_name": "Door" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ArenaRoom"] }, { "tag": "v2", "new_sqlite_classes": ["Door"] }],
+  "ratelimits": [{ "name": "GATE", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   "build": { "command": "node tools/build.mjs dist-online online" },
   "observability": { "enabled": true }
 }
