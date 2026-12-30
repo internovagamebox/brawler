@@ -1,7 +1,7 @@
 // Coins, and what they have bought. One list of entries is the only record; the balance is always worked out from it.
 // Coins you win and coins you buy share one balance but are counted apart, so real payments can be added without changing the shop.
-// Today the list is kept on this phone. When there are accounts, give Wallet a `store` that talks to the server: the server must then award and spend
-// the coins itself and send the list back, because a phone can be made to say anything.
+// The list is kept on this phone, and in the player's account if they signed in (account.js, saves.js). Before coins are sold, the server must award and spend
+// them itself and send the list back, because a phone can be made to say anything.
 import { ROSTER } from './roster.js'; import { GRAND, all, wearable } from './treasures.js';
 export const ITEMS = { // [TEST] prices are first guesses
   tarn: { name: 'Tarn', hero: 1, free: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
@@ -26,9 +26,12 @@ export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(K
 const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
 export class Wallet {
   constructor(store = onPhone, now = Date.now) {
-    this.store = store; this.now = now; const d = store.load() || {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.saved = true;
+    this.store = store; this.now = now; this.open(store.load());
   }
-  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; }
+  open(d) {
+    d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.saved = true;
+  }
+  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
   get bought() { return this.sum('bought'); }
@@ -51,11 +54,11 @@ export class Wallet {
   get lives() { return this.count('life'); }
   can(item) { const I = ITEMS[item]; return !I ? 'none' : item !== 'life' && this.owns(item) ? 'owned' : this.coins < this.price(item) ? 'short' : 'ok'; }
   /* Spends coins you won before coins you bought. */
-  buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length : '')) { if (this.can(item) !== 'ok') return false; const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && this.gift ? { gift: 1 } : {}) }); }
+  buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length + '-' + this.now().toString(36) : '')) { if (this.can(item) !== 'ok') return false; const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && this.gift ? { gift: 1 } : {}) }); }
   /* The first time you win the World Tour, one hero of your choice is free. */
   get gift() { return this.has('champion') && !this.log.some(e => e.gift); }
   price(item) { return ITEMS[item].hero && this.gift ? 0 : ITEMS[item].price; }
-  useLife(id = 'use-' + this.log.length) { return this.lives > 0 && this.put({ id, why: 'Extra life used', kind: 'used', item: 'life', n: -1 }); }
+  useLife(id = 'use-' + this.log.length + '-' + this.now().toString(36)) { return this.lives > 0 && this.put({ id, why: 'Extra life used', kind: 'used', item: 'life', n: -1 }); }
   /* An outfit is bought once and fits every hero; each hero remembers which one they have on. */
   put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape') this.cape = on; else if (ITEMS[item].arm) this.arm = on ? item : ''; else if (on) { this.fits[look] = item; this.gold = false; } else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
   dress(look) { return { cape: this.cape, fit: this.gold ? GRAND.key : this.fits[look] || '' }; }

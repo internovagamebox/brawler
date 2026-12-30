@@ -10,7 +10,7 @@ import { SIZE, LIST, NEAR, ZONES } from './flags-data.js';
 import * as sfx from './sound.js';
 import { HUNT, LANDS, SETS } from './treasures.js'; let wearPrize = null, Trophies = null, tip = null, room3 = null; /* the prizes, the trophy room and the Hint button: fetched only when needed */ import { Career } from './career.js'; import { Creator } from './creator.js'; import { HAIRS, read, write, surprise, made } from './maker.js';
 import * as music from './music.js';
-import { count } from './count.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
+import { count } from './count.js'; import { Lobby, ROOM, readCode, fillTeams, POOL, TEAM_COLOURS, teamNames, HOSTS } from './rooms.js'; import { Net, Queue, LINE } from './net.js'; import { Account } from './account.js'; import { CHOICES, USUAL, SEATS, clean, isRoom, isMatch, sides, canStart, worldRules } from './custom.js';
 import { LIGHT, laserSword } from './blade.js'; import { SkyDrop } from './skydrop.js'; import { arrive, homeOf, STOPS } from './tour.js'; import { Wallet } from './wallet.js';
 import { buildStage, setPlace, PLACES, stageTick, toonMat, merge, setArt, setShadow, artWait, flyFlags } from './stage.js';
 import { Quality } from './quality.js';
@@ -34,7 +34,7 @@ const DEF = { ...S.DEFAULT_TUNE, ...VIEW }, T = { ...DEF }, KEY = 'brawler-v5';
 const pick = { flag: 'us', chosen: false, look: '', mine: '', made: false, mode: 'ffa', level: 'normal', fps: false, sound: true, music: true, learned: false, pro: false, offered: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); for (const k in DEF) if (Number.isFinite(s?.t?.[k])) T[k] = s.t[k]; for (const k in pick) if (typeof s?.p?.[k] === typeof pick[k]) pick[k] = s.p[k]; } catch {}
 if (!read(pick.mine)) pick.mine = write(surprise()); if (!LOOKS.includes(pick.look) && !isBoss(pick.look)) pick.look = pick.mine; if (!pick.made && made(pick.look)) pick.look = Math.random() < .5 ? 'tarn' : 'sable'; // nobody has to make a character first [owner]: you start as a hero
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ t: T, p: pick })); } catch {} };
+let account = null; const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ t: T, p: pick })); } catch {} account?.changed(); };
 
 /* ---------- flags ---------- */
 const FLAGS = {
@@ -1102,6 +1102,12 @@ if (LIMITS) { // the ten-hit Limit Breaks: watch each one, then use it with the 
     home() { learn = null; clearInput(); view = this.panel; setup(false); view.reset(world, M); show('view'); view.open(true); } };
   trial.home();
 }
+/* The progress a player can keep in an account: everything in the wallet, and who they are. */
+const WHO = ['flag', 'chosen', 'look', 'mine', 'made', 'learned', 'pro'];
+account = new Account({ idle: () => mode === 'menu' && $('atlas').hidden, grab: () => { const w = career.wallet; return { log: w.log, tour: w.tour, hard: w.hard, own: { cape: w.cape, back: w.back, gold: w.gold, arm: w.arm, fits: w.fits, pick: Object.fromEntries(WHO.map(k => [k, pick[k]])) } }; },
+  take: s => { const w = career.wallet, own = s.own, p = own?.pick; w.open({ log: s.log, tour: s.tour, hard: s.hard, ...(own || { cape: w.cape, back: w.back, gold: w.gold, arm: w.arm, fits: w.fits }) }); w.save(); if (p) { for (const k of WHO) if (typeof p[k] === typeof pick[k] && p[k] !== '') pick[k] = p[k]; save(); } career.purse(); },
+  wipe: () => { try { localStorage.removeItem('brawler-wallet'); localStorage.setItem(KEY, JSON.stringify({ t: T, p: { sound: pick.sound, music: pick.music, fps: pick.fps, learned: pick.learned, offered: pick.offered } })); } catch {} } });
+career.wallet.changed = () => account.changed(); career.account = account;
 markHero(); window.ready = true; count('open'); $('load').remove(); requestAnimationFrame(loop);
 if (LAZY && !VIEW_PAGE) { setTimeout(lookAhead, 1200); }
-if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { get star() { return star; }, have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, goOnline, get net() { return net; }, get queue() { return queue; }, seatKey, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
+if (/^#(test|lazy)$/.test(location.hash)) Object.assign(window, { G: { account, get star() { return star; }, have, need, flags: () => flagTex, career, creator, enlist, finishNow: () => finish(), turn(a) { camYaw = a; }, get view() { return view; }, get tower() { return tower; }, get trial() { return trial; }, get cam3() { return camP; }, get learn() { return learn; }, lobby, goIn, goOnline, get net() { return net; }, get queue() { return queue; }, seatKey, get room() { return room; }, fx, gfx, loop, artWait, portrait, frame, gl, S, T, pick, M, start, press, stick, keys, cam, scene, get world() { return world; }, get eye() { return eye; }, prey, get lock() { return lockId; }, drop, trap, falling, set sky(v) { skyDrop = v; }, place: goTo, music, get mode() { return mode; }, set guard(v) { guardOn = v; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } } });
