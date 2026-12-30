@@ -1018,7 +1018,7 @@ function hud(dt) {
 }
 
 /* ---------- loop ---------- */
-function resize() { W = innerWidth || 1; H = innerHeight || 1; gl.setPixelRatio(ratio); gl.setSize(W, H, false); oR = min(devicePixelRatio || 1, 2); ov.width = W * oR; ov.height = H * oR; cam.aspect = W / H; cam.updateProjectionMatrix(); if (world) layout(); if (mode === 'play') clearInput(); }
+let sizes = 0; function resize() { sizes++; if (SAFE > 6) ov.hidden = true; W = innerWidth || 1; H = innerHeight || 1; gl.setPixelRatio(ratio); gl.setSize(W, H, false); oR = min(devicePixelRatio || 1, 2); ov.width = W * oR; ov.height = H * oR; cam.aspect = W / H; cam.updateProjectionMatrix(); if (world) layout(); if (mode === 'play') clearInput(); }
 addEventListener('resize', resize);
 let last = 0, frames = 0, fpsT = 0, beats = 0;
 export function frame(dt) {
@@ -1038,14 +1038,16 @@ export function frame(dt) {
     }
     const shift = live && !falling.on; if (!cheerT) watch(); if (shift) { live.ease(dt); live.shift(M, 1); } sortFighters(); falling.tick(dt); /* first, so fighter and camera are drawn at the same moment however slow the phone */ world.f.forEach((f, i) => pose(M[i], falling.on ? falling.of(f, M[i]) : f, dt, acc / S.DT)); if (shift) live.shift(M, -1); crowdDone(); items(dt); shotsFx(dt); fx.tick(dt, cam); starTick(dt); if (mode === 'play') learn?.tick?.(dt); cheerT ? cheerTick(dt) : camera(dt, inp); trap.tick(world, clock, dt, camYaw, cam.position); hidden?.draw(dt); perils?.tick(world, clock, dt, cam.position); tower?.tick(dt, clock, world, M, eye, cam); { const k = idle() || cheerT || world.f[0].st === 'dead' ? 0 : trap.alert(world, S.isleAt(world, M[eye].x, M[eye].z, M[eye].y), clock), o = k.toFixed(2); if (o !== alertK) { alertK = o; $('alert').style.opacity = o; } } stageTick(clock, calm, world, dt, idle() || cheerT ? 0 : M[eye].x, idle() || cheerT ? 0 : M[eye].z, tower ? idle() ? 16 : cheerT ? cheerY : M[eye].y : 0); trouble(dt); if (!idle() && !cheerT) hud(dt); if (endT > 0 && (endT -= dt) <= 0 && world.over) celebrate(); if (lostT > 0 && (lostT -= dt) <= 0 && mode === 'play') { clearInput(); if (STAGE) finish(); else if (career.trip) career.lost(world); }
   }
-  keepShaders(); gl.render(scene, cam); overlay(paused() ? 0 : dt);
+  keepShaders(); if (SAFE > 7) strip(); gl.render(scene, cam); if (SAFE < 7) overlay(paused() ? 0 : dt);
 }
 function loop(t) {
   if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); frame(dt);
-  frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
+  frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls ${sizes} sizes`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
 }
 /* A drawing program stays once it has been made. Effects come and go many times a minute; making and throwing away their programs each time is work for nothing, and risky on iPhones. */
 const kept = new WeakSet(), keepShaders = () => { for (const p of gl.info.programs) if (!kept.has(p)) { kept.add(p); p.usedTimes++; } };
+/* For the phone check only: takes the fighters, then the arena, then the sky out of the picture. */
+let skyMesh = null; const strip = () => { if (!skyMesh) scene.traverse(o => { if (o.geometry?.parameters?.radius === 210 && o.visible && o.parent.visible) skyMesh ||= o; }); for (const c of scene.children) if (!c.isLight) c.visible = SAFE < 10 && c === skyMesh?.parent; if (SAFE > 8 && skyMesh) for (const c of skyMesh.parent.children) c.visible = c === skyMesh; };
 const resizeGL = () => { gl.setPixelRatio(ratio); gl.setSize(W, H, false); };
 
 /* ---------- menus ---------- */
