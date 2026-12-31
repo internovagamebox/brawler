@@ -42,7 +42,7 @@ export class Career {
   fresh() { const g = this.g; this.now = { id: (this.hard ? 'h' : '') + Date.now().toString(36), flags: rivals(NATIONS, g.pick.flag), at: 0, done: STOPS.map(() => false), tries: 0 }; this.wallet.save(); this.stop = 0; }
   openMap() {
     const g = this.g, w = this.wallet; this.trip = null; g.leave(); if (!this.open) this.hard = false; if (!this.now) this.fresh(); const t = this.now, i = t.flags.findIndex((f, n) => !STOPS[n]?.home && homeOf(f, g.pick.flag)); if (i >= 0) { t.flags[i] = NATIONS.find(f => f !== g.pick.flag && !t.flags.includes(f)); } settle(t.flags, g.pick.flag); w.save(); // you changed country to one of your rivals
-    this.stop = t.at; this.drawMap(); g.show('tour'); $('tourGo').focus({ preventScroll: true });
+    this.stop = t.at; this.drawMap(); g.show('tour'); $('tourGo').focus({ preventScroll: true }); g.rest?.();
   }
   drawMap() {
     const g = this.g, t = this.now, n = this.stop, s = STOPS[n], won = t.done.every(Boolean), H = this.hard, r = reward(n, HEARTS, t.done[n], H); for (const b of $('tourH').children) { const on = !!b.dataset.v === H; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !!b.dataset.v && !this.open; } $('tourL').hidden = this.open; $('tourN1').textContent = H ? 'Hard Tour' : 'World Tour'; $('tour').classList.toggle('hard', H); { const B = $('tourPal'), show = this.stuck(n); B.hidden = !show; if (!show) this.pal = false; B.textContent = 'Free teammate: ' + (this.pal ? 'on' : 'off'); B.classList.toggle('on', this.pal); B.setAttribute('aria-pressed', this.pal); }
