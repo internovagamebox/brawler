@@ -1,5 +1,5 @@
 // Fighting in a crowd, old rules and new, computer fighters only: node tests/melee.mjs [fighters]
-import * as S from '../site/sim.js'; const N = +process.argv[2] || 7, R = 14; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n, x); };
+import * as S from '../site/sim.js'; const N = +process.argv[2] || 7, R = 42; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n, x); };
 function run(melee) {
   let sd = 5; const rng = () => (sd = (sd * 1664525 + 1013904223) % 4294967296) / 4294967296, T = { hits: 0, gang: 0, side: 0, st: 0, fin: 0, two: 0, samp: 0, bowl: 0, thrown: 0, best: 0, stun: 0, all: 0, ko: 0, other: 0 };
   for (let k = 0; k < R; k++) { const w = S.createWorld({ melee, map: 'arena', timeline: false, drops: false, rng, tune: { ...S.DEFAULT_TUNE }, fighters: Array.from({ length: N }, (_, i) => ({ team: i, bot: 'normal' })) }); w.f.forEach((f, i) => { const a = i / N * 6.28; f.x = Math.sin(a) * 4; f.z = Math.cos(a) * 4; f.lives = 9; }); const ch = {}, hl = {};

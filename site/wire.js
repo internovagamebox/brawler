@@ -2,8 +2,8 @@
 // Every number becomes a whole number, and only the difference from last time is sent. Both sides count timers down by themselves, so a timer is only sent when it was set again.
 export const SEND = 3, TICK = 1 / 60; // a picture of the fight every 3 steps: 20 a second
 /* p place or speed, a angle, t timer running down, u time running up, r a moment that is still to come, n number, f fine number, i whole number, s word, w who, b yes or no */
-const SEEN = 'p:x,y,z,vx,vy,vz a:yaw,from u:t t:inv,hurtT,shieldT,surgeT,quickT,slotT,burnT,iceT,shockT,flyT,t2 n:dmg,gauge,guard,store,dealt,shield,ct s:st,kind,set,weapon,blade,slot,el i:idx,back,sky,armed,uses,wings,step,roller,full,held,lives,kos,falls,shots,zip,spin w:aim,victim,juggle,comes,bowlBy r:bowlT b:grounded,air,glide,pit,hid,glow o:move'.split(' ');
-const MINE = 't:chainT,bufT,noAtk,dodgeCd,climbCd,byT,guardWait,zapCd,skyCd,iceCd,shockCd,trapT,storeT,coyote,lag,stun,glideT r:parry,parryCd,ripT,leftT,rollT,saveT f:gx,gz,tapT,padT,swapT,zk,zl,cx,cy,cz,cb,tx,tz,hideT i:chain,jumps,leap,airDodge,airDone,thru,driven,swapId,hits w:ripBy,hurtBy,by s:buf'.split(' ');
+const SEEN = 'p:x,y,z,vx,vy,vz a:yaw,from u:t t:inv,hurtT,shieldT,surgeT,quickT,slotT,burnT,iceT,shockT,flyT,t2 n:dmg,gauge,guard,store,dealt,shield,ct s:st,kind,set,weapon,blade,slot,el,sign i:idx,back,sky,armed,uses,wings,step,roller,full,held,lives,kos,falls,shots,zip,spin w:aim,victim,juggle,comes,bowlBy,grab r:bowlT b:grounded,air,glide,pit,hid,glow o:move'.split(' ');
+const MINE = 't:chainT,bufT,noAtk,dodgeCd,climbCd,byT,guardWait,zapCd,skyCd,iceCd,shockCd,trapT,storeT,coyote,lag,stun,glideT,signT,bendT r:parry,parryCd,ripT,leftT,rollT,saveT f:bent,gx,gz,tapT,padT,swapT,zk,zl,cx,cy,cz,cb,tx,tz,hideT i:chain,jumps,leap,airDodge,airDone,thru,driven,swapId,hits,taps w:ripBy,hurtBy,by s:buf'.split(' ');
 const read = l => l.flatMap(g => { const [k, v] = g.split(':'); return v.split(',').map(n => [n, k]); });
 export const PUBLIC = read(SEEN), OWN = read(MINE), SCALE = { p: 200, a: 5000, t: 480, u: 480, r: 480, n: 30, f: 1000 };
 const { round, max, abs, PI } = Math, turn = a => a - 2 * PI * round(a / (2 * PI));
@@ -94,7 +94,7 @@ export function drift(w, S) {
 }
 
 /* What a thumb does in one step, in five bytes. */
-const KEYS = ['light', 'heavy', 'charge', 'jump', 'hold', 'limit', 'guard'];
+const KEYS = ['light', 'heavy', 'charge', 'jump', 'hold', 'limit', 'guard', 'sign'];
 export const press = i => ({ ...Object.fromEntries(KEYS.map(k => [k, i[k] ? 1 : 0])), mx: round((i.mx || 0) * 127) / 127, mz: round((i.mz || 0) * 127) / 127, target: i.target ?? -1 });
 export function packInput(o, i, who) { o.byte(KEYS.reduce((a, k, n) => a | (i[k] ? 1 << n : 0), 0)).byte(round(i.mx * 127) + 127).byte(round(i.mz * 127) + 127).byte(who(i.target) + 1); }
 export function readInput(q, n) { const b = q.byte(), mx = (q.byte() - 127) / 127, mz = (q.byte() - 127) / 127, target = q.byte() - 1, i = { mx: max(-1, Math.min(1, mx)), mz: max(-1, Math.min(1, mz)), target: target < n ? target : -1 }; KEYS.forEach((k, j) => i[k] = b >> j & 1); return i; }

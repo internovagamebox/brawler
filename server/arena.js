@@ -38,6 +38,7 @@ export class Arena {
     const own = T.filter(t => t.flag === q.flag), to = own.find(t => t.real.some(f => mine.get(f.id).key === q.beside)) || own.sort((a, b) => b.real.length - a.real.length)[0] || T.filter(t => !t.real.length).sort((a, b) => hearts(b) - hearts(a))[0]; if (!to) return false;
     const seat = to.free.sort((a, b) => b.lives - a.lives || a.dmg - b.dmg)[0].id, was = this.crew.map(c => JSON.stringify(c)); for (const c of this.crew) if (c.team === to.t) c.flag = q.flag;
     const { hero } = this.crew[seat]; this.crew[seat] = { team: to.t, flag: q.flag, bot: null, hero: q.look || hero, ...(q.fit ? { fit: q.fit } : {}), ...(q.cape ? { cape: 1 } : {}), ...(q.prize ? { prize: q.prize } : {}), ...(q.name ? { name: q.name } : {}) };
+    w.f[seat].sign = S.signOf(this.crew[seat].hero);
     const flags = []; for (const c of this.crew) flags[c.team] = c.flag; const tags = tagsOf(flags); for (const c of this.crew) if (tags[c.team]) c.tag = tags[c.team]; else delete c.tag;
     Object.assign(this.book(q, q.flag, id), { seat, late: true, own: new Int32Array(OWN.length), last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
     const s = JSON.stringify({ t: 'swap', crew: this.crew.map((c, i) => [i, c]).filter(([i, c]) => JSON.stringify(c) !== was[i]) }); for (const p of this.here) this.send(p.conn, s); return true;
@@ -112,12 +113,12 @@ export class Arena {
   input(p) {
     const Q = p.queue; p.low = min(p.low, Q.length); if (++p.lowT > 90) { if (p.low > 2 && Q.length > 1) this.join(Q); p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
     if (Q.length) { p.held = Q.shift(); p.ack = p.held.seq; this.lag.set(p.seat, max(0, min(RULE.late, this.tick - p.held.view))); return p.held; }
-    return p.held ? { ...p.held, light: 0, heavy: 0, jump: 0, limit: 0 } : {};
+    return p.held ? { ...p.held, light: 0, heavy: 0, jump: 0, limit: 0, sign: 0 } : {};
   }
-  join(Q) { const [a, b] = Q; for (const k of ['light', 'heavy', 'jump', 'limit']) b[k] |= a[k]; Q.shift(); }
+  join(Q) { const [a, b] = Q; for (const k of ['light', 'heavy', 'jump', 'limit', 'sign']) b[k] |= a[k]; Q.shift(); }
   step() {
     const w = this.w, inp = {}; this.tick++;
-    for (const p of this.all.values()) { const f = w.f[p.seat]; if (!f) continue; p.quiet += S.DT; const away = !p.conn || p.quiet > RULE.cover; if (away !== !!f.bot) { f.bot = away ? this.level : null; if (!away) { p.queue.length = 0; if (p.late) this.arrive(p, f); } } if (!away) { const i = inp[p.seat] = { ...this.input(p) }, tap = i.light || i.heavy || i.jump || i.limit; if (tap && f.iceT > 0) { if (this.tick - (p.tapAt || -99) < RULE.tap) i.light = i.heavy = i.jump = i.limit = 0; else p.tapAt = this.tick; } if (f.lives > 0 && (tap || i.charge || i.guard || Math.hypot(i.mx || 0, i.mz || 0) > .3)) p.acts = (p.acts || 0) + S.DT; } else { while (p.queue.length) p.ack = p.queue.shift().seq; this.lag.delete(p.seat); } }
+    for (const p of this.all.values()) { const f = w.f[p.seat]; if (!f) continue; p.quiet += S.DT; const away = !p.conn || p.quiet > RULE.cover; if (away !== !!f.bot) { f.bot = away ? this.level : null; if (!away) { p.queue.length = 0; if (p.late) this.arrive(p, f); } } if (!away) { const i = inp[p.seat] = { ...this.input(p) }, tap = i.light || i.heavy || i.jump || i.limit || i.sign; if (tap && (f.iceT > 0 || f.st === 'held')) { if (this.tick - (p.tapAt || -99) < RULE.tap) i.light = i.heavy = i.jump = i.limit = i.sign = 0; else p.tapAt = this.tick; } if (f.lives > 0 && (tap || i.charge || i.guard || Math.hypot(i.mx || 0, i.mz || 0) > .3)) p.acts = (p.acts || 0) + S.DT; } else { while (p.queue.length) p.ack = p.queue.shift().seq; this.lag.delete(p.seat); } }
     S.step(w, inp); this.past[this.tick % (RULE.back + 1)] = w.f.map(f => ({ x: f.x, y: f.y, z: f.z })); if (w.events.length) { this.evs.push(...w.events.map(tidy)); w.events.length = 0; }
     if (this.tick % SEND === 0) this.show();
   }
