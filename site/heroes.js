@@ -2,7 +2,7 @@
 // The sculpts are made by tools/sculpt.py. Weapons are built here.
 import { spare, LITE } from './spare.js';
 import * as THREE from 'three'; import { Bones, hang } from './bones.js';
-import { HAIRS, made, read, looks } from './maker.js'; import { pack, part as fetchPart } from './packs.js';
+import { AIR, PEN, SUN } from './mood.js'; export { AIR }; import { HAIRS, made, read, looks } from './maker.js'; import { pack, part as fetchPart } from './packs.js';
 const { abs, max, hypot, atan2, sin, cos, PI } = Math;
 
 export const LOOKS = ['tarn', 'sable', 'rook', 'juno'];
@@ -31,14 +31,11 @@ export const sizeOf = look => HERO[look]?.size || 1;
 export const kin = look => made(look) ? 'me' : look;
 export function enlist(code) { if (HERO[code]) return true; const c = read(code); if (!c) return false; HERO[code] = looks(c); return true; }
 const shapeOf = look => HERO[look].shape || look;
-const SUN = new THREE.Vector3(.5, .78, .38).normalize();
 /* Hair that is a flame [owner, Dec 29, 2026: Severin]. One clock for all; the flame's colours belong to the hero: heart, body, edge, outline. */
 export const FIRE = { value: 0 }; const FIRE_MOVE = `if (fire > .5 && int(sa.x + .5) == 1) { float up = clamp((position.y - 1.74) / .60, 0., 1.), h = up * (.75 + .35 * up), ph = position.x * 19. + position.z * 14., q = fireT * 10.5 - position.y * 13.; /* each tongue leaps and drops on its own beat, and a bend runs up through it, as a real flame's does */
   float leap = sin(fireT * 9.3 + ph) * .50 + sin(fireT * 14.9 + ph * 1.7) * .30 + sin(fireT * 5.3 + ph * .6) * .35; transformed.y += h * (.030 + .115 * leap); transformed.x += h * (sin(q + ph * .35) * .060 + sin(fireT * 3.1) * .030); transformed.z += h * cos(q * .83 + ph * .5) * .050; }`;
 /* Where the flame has burnt away: holes that climb and break the tips into loose licks. The same sum for the flame and for its outline. */
 const BURNT = 'bool burnt(vec3 p){ float up = clamp((p.y - 1.84) / .50, 0., 1.); return up > 0. && n3(vec3(p.x * 17., p.y * 9. - fireT * 5.2, p.z * 17.)) * .72 + n3(vec3(p.x * 38., p.y * 20. - fireT * 9., p.z * 38.)) * .28 < .20 + up * .33 - (1. - smoothstep(0., .25, up)) * .3; }';
-export const AIR = { airC: { value: new THREE.Vector3(.62, .86, 1.) }, floorC: { value: new THREE.Vector3(.86, .74, .55) }, rich: { value: 1 } }; // the arena's light on the fighters, and whether the painted detail is on
-export const setAir = night => { AIR.airC.value.set(...(night ? [.66, .60, 1] : [.62, .86, 1])); AIR.floorC.value.set(...(night ? [.62, .36, .80] : [.86, .74, .55])); };
 const C = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }; // colours stay exactly as picked
 export const rgb = C;
 const mixC = (a, b, k) => C(a).lerp(C(b), k);
@@ -56,7 +53,7 @@ void main(){
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform vec3 airC, floorC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform vec3 airC, floorC, lightC, shadeC, edgeC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 ${BURNT}
@@ -84,6 +81,7 @@ void main(){
     vec3 o = c * mix(mix(mix(vec3(.66, .65, .80), vec3(.92, .92, 1.08), own), mix(vec3(.82, .68, .64), vec3(1.12, .94, .88), own), sk), mix(vec3(1.13, 1.11, 1.06), vec3(1.42, 1.39, 1.32), own), max(lit, drawn * .8)) * (.90 + .16 * smoothstep(.5, .95, q)); o *= mix(mix(.70 + .42 * smoothstep(.12, .92, q), 1., drawn) * mix(1., .80 + .24 * smoothstep(-.6, .7, m.y), 1. - drawn), 1., own);
     o += airC * max(m.y, 0.) * .05 + floorC * max(-m.y, 0.) * .05; float sp = max(dot(m, normalize(sun + v)), 0.); o += vec3(1., .97, .9) * iron * (pow(sp, 40.) * .5 + pow(sp, 9.) * .14); o += (airC * .5 + c) * smoothstep(.55, .95, rm) * .22 * (.4 + .6 * lit) * (1. - drawn);
     if (metal) { vec3 r = reflect(-v, m); o = mix(o, mix(mix(floorC * .5, vec3(.62, .40, .16), gilt), mix(airC * 1.15, vec3(1.34, 1.20, .92), gilt), smoothstep(-.25, .35, r.y)) * (c * 1.3 + mix(.22, .10, gilt)), .45); if (gilt > .5) { float g = vP.y + vP.x * .5 + vP.z * .3, at = fract(fireT * .17) * 6. - .6; o += vec3(1., .93, .70) * smoothstep(.085, .0, abs(g - at)) * .55; } } if (hair) { float band = 1. - abs(n.y - .42 + .06 * sin(n.x * 22.)) * 4.; o += (c * .5 + .05) * smoothstep(.1, .9, band) * lit * .6; }
+    o *= mix(shadeC, lightC, max(lit, drawn * .55)); o += edgeC * smoothstep(.60, .78, rm) * smoothstep(.05, .45, dot(m, sun)) * .75; // the arena's own light
     o = mix(o, glowC, glow * (.45 + .55 * rm)); o = mix(o, vec3(1.), flash); gl_FragColor = vec4(min(o, 1.), 1.); return; }
   vec3 sh = flesh ? c * vec3(.80, .64, .60) : c * vec3(.56, .54, .66) + vec3(.0, .002, .02), dk = flesh ? sh * vec3(.90, .84, .86) : sh * .84;
   vec3 o = mix(sh, c, smoothstep(.40 - e, .40 + e, l)); o = mix(dk, o, smoothstep(.215 - e, .215 + e, l));
@@ -107,7 +105,7 @@ const INK_V = skinned => `
 #ifndef THIN
 #define THIN .55
 #endif
-attribute vec2 sa; attribute vec3 sn; uniform float thick, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC, vP; varying float vF;
+attribute vec2 sa; attribute vec3 sn; uniform float thick, pen, fire, fireT; uniform vec3 pal[12], fireC[4]; varying vec3 vC, vP; varying float vF;
 void main(){
   vP = position; vF = fire > .5 && int(sa.x + .5) == 1 ? 1. : 0.; int s = int(sa.x + .5); vC = pal[clamp(s, 0, 11)] * .05 + vec3(.040, .032, .050); // black, as in a drawn cartoon
   ${skinned ? '#include <skinbase_vertex>' : ''}
@@ -117,7 +115,7 @@ void main(){
   #endif
   vec3 transformed = position; ${skinned ? FIRE_MOVE + ' if (fire > .5 && s == 1) vC = mix(fireC[3], fireC[2], .8);' : ''}
   ${skinned ? '#include <skinnormal_vertex>\n#include <skinning_vertex>' : ''}
-  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * THIN * (.55 + .45 * (sa.y - floor(sa.y * .5 + .2) * 2.)) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
+  vec4 p = modelViewMatrix * vec4(transformed, 1.); vec3 n = normalize(normalMatrix * objectNormal); p.xyz += n * clamp(-p.z * .00165, .0030, .026) * thick * pen * THIN * (.55 + .45 * (sa.y - floor(sa.y * .5 + .2) * 2.)) * (s == 0 && abs(position.x) < .024 && position.z > .08 && position.y > 1.580 && position.y < 1.650 ? smoothstep(.78, .96, abs(n.x)) : 1.); /* seen from the front the nose is drawn by hand; from the side it gets its line */ gl_Position = projectionMatrix * p;
 }`;
 const INK_F = `varying vec3 vC, vP; varying float vF; uniform float fireT;
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -127,7 +125,7 @@ void main(){ if (vF > .5 && burnt(vP)) discard; gl_FragColor = vec4(vC, 1.); }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
 const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
 export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide,  uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
-export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, ...NOFIRE } });
+export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, pen: PEN, ...NOFIRE } });
 
 
 /* ---------- colours: every hero wears the player's country ---------- */
