@@ -398,7 +398,7 @@ export class Rig {
 
   /* choose this frame's pose from what the fight rules say the fighter is doing */
   choose(f, dt, rules, clock, win, edge, calm) {
-    const w = f.weapon, own = this.build && !this.plain && !this.stow && w === 'none' ? this.look : '', drop = DROPS[own], hold = this.edge === 'laser' ? 'laser' : own || w, held = own in OWN ? 'sword' : w, st = f.st, cur = this.cur, sp = hypot(f.vx, f.vz), tune = rules.atk; let key = st, fast = 16, face = 0, turn = 0, flip = 0; const T = this.tgt; this.active = 0; this.glow = 0; this.foots = 0; this.lift = 0; this.roll = 0; this.sink = 0; let lie = -1, reach = 0;
+    const w = f.weapon, own = this.build && !this.plain && !this.stow && w === 'none' ? this.look : '', drop = DROPS[own], hold = this.edge === 'laser' ? 'laser' : own || w, held = own in OWN ? 'sword' : w, st = f.st === 'chase' && f.move ? 'attack' : f.st, cur = this.cur, sp = hypot(f.vx, f.vz), tune = rules.atk; let key = st, fast = 16, face = 0, turn = 0, flip = 0; const T = this.tgt; this.active = 0; this.glow = 0; this.foots = 0; this.lift = 0; this.roll = 0; this.sink = 0; let lie = -1, reach = 0;
     if (st === 'attack' && f.move) key = 'a' + f.set + f.idx + f.kind + (f.move.rush || f.move.burst || ''); if (st === 'limit') key = 'l' + (f.victim < 0 ? rules.ten && f.t < rules.ten.charge ? 'c' : 'x' : f.step); if (st === 'dive') key = 'd' + (f.armed ? 1 : 0);
     const began = key !== this.key; if (began) { if (key[0] === 'a' || key[0] === 'l' || st === 'dive') this.from.set(cur); if (st === 'stun') this.hits++; this.key = key; this.turn = wrap(this.turn); }
     const grounded = f.grounded, moving = grounded && sp > .7 && st === 'free';
@@ -440,10 +440,12 @@ export class Rig {
     else if (f.back) { T.set(LIMP); T[31] = 0; fast = 24; face = 2; lie = clamp(this.lying + dt * 2.6, 0, .86); const j = sin(clock * 16) * .05; T[13] += j; T[16] -= j; }
     else if (st === 'stun') { face = 2; if (!grounded && f.spin) { T.set(TUCK); T[31] = 0; fast = 30; } else if (!grounded && f.stun > .3) { T.set(FLUNG); fast = 30; T[13] += sin(clock * 22) * .06; T[16] -= sin(clock * 20) * .06; } else if (f.stun > .8) { T.set(DIZZY); fast = 9; T[8] = sin(clock * 5) * .22; T[11] = sin(clock * 5 + 1) * .3; T[0] = sin(clock * 5) * .06; } else { T.set(this.low ? SWEPT : FLINCH[this.hits % 2]); fast = 42; } }
     else if (st === 'hold') { T.set(HOLDS); fast = 34; face = 1; if (sp < 1 && f.t > .36) { const k = clamp((f.t - .36) / .26, 0, 1); T[1] -= .10 * k; T[6] -= .22 * k; T[14] -= .14 * k; T[17] -= .14 * k; } }
+    else if (st === 'held' && f.kind === 'chase') { face = 2; if (f.hurtT > .97) this.hits++; T.set(f.hurtT > .82 ? FLINCH[this.hits % 2] : FLUNG); T[19] += .2; T[24] += .12; fast = f.hurtT > .82 ? 60 : 20; if (!calm) { T[13] += sin(clock * 18) * .05; T[16] -= sin(clock * 16) * .05; } } // chased into the air: thrown about by every hit
     else if (st === 'held') { T.set(HELD); fast = 34; face = 2; if (!calm) { const j = sin(clock * 24); T[20] += j * .14; T[25] -= j * .14; T[8] += j * .05; } this.lift = .10; }
     else if (st === 'toss') { face = 1; const m = MOVES.slamDown; if (f.step) { T.set(m.s[0]); fast = 60; this.glow = .3; } else { mixP(HOLDS, m.a, clamp(f.t / .30, 0, 1), T); fast = 40; turn = calm ? 0 : clamp(f.t / .36, 0, 1) * 2 * PI; } }
+    else if (st === 'chase') { face = 1; const m = MOVES.slamDown; if (f.step) { mixP(this.from, m.a, clamp(f.t / .10, 0, 1), T); fast = 60; this.glow = .4; turn = calm ? 0 : clamp(f.t / .15, 0, 1) * 2 * PI; } else { T.set(LEAP); fast = 40; flip = calm ? 0 : -clamp(f.t / .24, 0, 1) * 2 * PI; } }
     else if (st === 'slung') { T.set(FLUNG); fast = 40; face = 2; flip = PI * min(1, f.t / .06); }
-    else if (st === 'lag' && f.kind === 'throw') { T.set(grounded ? MOVES.sSlam.s[0] : MOVES.slamDown.s[0]); fast = 46; face = 1; }
+    else if (st === 'lag' && (f.kind === 'throw' || f.kind === 'chase')) { T.set(grounded ? MOVES.sSlam.s[0] : MOVES.slamDown.s[0]); fast = 46; face = 1; }
     else if (st === 'dodge') { T.set(TUCK); fast = 30; face = 3; flip = -f.t / rules.dodgeTime * 2 * PI; }
     else if (st === 'leap') { T.set(LEAP); fast = 32; face = 1; }
     else if (st === 'climb') { T.set(CLIMB); fast = 40; face = 3; }

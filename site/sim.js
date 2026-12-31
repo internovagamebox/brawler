@@ -83,7 +83,8 @@ export const RIPOSTE = { none: answer('charge', .12, 9, 2.0), sword: answer('wid
 export const BREAKOUT = [hit('trip', .16, .12, 0, 0, 5, 2.4, 360, { lunge: 0, hy: .4, burst: 1 }), hit('skyrise', .06, .20, .02, .50, 11, 2.8, 360, { ...go(7, .07, .85), lunge: 0, hy: 1.4, burst: 2 })];
 /* The grab [owner, Dec 31, 2026]: Attack from behind a block, when there is nothing to counter and no breakout ready. It takes hold of somebody who only blocks. Turn them with the stick, and they are thrown the way you face.
    Beaten by a jump, a dodge, any quicker hit, and by whoever is held tapping fast. taps: how many it takes. again: seconds before the same fighter can be taken hold of. */
-export const GRAB = hit('snatch', .15, .08, .02, .36, 0, 1.3, 100, { lunge: 5, grab: 1 }), HOLD = { time: .65, least: .22, taps: 3, again: 1.6, gap: .85, lag: .28, bots: { easy: .02, normal: .05, hard: .08 } }, THROW = { dmg: 10, ...go(6.8, .062, .75), rise: .38, high: 4, hang: .16, fall: 34, lag: .5 }; // a leap straight up with the rival, then straight down into the floor with them [owner, Dec 31, 2026]
+export const GRAB = hit('snatch', .15, .08, .02, .36, 0, 1.3, 100, { lunge: 5, grab: 1 }), HOLD = { time: .65, least: .22, taps: 3, again: 1.6, gap: .85, lag: .28, bots: { easy: .02, normal: .05, hard: .08 } }, THROW = { dmg: 10, ...go(6.8, .062, .75), rise: .38, high: 4, hang: .16, fall: 34, lag: .5 }, /* The air chase [owner, Dec 31, 2026]: after a launching fifth hit, Jump flies up after the rival; each tap of Attack lands one more of three hits, then they are slammed down into the floor. The game does the aiming. wait: how long the offer stands. back: how far past an edge it can still bring them in from. taps: what the rival needs to slip away before the slam. */
+  CHASE = { wait: .85, fly: .24, high: 3.2, gap: 1.05, reach: 9, back: 2.5, hits: [1.5, 1.5, 2], next: .30, wind: .15, taps: 5, dmg: 6, ...go(6.2, .055, .7), lag: .42, bots: { easy: .12, normal: .4, hard: .7 } }; // a leap straight up with the rival, then straight down into the floor with them [owner, Dec 31, 2026]
 /* Bending a launch [owner, Dec 31, 2026]: hold the stick across the way you are thrown and your path turns, never your speed. It has to happen in the first moments. */
 export const BEND = { most: .35, time: .2, least: 5 };
 /* Signature moves [owner, Dec 31, 2026]: one for each fighter, all equal in strength, on a button of their own. wait: seconds to recharge, the same for everybody. first: seconds before the first one of each life.
@@ -528,7 +529,7 @@ function place(f, x, y, z) {
     chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, saveT: 0, airDone: 0, inv: 0, stun: 0, noAtk: 0,
     dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
-    slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0,
+    slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0,
   });
 }
 
@@ -657,10 +658,10 @@ function fling(e, dir, v, vy) { v /= e.tough; vy /= e.tough; e.bendT = v > BEND.
 /* ---------- the grab, and the vanishing step ---------- */
 function seize(w, f, m) {
   let best = null, bd = m.reach + .4; for (const e of w.f) {
-    if (!isEnemy(f, e) || e.inv > 0 || !e.grounded || e.noGrab > w.t || ['limit', 'dodge', 'leap', 'climb', 'zip', 'held', 'hold', 'toss', 'slung', 'down'].includes(e.st) || walled(w, f, e)) continue;
+    if (!isEnemy(f, e) || e.inv > 0 || !e.grounded || e.noGrab > w.t || ['limit', 'dodge', 'leap', 'climb', 'zip', 'held', 'hold', 'toss', 'slung', 'chase', 'down'].includes(e.st) || walled(w, f, e)) continue;
     const E = spy(w, f, e), d = hypot(E.x - f.x, E.z - f.z); if (d < bd && abs(E.y - f.y) < 1 && (d < .7 || abs(wrap(atan2(E.x - f.x, E.z - f.z) - f.yaw)) < m.arc * PI / 360)) { bd = d; best = e; }
   }
-  if (!best) return; const e = best; f.yaw = atan2(e.x - f.x, e.z - f.z); interrupt(e, 0); Object.assign(e, { st: 'held', grab: f.id, taps: 0, juggle: -1, by: f.id, byT: 8 }); Object.assign(f, { st: 'hold', t: 0, grab: e.id, move: null, buf: '', chain: 0, chainT: 0 });
+  if (!best) return; const e = best; f.yaw = atan2(e.x - f.x, e.z - f.z); interrupt(e, 0); Object.assign(e, { st: 'held', kind: '', grab: f.id, taps: 0, juggle: -1, by: f.id, byT: 8 }); Object.assign(f, { st: 'hold', t: 0, grab: e.id, move: null, buf: '', chain: 0, chainT: 0 });
   w.events.push({ type: 'grab', id: e.id, by: f.id, x: (e.x + f.x) / 2, y: e.y + 1.2, z: (e.z + f.z) / 2 });
 }
 const unhand = (w, e, f) => { e.noGrab = f.noGrab = w.t + HOLD.again; e.grab = f.grab = -1; };
@@ -673,6 +674,36 @@ function holding(w, f, inp) {
   if (!e || e.st !== 'held' || e.grab !== f.id || groundAt(w, f.x, f.z, f.y + .1) === null) { f.st = 'free'; if (e) unhand(w, e, f); return; }
   const x = e.x, y = e.y, z = e.z; const out = armsLength(w, f); e.x = f.x + sin(f.yaw) * out; e.z = f.z + cos(f.yaw) * out; e.y = f.y; e.yaw = f.yaw + PI; e.vx = e.vz = e.vy = 0; e.inv = max(e.inv, DT * 2); if (w.tall || w.stage) solids(w, e, x, y, z); e.grounded = groundAt(w, e.x, e.z, e.y + .1) !== null; // held out over the edge, they are off the ground
   if (away) leapUp(w, f);
+}
+/* Where the two would meet: over solid ground, or brought back in over it from just past the edge. Null when there is nobody to go after. */
+export function chaseTo(w, f) {
+  const e = w.f[f.chase]; if (!(f.chaseT > 0) || !e || !isEnemy(f, e) || e.st !== 'stun' || e.grounded) return null; const E = spy(w, f, e), d = horiz(E, f); if (d > CHASE.reach || abs(E.y - f.y) > CHASE.reach || walled(w, f, e)) return null;
+  const a = d > .3 ? atan2(E.x - f.x, E.z - f.z) : f.yaw; for (let k = 0; k <= min(CHASE.back, d); k += .5) { const x = E.x - sin(a) * k, z = E.z - cos(a) * k, g = groundAt(w, x, z, max(E.y, f.y) + .2); if (g !== null) return { x, z, y: max(E.y, g + CHASE.high), a }; } return null;
+}
+function flyAfter(w, f) {
+  const p = chaseTo(w, f); if (!p) return false; const e = w.f[f.chase];
+  Object.assign(f, { st: 'chase', t: 0, step: 0, kind: 'chase', grab: f.chase, chaseT: 0, taps: 0, yaw: p.a, cx: f.x, cy: f.y, cz: f.z, tx: p.x - sin(p.a) * CHASE.gap, cb: p.y, tz: p.z - cos(p.a) * CHASE.gap, move: null, buf: '', chain: 0, chainT: 0, lag: 0, grounded: false, vx: 0, vy: 0, vz: 0, air: 0, glide: 0, back: 0 }); f.inv = max(f.inv, CHASE.fly); if (f.bot) f.ai.chase = 0;
+  w.events.push({ type: 'chase', id: f.id, on: e.id, x: f.x, y: f.y, z: f.z }); if (w.solo >= 0) return true;
+  interrupt(e, 0); Object.assign(e, { st: 'held', grab: f.id, taps: 0, juggle: -1, by: f.id, byT: 8, bendT: 0, kind: 'chase', vx: 0, vy: 0, vz: 0, inv: DT * 2 }); return true;
+}
+/* Up there: arrive, hit, hit, hit, and the slam. Waiting too long slams too, so one tap of Jump is already worth it. */
+function chasing(w, f, inp) {
+  const C = CHASE, e = w.f[f.grab], own = w.solo >= 0; f.vx = f.vy = f.vz = 0; if (inp.light || inp.heavy) f.taps = 1;
+  if (f.step === 4 && hypot(inp.mx, inp.mz) > .35) f.yaw += wrap(atan2(inp.mx, inp.mz) - f.yaw) * min(1, 14 * DT); // the stick says which way they bounce
+  if (!own && (!e || e.st !== 'held' || e.grab !== f.id)) { if (e && e.grab === f.id) unhand(w, e, f); Object.assign(f, { grab: -1, st: 'free', move: null }); return; }
+  if (!f.step) { const k = min(1, f.t / C.fly), s = 1 - (1 - k) ** 2, x = f.x, y = f.y, z = f.z; f.x = f.cx + (f.tx - f.cx) * s; f.y = f.cy + (f.cb - f.cy) * s; f.z = f.cz + (f.tz - f.cz) * s; if (w.tall) solids(w, f, x, y, z); }
+  if (!own) {
+    const out = C.gap, k = f.step ? 1 : min(1, DT / max(DT, C.fly - f.t)), x = f.tx + sin(f.yaw) * out, z = f.tz + cos(f.yaw) * out, bx = groundAt(w, x, z, f.cb) === null ? 0 : 1, px = e.x, py = e.y, pz = e.z;
+    e.x += ((bx ? x : f.x) - e.x) * k; e.y += (f.cb + .1 - e.y) * k; e.z += ((bx ? z : f.z) - e.z) * k; e.yaw = f.yaw + PI; e.vx = e.vy = e.vz = 0; e.inv = max(e.inv, DT * 2); if (w.tall && f.step) solids(w, e, px, py, pz);
+  }
+  const L = comboOf(f, 'air'), strikes = i => { Object.assign(f, { step: i, t: 0, kind: 'light', idx: i - 1, set: 'air', move: L[i - 1], armed: 0, taps: 0 }); }, slam = () => Object.assign(f, { step: 4, t: 0, kind: 'chase', move: null, armed: 0 });
+  if (!f.step) { if (f.t >= C.fly) strikes(1); return; }
+  if (f.step < 4) {
+    const m = f.move || L[0], t = f.t * w.tune.atk; if (t >= m.s && !f.armed) { f.armed = 1; w.events.push({ type: 'swing', id: f.id, kind: 'light' }); if (!own) { const d = damage(w, f, e, C.hits[f.step - 1]); e.hurtBy = f.id; e.hurtT = 1; e.by = f.id; e.byT = 8; w.events.push({ type: 'hit', id: e.id, by: f.id, v: 0, up: false, dmg: d, kind: 'light', dir: f.yaw, x: e.x, y: e.y + 1, z: e.z }); } }
+    if (t >= m.s + m.a + m.l) { if (f.step === 3) slam(); else if (f.taps) strikes(f.step + 1); else if (f.t > (m.s + m.a + m.l) / w.tune.atk + C.next) slam(); } return;
+  }
+  if (f.t < C.wind) return; if (!own) { Object.assign(e, { st: 'slung', t: 0, vy: -THROW.fall, inv: 1 }); w.events.push({ type: 'hurl', id: f.id, on: f.grab }); }
+  Object.assign(f, { st: 'lag', t: 0, lag: C.lag, vy: -4, buf: '' });
 }
 function leapUp(w, f) {
   Object.assign(f, { st: 'toss', t: 0, step: 0, kind: 'throw', vy: 2 * THROW.high / THROW.rise, grounded: false, buf: '' }); f.inv = max(f.inv, THROW.rise + THROW.hang); w.events.push({ type: 'toss', id: f.id, on: f.grab });
@@ -691,16 +722,16 @@ function tossing(w, f, inp) {
 }
 /* Flung down: straight to the floor, and off it again. */
 function slung(w, e) {
-  const f = w.f[e.grab], was = e.y; e.vx = e.vz = 0; e.y += e.vy * DT; const g = groundAt(w, e.x, e.z, was); if (g !== null && e.y <= g) e.y = g; if (w.solo >= 0) return;
+  const f = w.f[e.grab], was = e.y, H = f?.kind === 'chase' ? CHASE : THROW; e.vx = e.vz = 0; e.y += e.vy * DT; const g = groundAt(w, e.x, e.z, was); if (g !== null && e.y <= g) e.y = g; if (w.solo >= 0) return;
   if (!f || e.t > .8) { if (f) unhand(w, e, f); e.grab = -1; e.st = 'free'; return; } if (g === null || e.y > g) return;
-  const d = damage(w, f, e, THROW.dmg), v = launchSpeed(THROW, e.dmg, w.tune, f.surgeT > 0); unhand(w, e, f); e.hurtBy = f.id; e.hurtT = 1; interrupt(e, min(.85, .14 + v * .022)); fling(e, f.yaw, v, v * THROW.lift); e.back = 1; e.inv = RULES.afterLaunch; if (w.melee) hurl(w, f, e);
-  w.events.push({ type: 'hit', id: e.id, by: f.id, v, up: false, dmg: d, kind: 'throw', dir: f.yaw, x: e.x, y: e.y + .4, z: e.z });
+  const d = damage(w, f, e, H.dmg), v = launchSpeed(H, e.dmg, w.tune, f.surgeT > 0); unhand(w, e, f); e.hurtBy = f.id; e.hurtT = 1; interrupt(e, min(.85, .14 + v * .022)); fling(e, f.yaw, v, v * H.lift); e.back = 1; e.inv = RULES.afterLaunch; if (w.melee) hurl(w, f, e);
+  w.events.push({ type: 'hit', id: e.id, by: f.id, v, up: false, dmg: d, kind: H === CHASE ? 'chase' : 'throw', dir: f.yaw, x: e.x, y: e.y + .4, z: e.z });
 }
 /* Held: tap any button fast to get loose. */
 function heldBy(w, f, inp) {
   const o = w.f[f.grab]; if (inp.light || inp.heavy || inp.jump || inp.limit || inp.sign || f.bot && w.rng() < (HOLD.bots[f.bot] || 0)) f.taps++; if (w.solo >= 0) return;
-  if (o?.st === 'toss' && o.grab === f.id) return; if (!o || o.st !== 'hold' || o.grab !== f.id) { f.st = 'free'; f.grab = -1; return; }
-  if (f.taps < HOLD.taps) return; const a = atan2(f.x - o.x, f.z - o.z); unhand(w, f, o); interrupt(o, .4); interrupt(f, .15); for (const [q, s] of [[f, 1], [o, -1]]) { q.vx = sin(a) * 5 * s; q.vz = cos(a) * 5 * s; q.driven = 1; } o.noAtk = .4; f.inv = .2;
+  const up = o?.st === 'chase' && o.grab === f.id; if (o?.st === 'toss' && o.grab === f.id || up && o.step === 4) return; if (!o || o.st !== 'hold' && !up || o.grab !== f.id) { if (o?.grab === f.id) o.grab = -1; f.st = 'free'; f.grab = -1; f.back = 0; return; }
+  if (f.taps < (up ? CHASE.taps : HOLD.taps)) return; if (up) { f.back = 0; f.jumps = f.leap = f.airDodge = 1; } const a = atan2(f.x - o.x, f.z - o.z); unhand(w, f, o); interrupt(o, .4); interrupt(f, .15); for (const [q, s] of [[f, 1], [o, -1]]) { q.vx = sin(a) * 5 * s; q.vz = cos(a) * 5 * s; q.driven = 1; } o.noAtk = .4; f.inv = .2;
   if (groundAt(w, f.x, f.z, f.y + .1) === null) { f.x = o.x; f.z = o.z; f.vx = f.vz = 0; } // held out over the edge: back on solid ground first
   w.events.push({ type: 'slipOut', id: f.id, by: o.id, x: (f.x + o.x) / 2, y: f.y + 1.2, z: (f.z + o.z) / 2 });
 }
@@ -804,6 +835,7 @@ function strike(w, f, m, inp) {
       else fling(e, dir, v, m.air && gnd(w, e.x, e.z, e.y) === null ? -4 : v * m.lift);
       if (m.anim === 'upper' || m.burst || m.limp) e.back = 1; // they come down flat on their back
       if (m.zap && e.zapCd <= 0) { e.stun = m.zap; e.zapCd = R.zapCd; w.events.push({ type: 'zap', id: e.id }); }
+      if (w.moves && f.kind === 'fin' && f.idx === 4 && f.set !== 'air' && f.set !== 'heavy' && !m.bolt && !m.sign && !(f.chaseT > CHASE.wait - .2 && f.chase === f.aim)) { f.chase = e.id; f.chaseT = CHASE.wait; if (f.bot) f.ai.chase = 0; }
       e.inv = R.afterLaunch; if (m.max) disarm(w, e, f); if (w.melee && !up) hurl(w, f, e);
     }
     w.events.push({ type: 'hit', id: e.id, by: f.id, v, up, dmg: dealt, kind: f.kind, dir, ...at });
@@ -959,7 +991,7 @@ export function step(w, inputs = {}) {
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
       continue;
     }
-    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'shockT', 'shockCd', 'signT', 'bendT']) if (f[k] > 0) f[k] -= DT;
+    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'shockT', 'shockCd', 'signT', 'bendT', 'chaseT']) if (f[k] > 0) f[k] -= DT;
     if (w.orbs) orbTick(w, f, inp);
     if (f.guardWait <= 0 && f.st !== 'guard') f.guard = min(R.guardMax, f.guard + R.guardRefill * DT);
     if (f.store > 0 && f.st !== 'guard' && (f.storeT -= DT) <= 0) f.store = max(0, f.store - BLOCK.fade * DT); // it fades if you leave it
@@ -974,6 +1006,8 @@ export function step(w, inputs = {}) {
     const ml = hypot(inp.mx, inp.mz); if (ml > 1) { inp.mx /= ml; inp.mz /= ml; }
     f.t += DT;
     if (f.st === 'toss' || f.st === 'slung') { f.st === 'toss' ? tossing(w, f, inp) : slung(w, f); f.buf = ''; f.held = inp.charge ? 2 : 0; if (f.st === 'toss' || f.st === 'slung' || f.st === 'stun') continue; }
+    if (f.chaseT > 0 && f.buf === 'jump' && (f.st === 'free' || f.st === 'attack') && (!f.bot || f.ai.chase)) flyAfter(w, f);
+    if (f.st === 'chase') { chasing(w, f, inp); f.buf = ''; f.held = inp.charge ? 2 : 0; if (f.st === 'chase' || f.st === 'lag') continue; }
     if (f.st === 'hold' || f.st === 'held') { f.st === 'hold' ? holding(w, f, inp) : heldBy(w, f, inp); f.buf = ''; f.held = inp.charge ? 2 : 0; if (f.st === 'hold' || f.st === 'held') continue; }
     if (!inp.charge) { if (f.held === 1 && f.st !== 'charge') { f.buf = 'heavy'; f.bufT = .3; } if (f.st !== 'charge') f.held = 0; } else if (!f.held) f.held = 1; // held: 1 waiting to start, 2 used, so one press gives one charge
     if (f.held === 1 && inp.charge && f.noAtk <= 0 && f.buf !== 'limit' && f.buf !== 'jump') {
@@ -1334,7 +1368,8 @@ function think(w, f) {
   if (a.roll) { a.roll.t -= DT; o.guard = 1; if (f.st === 'guard' && f.t > .03) { o.mx = a.roll.x; o.mz = a.roll.z; } if (a.roll.t <= 0 || f.st === 'dodge') a.roll = null; return o; }
   if (a.guardT > 0 && f.guard > 20) { o.guard = 1; if (a.guardT < .05) a.wait = 0; return o; }
 
-  if (f.st === 'attack' && ['trip', 'spike', 'burst', 'sign', 'grab'].includes(f.kind)) return o; if (f.st === 'hold' || f.st === 'toss') { [o.mx, o.mz] = out(e); return o; }
+  if (f.st === 'attack' && ['trip', 'spike', 'burst', 'sign', 'grab'].includes(f.kind)) return o; if (f.st === 'hold' || f.st === 'toss' || f.st === 'chase') { [o.mx, o.mz] = out(e); if (f.st === 'chase' && rnd() < .12) o.light = 1; return o; }
+  if (f.chaseT > 0 && !w.stage && !w.tour && !gentle(w, w.f[f.chase]) && !queue && rnd() < CHASE.bots[f.bot] * DT * 1.8 && chaseTo(w, f)) { a.chase = 1; o.jump = 1; return o; }
   // Mid-combo: keep tapping to plan, sometimes swap in a heavy, and aim the last hit off the island.
   if (f.st === 'attack') {
     if (f.kind === 'fin' || f.kind === 'heavy' || f.kind === 'max') { if (!a.up || f.kind === 'max') [o.mx, o.mz] = out(e); }
