@@ -2,7 +2,7 @@
 // Journey, drum, journey, drum, journey, drum, champion. Each drum has a golden sun above it that only a bounce can reach.
 import { POSTS } from './posts.js';
 import { HUNT, SETS } from './treasures.js';
-import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf } from './sim.js';
+import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf, WEAK } from './sim.js';
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 /* Every number here is a first guess, to be tuned with real players.
    low, high: how far a drum throws you, plain and with Jump pressed as you land (early, late: the seconds that count). hits: a plain hit cracks a sun once, a timed one twice. */
@@ -52,10 +52,12 @@ export function layout() {
 }
 const TOP = TOWN.y + TOWN.wall;
 /* Who stands where. post: the island they guard. The champion is always last. */
+const WEAKLING = { bot: 'weak', lives: 1, weak: WEAK.hp, size: .9 }, FIGHTER = { bot: 'normal', lives: 1, frail: 1.5, hp: 80 };
 export const RIVALS = [
-  { post: 's2', bot: 'easy', lives: 1 }, { post: 'drum1', bot: 'easy', lives: 2 },
-  { post: 'town', at: [3, 5], bot: 'easy', lives: 1 }, { post: 'town', at: [7, 4], bot: 'easy', lives: 1 }, { post: 'drum2', bot: 'easy', lives: 2 }, { post: 'drum2', bot: 'easy', lives: 2 },
-  { post: 'l3', bot: 'easy', lives: 1 }, { post: 'car', bot: 'easy', lives: 1 }, { post: 'drum3', bot: 'easy', lives: 2 }, { post: 'drum3', bot: 'normal', lives: 2 },
+  // Many weak ones first, then fewer who can fight, a quick breather on the climb, one tough guard, then Vento [owner, Dec 31, 2026]. Two lives on the first drum: when one goes, another drops in, never more than three at once.
+  { post: 's2', ...WEAKLING }, { post: 'drum1', ...WEAKLING, lives: 2 }, { post: 'drum1', ...WEAKLING, lives: 2 }, { post: 'drum1', ...WEAKLING, lives: 2 },
+  { post: 'town', at: [3, 5], ...FIGHTER, bot: 'easy' }, { post: 'town', at: [7, 4], ...FIGHTER, bot: 'easy' }, { post: 'drum2', ...FIGHTER }, { post: 'drum2', ...FIGHTER },
+  { post: 'l3', ...WEAKLING }, { post: 'car', ...WEAKLING }, { post: 'drum3', bot: 'normal', lives: 2, tough: 1.1, frail: 1.2, hp: 105, zeal: 1.4, weapon: 'hammer', size: 1.14, guard: 1 },
   { post: 'peak', bot: 'normal', lives: 2, tough: 1.12, zeal: 1.6, champion: true, boss: 'vento' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];

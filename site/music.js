@@ -22,4 +22,6 @@ export function cheer(k) {
   const t = bufs[k]; if (!t || ac.state !== 'running') return false; const s = ac.createBufferSource(), g = ac.createGain(), at = ac.currentTime, U = under.gain, end = at + t.buf.duration - .5; s.buffer = t.buf; g.gain.value = k === 'set' ? .8 : .62; s.connect(g); g.connect(sfx); s.start(); s.onended = () => g.disconnect();
   U.cancelScheduledValues(at); U.setTargetAtTime(.12, at, .04); U.setTargetAtTime(1, end, .25); return true;
 }
+/* Quieter under a film scene, then back. */
+export const hush = q => { if (under) under.gain.setTargetAtTime(q ? .22 : 1, ac.currentTime, .35); };
 export const state = () => ({ want, playing: now?.k || '', loop: now && [now.s.loopStart, now.s.loopEnd], ready: Object.keys(bufs) });

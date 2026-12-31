@@ -140,9 +140,11 @@ export function buildStage(scene, ids, flagTex) {
 }
 /* The last stage climbs out of its own sky: k 0 to 1 from sunset to the stars, drop = how far the ground has sunk, a and tilt = which way the rocket leans. */
 const DAWN = new THREE.Color(), VOID = new THREE.Color('#0b0b26'), COOL = new THREE.Color('#dfe8ff'), DEEP = new THREE.Color('#4a4f9c'); let risen = '';
+/* The low clouds make way while a camera stands on the ground. */
+export const clearLow = q => { for (const o of built.day?.w.children || []) if (o.isInstancedMesh && o.geometry.type === 'SphereGeometry') { if (q) { o.userData.low ??= o.count; o.count = 0; } else if (o.userData.low) { o.count = o.userData.low; delete o.userData.low; } } };
 export function ascend(k, drop, a, tilt) {
   const key = [k.toFixed(4), drop.toFixed(1), tilt.toFixed(4), place].join(), w = built.day?.w; if (key === risen || !w || risen === '' && !k && !drop && !tilt) return; risen = k || drop || tilt ? key : ''; const L = LIGHT[place] || LIGHT.day, s = max(0, min(1, (k - .1) / .55)); skyX.space.value = k; w.rotation.set(-cos(a) * tilt, 0, sin(a) * tilt); hemi.color.set(L.up).lerp(COOL, s); hemi.groundColor.set(L.down).lerp(DEEP, s); sun.color.set(L.sun).lerp(COOL, s);
-  if (scene0) { scene0.fog.color.set(L.fog).lerp(VOID, s); } for (const o of w.children) { if (o.geometry?.type === 'SphereGeometry' && !o.isInstancedMesh) continue; o.userData.y0 ??= o.position.y; const d = drop * (o.renderOrder === -5 ? .22 : .5); o.position.y = o.userData.y0 - d; const far = o.renderOrder === -5 || o.renderOrder === -4; if (far) { if (o.material.map) o.material.visible = d < 90; } else o.visible = d < 90; if (o.renderOrder === -5) o.material.opacity = 1 - s; }
+  if (scene0) { scene0.fog.color.set(L.fog).lerp(VOID, s); } for (const o of w.children) { if (o.geometry?.type === 'SphereGeometry' && !o.isInstancedMesh) continue; o.userData.y0 ??= o.position.y; const d = drop * (o.renderOrder === -5 ? .22 : .5); o.position.y = o.userData.y0 - d; const far = o.renderOrder === -5 || o.renderOrder === -4; if (far) { if (o.material.map) o.material.visible = drop < 200; } else o.visible = d < 90; if (o.renderOrder === -5) o.material.opacity = (1 - s) * max(0, min(1, (200 - drop) / 90)); }
 }
 let scene0 = null;
 /* Built the first time it is needed, then kept. */
@@ -158,6 +160,8 @@ export function setPlace(scene, name) {
    Everything far away is a picture (site/art, made by tools/backdrop/), so it can hold far more detail than a phone could draw in 3D.
    LOW and HIGH are the degrees below and above the horizon it covers. A picture that has not arrived yet is simply not shown. */
 const LOW = -14 * PI / 180, HIGH = 20 * PI / 180; let artSize = 'full'; export const setArt = s => { artSize = s; };
+/* One painting on its own, half the size on older phones. */
+export const onePicture = name => { let t; artWait.push(first(new Promise(ok => { t = new THREE.TextureLoader().load(url(`art/${name}${artSize === 'small' ? '-small' : ''}.webp`), ok, undefined, ok); }))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 /* A place's own painted pictures, by file name: ownPictures('japan') loads japan-near and japan-a, -b (or japan-small on older phones). */
 export const ownPictures = name => { const get = k => { let t; const p = new Promise(ok => { t = new THREE.TextureLoader().load(url(`art/${name}${k}.webp`), ok, undefined, ok); }); artWait.push(first(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, far = artSize === 'small' ? { '': get('-small') } : { '-a': get('-a'), '-b': get('-b') }; return [get('-near'), far]; };
 export const artWait = []; // pictures still on their way
@@ -189,7 +193,7 @@ function dayScenery(w, ids, flagTex, flagsUp) {
       if(y>-.02){ vec2 q=p.xz/(y+.22)*1.5; float a=fb(q+3.),b=fb(q+3.+vec2(.10,.08)); float k=smoothstep(.50,.66,a)*smoothstep(0.,.12,y); vec3 w=mix(shade,lit,smoothstep(-.03,.06,a-b)); c=mix(c,w,k*.92); }
       c=mix(c,haze,smoothstep(.02,-.12,y));
       if(space>0.){ vec3 d=mix(vec3(.05,.07,.26),vec3(.015,.015,.075),smoothstep(-.1,.6,y)); vec2 g=vec2(atan(p.x,p.z)*30.,asin(clamp(y,-1.,1.))*30.),ig=floor(g); float r=h(ig); vec2 o=fract(g)-.5-(vec2(h(ig+3.),h(ig+7.))-.5)*.6; d+=vec3(1.,.96,.92)*step(.7,r)*smoothstep(.03+.13*h(ig+1.),0.,length(o))*smoothstep(.25,.8,space)*(1.-smoothstep(.75,.95,y)); d+=vec3(1.,.95,.8)*(smoothstep(.9965,.9975,s)+smoothstep(.95,1.,s)*.35);
-        float b=dot(p,normalize(vec3(.10,1.,-.13)))-mix(.17,.09,smoothstep(.35,1.,space)); vec3 E=mix(vec3(.13,.36,.78),vec3(.05,.16,.46),smoothstep(0.,-.5,b)); vec2 q=p.xz/(abs(b)*1.6+.16)*1.5; E=mix(E,vec3(.25,.56,.42),smoothstep(.56,.60,fb(q*1.1+11.))*.8); E=mix(E,vec3(.96,.93,.97),smoothstep(.54,.62,fb(q*2.4*vec2(.7,1.5)+vec2(3.,8.)))*.8); d=mix(d,vec3(.42,.78,1.),smoothstep(.16,0.,b)*step(0.,b)*.75); d=mix(d,vec3(1.,.72,.5),smoothstep(.05,0.,b)*step(0.,b)*.7); d=mix(d,mix(vec3(.72,.92,1.),E,smoothstep(0.,-.07,b)),smoothstep(.003,-.003,b));
+        float b=dot(p,normalize(vec3(.10,1.,-.13)))-mix(.17,.09,smoothstep(.35,1.,space))+1.3*smoothstep(.48,.74,space); /* only a sea of cloud down there: the Earth itself comes later, once [owner, Dec 31, 2026] */ vec3 E=mix(vec3(.62,.50,.76),vec3(.36,.31,.62),smoothstep(0.,-.5,b)); vec2 q=p.xz/(abs(b)*1.6+.16)*1.5; E=mix(E,vec3(1.,.84,.84),smoothstep(.42,.60,fb(q*1.6+vec2(3.,8.)))*.85); E=mix(E,vec3(1.,.95,.90),smoothstep(.60,.66,fb(q*1.6+vec2(3.12,8.1)))*.7); d=mix(d,vec3(.42,.78,1.),smoothstep(.16,0.,b)*step(0.,b)*.75); d=mix(d,vec3(1.,.72,.5),smoothstep(.05,0.,b)*step(0.,b)*.7); d=mix(d,mix(vec3(.72,.92,1.),E,smoothstep(0.,-.07,b)),smoothstep(.003,-.003,b));
         c=mix(c,d,smoothstep(.12,.62,space)); }
       gl_FragColor=vec4(c,1.); }` })));
 

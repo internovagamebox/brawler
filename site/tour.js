@@ -23,12 +23,12 @@ export const homeOf = (home, mine) => home === mine || home === 'en' && mine ===
 export function settle(q, mine) { STOPS.forEach((s, n) => { if (!s.home || q[n] === s.home) return; let at = q.indexOf(s.home); if (at < 0 && s.home === 'en') at = q.indexOf('gb'); if (at >= 0) q[at] = q[n]; q[n] = s.home; }); return q; }
 /* The Hard Tour [owner, Dec 29, 2026] opens once you have won the World Tour. Every rival is one step cleverer and their Limit Break fills faster; nobody gets more health or hits harder. [TEST]
    The squadmate [owner, Dec 29, 2026] is offered free after STUCK losses in a row at the same stop: they always come back, stay with you, and cannot do the task for you. */
-export const HARD = { up: { easy: 'normal', normal: 'hard', hard: 'hard' }, zeal: 1.25, pay: 1.5 }, STUCK = 3;
+export const HARD = { up: { weak: 'weak', easy: 'normal', normal: 'hard', hard: 'hard' }, zeal: 1.25, pay: 1.5 }, STUCK = 3;
 /* Rivals on the tour have a little less life than you [owner, Dec 30, 2026]: every hit counts for more, and ordinary ones also fly a little further. [TEST] */
 export const FRAIL = { crew: 1.3, boss: 1.05, /* was 1.15: orbs in the boss fights help you now, so they last a little longer [owner, Dec 31] */ fly: .92 };
 /* The fighters for a stop, you first and your squadmate last. */
 export function lineup(n, mine, flags, { hard = false, pal = false } = {}) {
-  const F = crewOf(n, mine, flags); for (const c of F) if (c.team) { c.frail = c.champion || c.boss ? FRAIL.boss : FRAIL.crew; if (!c.champion && !c.boss) c.tough = (c.tough || 1) * FRAIL.fly; } if (hard) for (const c of F) if (c.team) { c.bot = c.champion ? 'hard' : HARD.up[c.bot]; c.zeal = (c.zeal || 1) * HARD.zeal; } if (pal) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: 1, pal: 1 }); return F;
+  const F = crewOf(n, mine, flags); for (const c of F) if (c.team) { c.frail = c.champion || c.boss ? FRAIL.boss : c.frail || FRAIL.crew; if (!c.champion && !c.boss) c.tough = (c.tough || 1) * FRAIL.fly; } if (hard) for (const c of F) if (c.team) { c.bot = c.champion ? 'hard' : HARD.up[c.bot]; c.zeal = (c.zeal || 1) * HARD.zeal; } if (pal) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: 1, pal: 1 }); return F;
 }
 function crewOf(n, mine, flags) {
   const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });
