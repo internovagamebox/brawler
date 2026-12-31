@@ -33,11 +33,12 @@ const go = (kb, gr, lift) => ({ kb: kb * 1.06, gr: gr * 1.06, lift, fin: 1 }), G
 const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches stop at arm's length, so the arm is seen at full stretch
   CUT = { step: 10, near: 1.25 }, SMASH = { step: 9, near: 1.35, lunge: 4 };
 /* Mystery orbs [trial, owner Dec 29, 2026]: touch one, a slot spins, and the prize starts by itself. Off unless the world is made with `orbs`.
-   again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo for all three shots. */
+   again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo if about seven of the ten shots land [owner, Dec 31, 2026: "about 10", from three]. */
 export const ORB = {
-  first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 3, range: 13, homing: 1.1,
+  first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 10, range: 13, homing: 1.1,
   odds: { fire: .24, ice: .24, bolt: .24, shield: .18, limit: .10 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
-  fire: { speed: 19, dmg: 5, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 4, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 5, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
+  more: .2, guard: 6, power: { ...go(6.5, .055, .5), dmg: 7, wide: 1.25, ice: 4 }, /* every shot is bigger than the one before, and the last is a power shot: fire and lightning launch like a finisher, ice freezes solid once more [owner, Dec 31, 2026]. more: extra damage each shot. guard: what blocking a small one costs. */
+  fire: { speed: 19, dmg: 1, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 1, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 1, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
 };
 export const ELEMENTS = ['fire', 'ice', 'bolt'];
 export const COMBOS = {
@@ -67,6 +68,7 @@ export const UNLEASH = {
    TRIP: pull the stick away from a rival close by and tap. A low sweep under a block. Jumping, dodging or any quicker hit beats it.
    SPIKE: the same in the air. Sends the rival straight down. */
 const CAST = Object.fromEntries(Object.entries({ none: 'cross', sword: 'slashR', hammer: 'slashR', gun: 'bolt' }).map(([k, n]) => [k, hit(n, .08, .04, .02, .08, 0, 0, 0, { cast: 1, lunge: 0 })])); // a quick burst, about one in a quarter of a second; the flinch in ORB is shorter than that gap, so the next shot can always be blocked [owner, Dec 31, 2026]
+const POWER_CAST = Object.fromEntries(Object.entries(CAST).map(([k, m]) => [k, { ...m, s: .24, a: .06, r: .16 }])), powerNext = f => f.shots === 1; // a beat longer, so it can be seen coming
 const rush = (anim, s, dmg, reach) => hit(anim, s, .18, .05, .40, dmg, reach, 110, { step: 15, near: 1.3, lunge: 10, hy: 1.3, rush: 1 });
 export const RUSH = { none: rush('flykick', .16, 6, 1.8), sword: rush('thrust', .16, 7, 2.3), hammer: rush('ram', .22, 9, 2.3) };
 export const TRIP = hit('trip', .24, .10, .02, .34, 5, 2.1, 220, { step: 9, near: 1.2, lunge: 3, hy: .4, trip: 1 });
@@ -711,7 +713,7 @@ function strike(w, f, m, inp) {
   if (f.broke) { f.broke = 0; f.weapon = 'none'; f.uses = 0; w.events.push({ type: 'snap', id: f.id }); }
 }
 
-/* ---------- mystery orbs: the slot, the three shots, and what they do ---------- */
+/* ---------- mystery orbs: the slot, the shots, and what they do ---------- */
 /* An orb lands where it is a risk to fetch: close to an edge, or on a small platform to the side. */
 function dropOrbs(w) {
   if ((w.orbT -= DT) > 0) return; w.orbT = w.orbs.every; const safe = open(w), n = w.f.filter(f => f.lives > 0).length, O = w.orbs, lying = w.items.filter(i => i.type === 'orb').length; if (!safe.length || w.phase > 2) return;
@@ -740,32 +742,33 @@ function prize(w, f) {
 }
 /* Attack throws one while any are left. It goes for the rival you are locked on to, bends a little after them, and can be blocked, dodged or side-stepped. */
 function throwIt(w, f, inp) {
-  const yaw0 = hypot(inp.mx, inp.mz) > .3 ? atan2(inp.mx, inp.mz) : f.yaw; begin(w, f, CAST[f.weapon], 'cast', f.grounded ? 'cast' : 'air', 0, inp); f.chain = 0; const ok = e => e && isEnemy(f, e) && near(w, f, e) && horiz(e, f) < ORB.range; let e = w.f[inp.target]; if (!ok(e)) e = nearest(w, f, ORB.range);
+  const yaw0 = hypot(inp.mx, inp.mz) > .3 ? atan2(inp.mx, inp.mz) : f.yaw; begin(w, f, (powerNext(f) ? POWER_CAST : CAST)[f.weapon], 'cast', f.grounded ? 'cast' : 'air', 0, inp); f.chain = 0; const ok = e => e && isEnemy(f, e) && near(w, f, e) && horiz(e, f) < ORB.range; let e = w.f[inp.target]; if (!ok(e)) e = nearest(w, f, ORB.range);
   f.aim = -1; f.yaw = yaw0; if (e) { const a = atan2(e.x - f.x, e.z - f.z); if (abs(wrap(a - yaw0)) < 1.75) { f.yaw = a; f.aim = e.id; } }
 }
 function letFly(w, f) {
-  const e = w.f[f.aim], k = f.el, v = ORB[k].speed, s = { id: w.nextShot++, by: f.id, kind: k, x: f.x + sin(f.yaw) * .8, y: f.y + 1.35, z: f.z + cos(f.yaw) * .8, yaw: f.yaw, rise: 0, on: e ? e.id : -1, left: ORB.range + 1 }; if (e) s.rise = max(-9, min(9, (e.y + 1.05 - s.y) / max(.05, (horiz(e, f) - .8) / v)));
+  const e = w.f[f.aim], k = f.el, v = ORB[k].speed, s = { id: w.nextShot++, by: f.id, kind: k, x: f.x + sin(f.yaw) * .8, y: f.y + 1.35, z: f.z + cos(f.yaw) * .8, yaw: f.yaw, rise: 0, on: e ? e.id : -1, left: ORB.range + 1, n: max(0, ORB.shots - f.shots), big: powerNext(f) ? 1 : 0 }; if (e) s.rise = max(-9, min(9, (e.y + 1.05 - s.y) / max(.05, (horiz(e, f) - .8) / v)));
   w.shots.push(s); if (--f.shots <= 0) { f.shots = 0; f.el = ''; } w.events.push({ type: 'cast', id: f.id, kind: k, shot: s, left: f.shots });
 }
 function flyShots(w) {
   for (const s of w.shots) {
     const f = w.f[s.by], e = w.f[s.on], v = ORB[s.kind].speed, was = { x: s.x, y: s.y - 1, z: s.z }; if (e && e.st !== 'dead') { const off = wrap(atan2(e.x - s.x, e.z - s.z) - s.yaw); if (abs(off) < 1.2) s.yaw += max(-ORB.homing * DT, min(ORB.homing * DT, off)); }
     s.x += sin(s.yaw) * v * DT; s.z += cos(s.yaw) * v * DT; s.y += s.rise * DT; s.left -= v * DT; const g = gnd(w, s.x, s.z, s.y);
-    for (const q of w.f) if (!s.dead && isEnemy(f, q) && !(q.inv > 0) && hypot(q.x - s.x, q.z - s.z) < .95 && abs(q.y + 1.05 - s.y) < 1.3) { s.dead = 1; struck(w, f, q, s); }
+    for (const q of w.f) if (!s.dead && isEnemy(f, q) && !(q.inv > 0) && hypot(q.x - s.x, q.z - s.z) < (s.big ? ORB.power.wide : .95) && abs(q.y + 1.05 - s.y) < 1.3) { s.dead = 1; struck(w, f, q, s); }
     if (!s.dead && (s.left <= 0 || g !== null && s.y < g + .15 || w.tall && walled(w, was, { x: s.x, y: s.y - 1, z: s.z }))) { s.dead = 1; w.events.push({ type: 'fizzle', id: s.by, kind: s.kind, x: s.x, y: s.y, z: s.z }); }
   }
   if (w.shots.some(s => s.dead)) w.shots = w.shots.filter(s => !s.dead);
 }
 function struck(w, f, e, s) {
-  const K = ORB[s.kind], at = { x: e.x, y: e.y + 1, z: e.z }, dir = s.yaw, tell = o => w.events.push({ type: 'elem', id: e.id, by: f.id, kind: s.kind, dir, ...at, ...o });
-  if (e.st === 'limit') return tell({ dmg: damage(w, f, e, K.dmg * .5) });
-  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= RULES.blockCost.light; e.guardWait = RULES.guardWait; damage(w, f, e, K.dmg * RULES.blockDmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; }
-  if (e.shieldT > 0) { e.shield -= K.dmg * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
-  const dealt = damage(w, f, e, K.dmg); e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; interrupt(e, K.stun); const push = e.grounded ? 3 : 1.5; e.vx = sin(dir) * push; e.vz = cos(dir) * push; e.driven = 1; let took = 0; const hop = [];
+  const K = ORB[s.kind], hurts = s.big ? s.kind === 'ice' ? ORB.power.ice : ORB.power.dmg : K.dmg + (s.n || 0) * ORB.more, at = { x: e.x, y: e.y + 1, z: e.z }, dir = s.yaw, tell = o => w.events.push({ type: 'elem', id: e.id, by: f.id, kind: s.kind, n: s.n || 0, big: s.big || 0, dir, ...at, ...o });
+  if (e.st === 'limit') return tell({ dmg: damage(w, f, e, hurts * .5) });
+  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= s.big ? RULES.blockCost.fin : ORB.guard; e.guardWait = RULES.guardWait; damage(w, f, e, hurts * RULES.blockDmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; }
+  if (e.shieldT > 0) { e.shield -= hurts * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
+  const dealt = damage(w, f, e, hurts); e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; const cold = e.iceT, held = e.st === 'stun' ? max(cold, e.shockT) : 0; interrupt(e, max(K.stun, held)); e.iceT = cold; const push = held ? 0 : e.grounded ? 1.6 : 1; /* frozen stays frozen under the next shots, and ten in a row push nobody off */ e.vx = sin(dir) * push; e.vz = cos(dir) * push; e.driven = 1; let took = 0; const hop = [];
   if (s.kind === 'fire') { e.burnT = K.burn; e.burnBy = f.id; took = 1; }
-  else if (s.kind === 'ice') { if (e.iceCd <= 0 && e.grounded) { took = 1; e.stun = K.hold; e.iceT = K.hold; e.iceCd = K.hold + K.again; e.vx = e.vz = 0; } } // never frozen in the air: that would be a sure fall
+  else if (s.kind === 'ice') { if ((e.iceCd <= 0 || s.big) && e.grounded) { took = 1; e.stun = K.hold; e.iceT = K.hold; e.iceCd = K.hold + K.again; e.vx = e.vz = 0; } } // never frozen in the air: that would be a sure fall
   else if (e.shockCd <= 0) { took = 1; e.stun = e.shockT = K.hold; e.shockCd = K.again; e.vx = e.vz = 0; disarm(w, e, f); let q = null, d = K.jump; for (const o of w.f) if (o !== e && isEnemy(f, o) && !(o.inv > 0) && o.st !== 'limit' && o.shieldT <= 0 && abs(o.y - e.y) < 3 && horiz(o, e) < d) { d = horiz(o, e); q = o; }
-    if (q) { hop.push(q.id); const h = damage(w, f, q, K.dmg * K.share); q.by = f.id; q.byT = 8; if (q.shockCd <= 0) { interrupt(q, K.hold * .6); q.shockT = K.hold * .6; q.shockCd = K.again; } w.events.push({ type: 'elem', id: q.id, by: f.id, kind: 'bolt', from: e.id, took: 1, dmg: h, dir, x: q.x, y: q.y + 1, z: q.z }); } }
+    if (q) { hop.push(q.id); const h = damage(w, f, q, hurts * K.share); q.by = f.id; q.byT = 8; if (q.shockCd <= 0) { interrupt(q, K.hold * .6); q.shockT = K.hold * .6; q.shockCd = K.again; } w.events.push({ type: 'elem', id: q.id, by: f.id, kind: 'bolt', from: e.id, took: 1, dmg: h, dir, x: q.x, y: q.y + 1, z: q.z }); } }
+  if (s.big && s.kind !== 'ice') { const v = launchSpeed(ORB.power, e.dmg, w.tune, f.surgeT > 0); interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, v, v * ORB.power.lift); e.driven = 0; e.inv = RULES.afterLaunch; return tell({ dmg: dealt, took, v }); }
   tell({ dmg: dealt, took });
 }
 /* One fighter's slot, flames and ice. A tap of any button cracks the ice a little sooner. */
