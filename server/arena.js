@@ -5,7 +5,7 @@ import { fillTeams, tagsOf, POOL, ROOM } from '../site/rooms.js';
 import { SEATS, clean, sides, canStart, teamSize, isRoom, isMatch, worldRules } from '../site/custom.js';
 import { guest, change } from './guest.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
-export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, tap: 6, played: 8, bot: 'normal' };
+export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, tap: 6, played: 8, bot: 'normal', first: 'easy' };
 /* players: real people in one arena. count: seconds before the fight. drop: everyone falls out of the sky first, and nothing moves until they have landed. cover: a silent phone's fighter is taken over by a bot after this. back: steps of history kept. late: a hit may land on where the rival stood up to this many steps ago (0.1 s to draw them, 0.1 s of travel). wait: an empty-handed waiting room closes after this. slow: a host's Start waits this long for phones still loading. tap: a frozen fighter's taps count this many steps apart at most, so a tapping program gets out no sooner than quick thumbs. played: seconds of moving or fighting before a win counts for a country, so a phone left lying there, or a program that only connects, wins it nothing (tests/cheat.mjs). */
 const { min, max, ceil } = Math, MAPS = ['arena', 'arena', 'tower'], CAST = ['tarn', 'sable', 'rook', 'juno'];
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
@@ -18,13 +18,13 @@ export class Arena {
   get chooser() { return !this.rules && !this.teams && (this.here.find(p => p.key === this.first) || this.here[0]); }
   /* The room's owner decides. If they leave, the friend who has been here longest does, so nobody is stuck. */
   get host() { return this.rules && (this.here.find(p => p.key === this.owner) || this.here[0]); }
-  get level() { return this.rules && this.rules.rivals !== 'none' ? this.rules.rivals : RULE.bot; }
+  get level() { return this.rules && this.rules.rivals !== 'none' ? this.rules.rivals : this.easy ? RULE.first : RULE.bot; }
   set(p) { return p.ready === this.n && (!this.rules || p.at === this.rules.map); }
   get busy() { return this.here.length > 0; }
   /* A Fight, booked by the doorman (match.js): who is coming, and for which country. Nobody else gets in, and whoever is late or lost is played by a computer until they are here.
      n is the place, so every phone shows the same one. */
-  expect({ place = 0, teams = [] }) {
-    this.n = place; this.teams = []; let id = 0;
+  expect({ place = 0, teams = [], easy = 0 }) {
+    this.n = place; this.easy = !!easy; this.teams = []; let id = 0;
     for (const t of teams.slice(0, ROOM.squads)) this.teams.push(t.players.slice(0, ROOM.squad).map(q => this.book(q, t.flag, id++)));
   }
   book(q, flag, id) { const p = { key: q.key, id, conn: null, flag, look: q.look, fit: q.fit, cape: q.cape, prize: q.prize || '', name: q.name || '', by: q.by || '', ready: -1, at: '', queue: [], held: null, quiet: 99, seq: 0, said: 0 }; this.all.set(p.key, p); return p; }
@@ -91,7 +91,7 @@ export class Arena {
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
   cast(teams, o, pick) {
-    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: RULE.bot, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: p.cape } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
+    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: this.level, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: p.cape } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
   }
   /* A custom room: the host's rules, and the friends in the squads those rules give them. */
   beginRoom() {

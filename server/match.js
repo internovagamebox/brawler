@@ -3,7 +3,7 @@
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import { Lobby, ROOM } from '../site/rooms.js';
 import { MATCH, isMatch } from '../site/custom.js';
-import { guest, change } from './guest.js';
+import { guest, change, past } from './guest.js';
 export const DOOR = { talk: 20, book: 8, land: 8, rooms: 5000 }; // messages a phone may send in a second; seconds to find a fight server before everyone is asked again; and from then until a fight has loaded and everyone has landed; codes remembered at once
 const KEY = /^[\w-]{8,40}$/, word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
@@ -21,12 +21,12 @@ export class Doorman {
   hello(conn, m, where) {
     const key = word(m.key, KEY, ''), L = this.lobby; if (!key) return this.close(conn, 'hello');
     const old = this.all.get(key); if (old) { this.drop(old); this.send(old.conn, JSON.stringify({ t: 'moved' })); this.close(old.conn, 'moved'); }
-    const p = { key, conn, where, ...guest(m), said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
+    const p = { key, conn, where, ...guest(m), ...past(m), said: 0 }; this.all.set(key, p); this.conns.set(conn, p);
     const code = word(m.code, /^[A-Z0-9]{5}$/, ''); if (isMatch(code) && !L.rallies.has(code) && L.rallies.size < DOOR.rooms) L.rallies.set(code, L.t); // a friend's link still works after the doorman has been asleep
     this.place(p, code);
   }
   /* A waiting room, or straight into a fight that has just begun. */
-  place(p, code, note = '') { const e = this.lobby.enter(p.key, { flag: p.flag, code }); p.note = note || e.note; if (e.room.phase === 'fighting') this.slip(p, e.room, code); else this.tell(e.room); }
+  place(p, code, note = '') { const e = this.lobby.enter(p.key, { flag: p.flag, code, fresh: p.fresh, skill: p.skill }); p.note = note || e.note; if (e.room.phase === 'fighting') this.slip(p, e.room, code); else this.tell(e.room); }
   /* The fight server has the last word: it knows which fighters are still up and how long it has been going. A no closes that fight to newcomers, and the next place is tried. */
   async slip(p, r, code) {
     const { key, flag, look, fit, cape, prize, name, by } = p, beside = r.squads.find(q => q.players.includes(key)).players.find(k => k !== key) || '', fine = await this.within(() => this.join(r.fight, { key, flag, look, fit, cape, prize, name, by, beside }));
@@ -53,7 +53,7 @@ export class Doorman {
   async start(r) {
     r.booked = true; r.phase = 'booking'; let code; do code = this.lobby.newCode(); while (this.taken.has(code)); this.taken.add(code);
     const list = r.squads.flatMap(q => q.players).map(k => this.all.get(k)).filter(Boolean), n = {}; for (const p of list) if (p.where) n[p.where] = (n[p.where] || 0) + 1;
-    const order = { place: r.id % 3, teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape, prize, name, by }) => ({ key, look, fit, cape, prize, name, by })) })) };
+    const order = { place: r.id % 3, ...(r.fresh ? { easy: 1 } : {}), teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape, prize, name, by }) => ({ key, look, fit, cape, prize, name, by })) })) };
     const near = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; // the fight runs where most of its players are
     const fine = await this.within(async () => { await this.book(code, order, near); return true; });
     if (fine) Object.assign(r, { phase: 'fighting', fight: code, seen: new Set(list.map(p => p.key)), startedAt: this.lobby.t + DOOR.land });

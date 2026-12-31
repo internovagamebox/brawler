@@ -2,7 +2,7 @@
 // Coins you win and coins you buy share one balance but are counted apart, so real payments can be added without changing the shop.
 // The list is kept on this phone, and in the player's account if they signed in (account.js, saves.js). Before coins are sold, the server must award and spend
 // them itself and send the list back, because a phone can be made to say anything.
-import { ROSTER } from './roster.js'; import { GRAND, all, wearable } from './treasures.js';
+import { ROSTER } from './roster.js'; import { FRESH } from './rooms.js'; import { past } from './saves.js'; import { GRAND, all, wearable } from './treasures.js';
 export const ITEMS = { // [TEST] prices are first guesses
   tarn: { name: 'Tarn', hero: 1, free: 1, price: 900, about: 'Wind-swept swordsman in a long coat. Wins with a backflip.' },
   sable: { name: 'Sable', hero: 1, free: 1, price: 900, about: 'Quick striker with a long braid. Wins with a spin.' },
@@ -31,11 +31,13 @@ export class Wallet {
     this.store = store; this.now = now; this.deal = store.deal?.() || {}; this.open(store.load());
   }
   open(d) {
-    d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = d.cape === 'crew' ? this.owns('crew') && 'crew' : !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.saved = true;
+    d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = d.cape === 'crew' ? this.owns('crew') && 'crew' : !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.xp = past(d.xp); this.saved = true;
   }
+  /* A big Fight is over for this player. Their first few don't count towards how strong they are: those were easier. place: their team's, 1 to 8. */
+  fought({ place = 8, kos = 0, dealt = 0 } = {}) { const n = this.xp?.n || 0, s = this.xp?.s ?? 50, now = (8 - Math.max(1, Math.min(8, place || 8))) / 7 * 45 + Math.min(30, kos * 10) + Math.min(25, dealt / 12); this.xp = { n: n + 1, s: n < FRESH ? s : Math.round((s + (now - s) * .25) * 10) / 10 }; this.save(); }
   /* All-access is sold for money: then only what the server says counts, never the coins. deal: { cash, country, pass: { on, how, until } } */
   strike(d) { this.deal = { ...this.deal, ...d }; this.store.deal?.(this.deal); if (this.cape === true && !this.owns('cape')) { this.cape = false; this.save(); } if (d.pass?.on && !this.cape && !this.deal.worn) { this.deal.worn = 1; this.store.deal?.(this.deal); this.put_on('cape'); } }
-  save() { this.saved = this.store.save({ v: 1, log: this.log, cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
+  save() { this.saved = this.store.save({ v: 1, log: this.log, ...(this.xp ? { xp: this.xp } : {}), cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
   get bought() { return this.sum('bought'); }
