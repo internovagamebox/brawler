@@ -100,6 +100,7 @@ export class Arena {
     this.w = w;
     Object.assign(this, { crew, hold: RULE.drop, T: new Table(), pub: w.f.map(() => new Int32Array(PUBLIC.length)), known: new Map(), tick: 0, evs: [], past: [], lag: new Map() });
     for (const p of P) Object.assign(p, { own: new Int32Array(OWN.length), queue: [], held: null, last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
+    w.late = f => (this.lag.get(f.id) || 0) * S.DT;
     w.seenAt = (f, e) => { const l = this.lag.get(f.id); return l ? this.past[(this.tick - l + RULE.back + 1) % (RULE.back + 1)]?.[e.id] || e : e; };
     for (const p of this.here) this.send(p.conn, this.go(p));
   }

@@ -77,12 +77,14 @@ export const PULL = { back: 2.1, trip: 2.9, spike: 3.2, far: 2.5, again: 1.6 }; 
 /* Two answers from behind a block [owner, Dec 27, 2026: in the game].
    COUNTER: press Block just before a hit lands. No damage, that one attacker staggers, and a tap of Attack strikes back. Pressing again too soon gives only a plain block. Sweeps, full charges and Limit Breaks beat it.
    BREAKOUT: hits you block fill a store, about three full combos' worth [owner, Dec 27, 2026: three times slower]. Dropping Block to recover does not lose it at once. Full, a tap of Attack while blocking (or just after) sweeps all round and rises through whoever it caught. Lost when the block breaks. */
-export const BLOCK = { early: .2, again: .5, stagger: .8, answer: .75, late: .35, near: 4, keep: 10, fade: 10, inv: .30, fill: { light: 6, fin: 11, heavy: 11, spike: 11, sign: 11 }, beats: ['trip', 'max', 'burst'] };
+export const BLOCK = { early: .2, again: .5, stagger: .8, fresh: .1, answer: .75, late: .35, near: 4, keep: 10, fade: 10, inv: .30, fill: { light: 6, fin: 11, heavy: 11, spike: 11, sign: 11 }, beats: ['trip', 'max', 'burst'] };
 const answer = (anim, s, dmg, reach, o) => hit(anim, s, .10, .02, .24, dmg, reach, 130, { ...go(7.5, .065, .5), step: 13, near: 1.3, lunge: 7, hy: 1.3, ...o });
 export const RIPOSTE = { none: answer('charge', .12, 9, 2.0), sword: answer('wide', .13, 11, 2.7), hammer: answer('launch', .18, 13, 3.0), gun: answer('gunbash', .12, 9, 2.1) };
 export const BREAKOUT = [hit('trip', .16, .12, 0, 0, 5, 2.4, 360, { lunge: 0, hy: .4, burst: 1 }), hit('skyrise', .06, .20, .02, .50, 11, 2.8, 360, { ...go(7, .07, .85), lunge: 0, hy: 1.4, burst: 2 })];
 /* The grab [owner, Dec 31, 2026]: Attack from behind a block, when there is nothing to counter and no breakout ready. It takes hold of somebody who only blocks. Turn them with the stick, and they are thrown the way you face.
    Beaten by a jump, a dodge, any quicker hit, and by whoever is held tapping fast. taps: how many it takes. again: seconds before the same fighter can be taken hold of. */
+/* Breaking a combo [owner, Dec 31, 2026]: while hits one to four hold you, a block held from before does nothing. Press Block afresh in the gap after the third hit: one try for each combo. keep: the block stays up this long, so a quick tap at the right moment is enough. Online the press reaches the server late: w.late(f) says by how many seconds, and that much is forgiven, so a slow line doesn't shut the gap. slack: how long after the next hit was due before the combo counts as dropped. bots: how often computer fighters time it right. */
+export const BREAK = { keep: .2, slack: .05, bots: { easy: .06, normal: .2, hard: .3 } };
 export const GRAB = hit('snatch', .15, .08, .02, .36, 0, 1.3, 100, { lunge: 5, grab: 1 }), HOLD = { time: .65, least: .22, taps: 3, again: 1.6, gap: .85, lag: .28, bots: { easy: .02, normal: .05, hard: .08 } }, THROW = { dmg: 10, ...go(6.8, .062, .75), rise: .38, high: 4, hang: .16, fall: 34, lag: .5 }, /* The air chase [owner, Dec 31, 2026]: after a launching fifth hit, Jump flies up after the rival; each tap of Attack lands one more of three hits, then they are slammed down into the floor. The game does the aiming. wait: how long the offer stands. back: how far past an edge it can still bring them in from. taps: what the rival needs to slip away before the slam. */
   CHASE = { wait: .85, fly: .24, high: 3.2, gap: 1.05, reach: 9, back: 2.5, hits: [1.5, 1.5, 2], next: .30, wind: .15, taps: 5, dmg: 6, ...go(6.2, .055, .7), lag: .42, bots: { easy: .12, normal: .4, hard: .7 } }; // a leap straight up with the rival, then straight down into the floor with them [owner, Dec 31, 2026]
 /* Bending a launch [owner, Dec 31, 2026]: hold the stick across the way you are thrown and your path turns, never your speed. It has to happen in the first moments. */
@@ -529,7 +531,7 @@ function place(f, x, y, z) {
     chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, saveT: 0, airDone: 0, inv: 0, stun: 0, noAtk: 0,
     dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
-    slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0,
+    slot: '', slotT: 0, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0, comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, passBy: -1,
   });
 }
 
@@ -742,6 +744,11 @@ function blinkTo(w, f) {
   if (!to) for (let d = 4; d > 0; d--) { const x = f.x + sin(f.yaw) * d, z = f.z + cos(f.yaw) * d, g = land_(x, z, f.y); if (g !== null && !walled(w, f, { x, y: g, z })) { to = [x, g, z, f.yaw]; break; } }
   if (to) [f.x, f.y, f.z, f.yaw] = to; f.vx = f.vz = 0; w.events.push({ type: 'appear', id: f.id, x: f.x, y: f.y, z: f.z, from });
 }
+/* e's timed block turns f's attack back. to: the way f was hitting. True when f was near enough to stagger. */
+function turned(w, f, e, to, at) {
+  e.parry = 0; gain(w, e, RULES.gaugeBlock * 2); const close = horiz(e, f) < BLOCK.near; if (close) { e.ripT = w.t + BLOCK.answer; e.ripBy = f.id; interrupt(f, BLOCK.stagger); f.noAtk = BLOCK.stagger; f.vx = -sin(to) * 5; f.vz = -cos(to) * 5; f.driven = 1; }
+  w.events.push({ type: 'counter', id: e.id, by: f.id, close, ...at }); return close;
+}
 function interrupt(e, stun) { Object.assign(e, { iceT: 0, back: 0, air: 0, glide: 0, tapT: 0, ct: 0, full: 0, spin: 0, st: 'stun', t: 0, stun, move: null, buf: '', chain: 0, chainT: 0 }); }
 
 /* ---------- fighting in a crowd (w.melee) [owner, Dec 29, 2026: a melee felt pointlessly random] ----------
@@ -793,8 +800,7 @@ function strike(w, f, m, inp) {
 
     if (e.st === 'guard' && (!m.trip || again) && abs(wrap(to + PI - e.yaw)) < PI / 2) { // blocked from the front
       if (w.moves && e.parry > w.t && !BLOCK.beats.includes(f.kind)) { // timed: nothing gets through, and whoever threw it staggers
-        e.parry = 0; gain(w, e, R.gaugeBlock * 2); const close = d < BLOCK.near; if (close) { e.ripT = w.t + BLOCK.answer; e.ripBy = f.id; interrupt(f, BLOCK.stagger); f.noAtk = BLOCK.stagger; f.vx = -sin(to) * 5; f.vz = -cos(to) * 5; f.driven = 1; }
-        w.events.push({ type: 'counter', id: e.id, by: f.id, close, ...at }); if (close) break; continue;
+        if (turned(w, f, e, to, at)) break; continue;
       }
       if (w.moves && BLOCK.fill[f.kind]) { const was = e.store; e.store = min(100, e.store + BLOCK.fill[f.kind]); e.storeT = BLOCK.keep; if (was < 100 && e.store >= 100) w.events.push({ type: 'primed', id: e.id }); }
       const cost = R.blockCost[f.kind] * (f.weapon === 'hammer' ? 1.5 : 1); e.guard -= cost; e.guardWait = R.guardWait; damage(w, f, e, pow * R.blockDmg); gain(w, e, R.gaugeBlock);
@@ -822,11 +828,11 @@ function strike(w, f, m, inp) {
     } else if (!m.fin && flows(w, e, f)) { w.events.push({ type: 'shrug', id: e.id, by: f.id, ...at }); // a passer-by's light hit hurts, but never breaks a combo you have going
     } else if (!m.fin) { // hits 1 to 4 hold the rival in place
       const next = comboOf(f)[f.idx + 1], gapHit = f.idx === 2, wait = (m.a + m.l + next.s) / T.atk;
-      interrupt(e, max(.1, (gapHit ? wait - (f.set === 'air' ? .08 : R.gap) : wait + .08) * (other ? .5 : 1))); e.noAtk = e.stun + .2;
+      interrupt(e, max(.1, (gapHit ? wait - (f.set === 'air' ? .08 : R.gap) : wait + .08) * (other ? .5 : 1))); e.noAtk = e.stun + .2; if (w.moves) { if (!f.idx || !(e.comboT > 0)) e.tried = 0; if (f.idx === 3) { e.passT = w.t; e.passBy = f.id; } e.comboT = e.stun + (gapHit ? R.gap : 0) + BREAK.slack; if (e.bot && gapHit) e.tried = w.rng() < BREAK.bots[e.bot] ? 2 : 1; }
       const p = m.step && f.grounded ? 6.8 : 2; e.vx = sin(dir) * p; e.vz = cos(dir) * p; e.driven = 1;
       if (!f.grounded || !e.grounded) { e.vy = 3.4; e.grounded = false; if (!f.grounded) f.vy = 3.4; }
     } else {
-      e.driven = 0; v = launchSpeed(m, e.dmg, T, f.surgeT > 0);
+      e.driven = 0; e.comboT = 0; v = launchSpeed(m, e.dmg, T, f.surgeT > 0);
       const push = hypot(inp.mx, inp.mz), can = e.juggle < 0 && f.st !== 'dive' && !m.sign && !m.air && !m.bolt && !m.max;
       if (f.st === 'dive' || m.burst || m.roller || m.thru || m.out || m.whirl) dir = m.roller || m.thru ? f.yaw + max(-1.1, min(1.1, off)) : to; else if (push > .35 && !m.bolt) dir = atan2(inp.mx, inp.mz); else if (m.max && !m.bolt) dir = to; else if (can) up = true; if (w.melee && !m.bolt) { const b = bowls(w, f, e, up ? f.yaw : dir); if (b !== null) { dir = b; up = false; } } // stick aims it, no stick sends them up
       if (!up) v *= heft(f, m, e.dmg); interrupt(e, min(.85, .14 + v * .022));
@@ -900,6 +906,12 @@ function struck(w, f, e, s) {
     if (q) { hop.push(q.id); const h = damage(w, f, q, hurts * K.share); q.by = f.id; q.byT = 8; if (q.shockCd <= 0) { interrupt(q, K.hold * .6); q.shockT = K.hold * .6; q.shockCd = K.again; } w.events.push({ type: 'elem', id: q.id, by: f.id, kind: 'bolt', from: e.id, took: 1, dmg: h, dir, x: q.x, y: q.y + 1, z: q.z }); } }
   if (s.big && s.kind !== 'ice') { const v = launchSpeed(ORB.power, e.dmg, w.tune, f.surgeT > 0); interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, v, v * ORB.power.lift); e.driven = 0; e.inv = RULES.afterLaunch; return tell({ dmg: dealt, took, v }); }
   tell({ dmg: dealt, took });
+}
+/* Decides whether Block counts right now. */
+function breaking(w, f, inp) {
+  const was = f.grd; f.grd = inp.guard ? 1 : 0; if (f.keepT > 0 && (f.st === 'guard' || f.st === 'free')) inp.guard = 1; if (!(f.comboT > 0)) { if (f.grd && !was) f.freshT = BLOCK.fresh; return; }
+  if (f.bot) { inp.guard = f.st === 'free' && f.tried === 2 ? 1 : 0; return; } // rolled when the third hit landed
+  const now = f.grd && !was && !f.tried; if (f.grd && !was) f.tried = 1; if (f.st === 'guard') return; inp.guard = 0; const o = w.f[f.passBy]; if (now && f.st === 'stun' && o && w.t - f.passT < (w.late?.(f) || 0)) { interrupt(f, 0); f.yaw = atan2(o.x - f.x, o.z - f.z); Object.assign(f, { st: 'guard', gx: 0, gz: 0, comboT: 0, keepT: BREAK.keep }); w.events.push({ type: 'guard', id: f.id }); return turned(w, o, f, f.yaw + PI, { x: f.x, y: f.y + 1, z: f.z }); } if (now && f.st === 'free') { inp.guard = 1; f.freshT = BLOCK.fresh; f.keepT = BREAK.keep; f.comboT = 0; }
 }
 /* One fighter's slot, flames and ice. A tap of any button cracks the ice a little sooner. */
 function orbTick(w, f, inp) {
@@ -991,8 +1003,9 @@ export function step(w, inputs = {}) {
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
       continue;
     }
-    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'shockT', 'shockCd', 'signT', 'bendT', 'chaseT']) if (f[k] > 0) f[k] -= DT;
+    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'shockT', 'shockCd', 'signT', 'bendT', 'chaseT', 'comboT', 'freshT', 'keepT']) if (f[k] > 0) f[k] -= DT;
     if (w.orbs) orbTick(w, f, inp);
+    if (w.moves) breaking(w, f, inp);
     if (f.guardWait <= 0 && f.st !== 'guard') f.guard = min(R.guardMax, f.guard + R.guardRefill * DT);
     if (f.store > 0 && f.st !== 'guard' && (f.storeT -= DT) <= 0) f.store = max(0, f.store - BLOCK.fade * DT); // it fades if you leave it
     if (f.bufT <= 0) f.buf = '';
@@ -1023,7 +1036,7 @@ export function step(w, inputs = {}) {
     if (f.st === 'zip') { zipping(w, f, inp); continue; }
     if (f.st === 'free') {
       if (!act(w, f, inp) && inp.guard) {
-        if (f.grounded) { if (w.moves) { if (w.t > f.parryCd && (!f.bot || f.ai.cue)) f.parry = w.t + BLOCK.early; f.parryCd = w.t + BLOCK.again; } f.st = 'guard'; f.t = 0; f.gx = inp.mx; f.gz = inp.mz; w.events.push({ type: 'guard', id: f.id }); }
+        if (f.grounded) { if (w.moves) { if (w.t > f.parryCd && (f.bot ? f.ai.cue : f.freshT > 0)) f.parry = w.t + BLOCK.early; f.parryCd = w.t + BLOCK.again; } f.st = 'guard'; f.t = 0; f.gx = inp.mx; f.gz = inp.mz; w.events.push({ type: 'guard', id: f.id }); }
         else if (ml > .3) dodge(w, f, inp.mx, inp.mz);
       }
     } else if (f.st === 'charge') {

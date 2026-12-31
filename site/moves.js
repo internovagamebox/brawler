@@ -5,14 +5,14 @@ const INFO = {
   rush: ['Running attack', 'Run, then tap Attack', 'Closes the gap and starts your combo. Miss, and you are open.'],
   trip: ['Low sweep', 'Hold back from a rival, tap Attack', 'Goes under a block and puts them on their back. A jump beats it.'],
   spike: ['Downward smash', 'Jump, then hold back and press Attack', 'Drives them straight down. Past the edge, there is no floor.'],
-  counter: ['Counter', 'Block just before a hit lands, then tap Attack', 'No damage, they stagger, and you hit back.'],
+  counter: ['Counter', 'Block just before a hit lands, then tap Attack', 'No damage, they stagger, and you hit back. It also breaks a combo: press Block right after the third hit, not before.'],
   burst: ['Breakout', 'Block hits until you glow, then tap Attack', 'Sweeps everyone round you, then rises through them.'],
   grab: ['Grab and throw', 'Hold Block, then tap Attack', 'Takes hold of somebody who only blocks, leaps straight up and throws them into the ground. The stick picks which way they bounce. Held yourself? Tap fast to get loose.'],
   chase: ['Air chase', 'Land all five hits, then tap Jump as it flashes', 'Fly up after them, tap Attack for up to three hits, and slam them down. Chased yourself? Tap fast to get loose.'],
   sign: ['Signature move', 'Tap the coloured button', ''],
   bend: ['Bend your flight', 'Hold the stick to one side as you are thrown', 'Your path curves that way. Steer away from the nearest edge to live longer.'],
 }, IDS = Object.keys(INFO), WEAPONS = { none: 'Hands', sword: 'Sword', hammer: 'Hammer' };
-const BASE = { x: 0, y: 0, vx: 0, vy: 0, vz: 0, st: 'free', set: '', t: 0, stun: 0, grounded: true, inv: 0, gauge: 0, buf: '', bufT: 0, move: null, spin: 0, juggle: -1, idx: 0, chain: 0, chainT: 0, flyT: 0, air: 0, airDone: 0, glide: 0, glideT: 0, back: 0, ct: 0, full: 0, held: 0, jumps: 1, leap: 1, airDodge: 1, guard: 100, noAtk: 0, tripT: 0, lag: 0, hurtT: 0, lives: 3, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null, signT: 0, grab: -1, taps: 0, noGrab: 0, chase: -1, chaseT: 0, bendT: 0, bent: 0, juggleT: 0, swapT: 0, wings: 0 };
+const BASE = { comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, x: 0, y: 0, vx: 0, vy: 0, vz: 0, st: 'free', set: '', t: 0, stun: 0, grounded: true, inv: 0, gauge: 0, buf: '', bufT: 0, move: null, spin: 0, juggle: -1, idx: 0, chain: 0, chainT: 0, flyT: 0, air: 0, airDone: 0, glide: 0, glideT: 0, back: 0, ct: 0, full: 0, held: 0, jumps: 1, leap: 1, airDodge: 1, guard: 100, noAtk: 0, tripT: 0, lag: 0, hurtT: 0, lives: 3, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null, signT: 0, grab: -1, taps: 0, noGrab: 0, chase: -1, chaseT: 0, bendT: 0, bent: 0, juggleT: 0, swapT: 0, wings: 0 };
 /* Puts both fighters on their marks for a move. Distances run along one line, from inside the arena towards the edge. */
 function marks(w, M, id, weapon, watch) {
   const [a, b, ...more] = w.f, over = id === 'spike' && watch, q = over ? OUT : 0, at = d => ({ x: sin(q) * d, z: cos(q) * d }), [p, r] = id === 'rush' ? [-5, watch ? 1.2 : 3.2] : id === 'trip' || id === 'counter' ? [-.75, .75] : id === 'burst' ? [0, 1.45] : id === 'grab' || id === 'chase' ? [-.7, .75] : id === 'sign' ? w.f[0].sign === 'slam' ? [-.9, 1] : [-2.6, 1.4] : id === 'bend' ? [-1, 1.4] : watch ? [6.4, EDGE + 1.7] : [-.9, .9];
@@ -46,7 +46,7 @@ export class Moves {
     if (this.id === 'trip') { tap(0); tap(12); if (n >= 40 && n < 58) go(-1); tap(42); if (n > 150) this.reset(w, this.M); }
     if (this.id === 'spike') { if (n < 14) go(1); if (n === 8) o.jump = 1; if (n >= 17 && n < 34) go(-1); tap(18); if (n > 38) go(-1); if (n > 38 && !a.grounded && a.vy < -3 && (a.jumps || a.leap) && n % 9 === 0) o.jump = 1; if (n > 135) this.reset(w, this.M); }
     if (this.id === 'counter') { if (n >= 27) o.guard = 1; if (n > 62) o.guard = 0; tap(46); if (n > 125) this.reset(w, this.M); }
-    if (this.id === 'burst') { if (n === 0) a.store = 90; a.guard = 100; if (!this.at) o.guard = 1; if (a.store >= 100 && !this.at) this.at = n + 26; if (this.at === n) { o.light = 1; o.guard = 1; } if (this.at && n < this.at) o.guard = 1; if (n > (this.at || 240) + 110) this.reset(w, this.M); }
+    if (this.id === 'burst') { if (n === 0) a.store = 90; a.guard = 100; if (!this.at) o.guard = 1; if (a.store >= 100 && !this.at) this.at = n + 26; if (this.at && this.at === n) { o.light = 1; o.guard = 1; } if (this.at && n < this.at) o.guard = 1; if (n > (this.at || 240) + 110) this.reset(w, this.M); }
     if (this.id === 'grab') { if (n < 34) o.guard = 1; tap(24); if (n === 24) o.guard = 1; if (n > 34) { o.mx = sin(this.dir - 1.2); o.mz = cos(this.dir - 1.2); } if (n > 150) this.reset(w, this.M); }
     if (this.id === 'chase') { if (n === 0) this.fin = 0; if (a.chaseT > 0 && !this.fin) this.fin = n; if (!this.fin && n % 6 === 0 || a.st === 'chase' && n % 6 === 0) o.light = 1; if (this.fin && n === this.fin + 14) o.jump = 1; if (n > 210) this.reset(w, this.M); }
     if (this.id === 'sign') { if (n === 4) o.sign = 1; if (n > 130) this.reset(w, this.M); }
