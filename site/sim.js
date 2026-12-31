@@ -37,7 +37,7 @@ const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches st
 export const ORB = {
   first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 10, range: 13, homing: 1.1,
   odds: { fire: .20, ice: .20, bolt: .20, shield: .15, fists: .11, limit: .08, fly: .063, swords: .07 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
-  more: .2, guard: 6, power: { ...go(6.5, .055, .5), dmg: 7, wide: 1.25, ice: 4 }, /* every shot is bigger than the one before, and the last is a power shot: fire and lightning launch like a finisher, ice freezes solid once more [owner, Dec 31, 2026]. more: extra damage each shot. guard: what blocking a small one costs. */
+  more: .2, guard: 9, power: { ...go(6.5, .055, .5), dmg: 7, wide: 1.25, ice: 4 }, /* every shot is bigger than the one before, and the last is a power shot: fire and lightning launch like a finisher, ice freezes solid once more [owner, Dec 31, 2026]. more: extra damage each shot. guard: what blocking a small one costs; ten in a row are more than a guard can take. */
   fire: { speed: 19, dmg: 1, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 1, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 1, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
   fists: 10, // seconds the golden fists last
 };
@@ -46,7 +46,8 @@ export const BOSSORB = { first: [3, 6], gap: [5, 10], warn: 1.2, grace: 3.5, cle
 export const ELEMENTS = ['fire', 'ice', 'bolt'];
 /* Spirits [plan agreed by the owner, Dec 31, 2026]: a rare orb gives you one; it waits until you tap the signature button. Never with the golden fists or the wings, and at most two out in one arena.
    swords: eight blades circle you. Every blow you land, with any weapon and in the air, sends one after it, and a finisher sends three. Blocks, dodges and distance beat them. fly: seconds to the rival. back: until that blade can go again. [TEST] */
-export const SPIRIT = { most: 2, swords: { time: 12, n: 8, fly: .20, gap: .07, back: .75, dmg: 1.4, fin: 3 } };
+/* swords, chip: what a sword costs a guard that stops it. One follows every blocked blow, so a block wears down sooner [owner, Dec 31, 2026]. */
+export const SPIRIT = { most: 2, swords: { time: 12, n: 8, fly: .20, gap: .07, back: .75, dmg: 1.4, fin: 3, chip: 6 } };
 const CALLING = hit('call', .34, .02, .02, .12, 0, -9, 0, { lunge: 0, firm: 1 });
 export const canCall = (w, f) => !!f.spirit && !(f.fistT > 0 || f.soarT > 0 || f.bladeT > 0) && w.f.reduce((n, e) => n + (e.bladeT > 0), 0) < SPIRIT.most;
 export const COMBOS = {
@@ -89,6 +90,8 @@ export const PULL = { back: 2.1, trip: 2.9, spike: 3.2, far: 2.5, again: 1.6 }; 
 /* Two answers from behind a block [owner, Dec 27, 2026: in the game].
    COUNTER: press Block just before a hit lands. No damage, that one attacker staggers, and a tap of Attack strikes back. Pressing again too soon gives only a plain block. Sweeps, full charges and Limit Breaks beat it.
    BREAKOUT: hits you block fill a store, about three full combos' worth [owner, Dec 27, 2026: three times slower]. Dropping Block to recover does not lose it at once. Full, a tap of Attack while blocking (or just after) sweeps all round and rises through whoever it caught. Lost when the block breaks. */
+/* A prize from an orb wears a block down instead of being stopped by it [owner, Dec 31, 2026]: Golden Fists, Power Surge and every attack on wings cost the guard twice as much, and more of the damage gets through. All ten shots of an element break it. A timed block still turns them. Limit Breaks, throws and full charges always beat a block. */
+export const PRESS = { cost: 2, dmg: .35 };
 export const BLOCK = { early: .2, again: .5, stagger: .8, fresh: .1, answer: .75, late: .35, near: 4, keep: 10, fade: 10, inv: .30, fill: { light: 6, fin: 11, heavy: 11, spike: 11, sign: 11 }, beats: ['trip', 'max', 'burst'] };
 const answer = (anim, s, dmg, reach, o) => hit(anim, s, .10, .02, .24, dmg, reach, 130, { ...go(7.5, .065, .5), step: 13, near: 1.3, lunge: 7, hy: 1.3, ...o });
 export const RIPOSTE = { none: answer('charge', .12, 9, 2.0), sword: answer('wide', .13, 11, 2.7), hammer: answer('launch', .18, 13, 3.0), pike: answer('pBack', .14, 10.5, 2.8), gun: answer('gunbash', .12, 9, 2.1) };
@@ -896,10 +899,10 @@ function strike(w, f, m, inp) {
         if (turned(w, f, e, to, at)) break; continue;
       }
       if (w.moves && BLOCK.fill[f.kind]) { const was = e.store; e.store = min(100, e.store + BLOCK.fill[f.kind]); e.storeT = BLOCK.keep; if (was < 100 && e.store >= 100) w.events.push({ type: 'primed', id: e.id }); }
-      const cost = R.blockCost[f.kind] * (f.weapon === 'hammer' ? 1.5 : 1); e.guard -= cost; e.guardWait = R.guardWait; damage(w, f, e, pow * R.blockDmg); gain(w, e, R.gaugeBlock);
+      const hard = golden(f) || f.surgeT > 0 || soaring(f) ? 1 : 0, cost = R.blockCost[f.kind] * (f.weapon === 'hammer' ? 1.5 : 1) * (hard ? PRESS.cost : 1); e.guard -= cost; e.guardWait = R.guardWait; damage(w, f, e, pow * (hard ? PRESS.dmg : R.blockDmg)); gain(w, e, R.gaugeBlock);
       e.vx = sin(to) * 3; e.vz = cos(to) * 3; if (f.kind !== 'light') f.lag = R.blockedLag;
       if (e.guard <= 0) { e.store = 0; interrupt(e, R.breakStun); e.guard = R.guardMax / 2; e.by = f.id; e.byT = 8; w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); }
-      else w.events.push({ type: 'block', id: e.id, by: f.id, ...at }); continue;
+      else { w.events.push({ type: 'block', id: e.id, by: f.id, hard, ...at }); if (f.bladeT > 0) sendBlades(w, f, e, 1); } continue;
     }
     if (e.shieldT > 0) { // plasma shield soaks it up
       e.shield -= pow * T.dmg * (f.surgeT > 0 ? R.surgeDmg : 1); if (e.shield <= 0) { e.shieldT = 0; w.events.push({ type: 'shieldBreak', id: e.id, by: f.id, ...at }); } else w.events.push({ type: 'soak', id: e.id, by: f.id, ...at }); continue;
@@ -1001,7 +1004,7 @@ function flyBlades(w) {
 /* It only adds to the harm: it never holds anybody, so a combo is no easier to land and no harder to break. */
 function cut(w, f, e) {
   const at = { x: e.x, y: e.y + 1.1, z: e.z }, dir = atan2(e.x - f.x, e.z - f.z), hurts = SPIRIT.swords.dmg; if (e.st === 'dead' || e.st === 'dodge' || e.inv > 0 && !(e.hurtBy === f.id && e.hurtT > 0)) return;
-  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { w.events.push({ type: 'block', id: e.id, by: f.id, ...at }); return; } if (e.shieldT > 0) { e.shield -= hurts * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
+  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= SPIRIT.swords.chip; e.guardWait = RULES.guardWait; damage(w, f, e, hurts * PRESS.dmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, hard: 1, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); e.by = f.id; e.byT = 8; w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; } if (e.shieldT > 0) { e.shield -= hurts * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
   const dmg = damage(w, f, e, hurts); e.by = f.id; e.byT = 8; w.events.push({ type: 'cut', id: e.id, by: f.id, dmg, dir, ...at });
 }
 function flyShots(w) {
@@ -1016,7 +1019,7 @@ function flyShots(w) {
 function struck(w, f, e, s) {
   const K = ORB[s.kind], hurts = s.big ? s.kind === 'ice' ? ORB.power.ice : ORB.power.dmg : K.dmg + (s.n || 0) * ORB.more, at = { x: e.x, y: e.y + 1, z: e.z }, dir = s.yaw, tell = o => w.events.push({ type: 'elem', id: e.id, by: f.id, kind: s.kind, n: s.n || 0, big: s.big || 0, dir, ...at, ...o });
   if (e.st === 'limit') return tell({ dmg: damage(w, f, e, hurts * .5) });
-  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= s.big ? RULES.blockCost.fin : ORB.guard; e.guardWait = RULES.guardWait; damage(w, f, e, hurts * RULES.blockDmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; }
+  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= s.big ? RULES.blockCost.fin : ORB.guard; e.guardWait = RULES.guardWait; damage(w, f, e, hurts * PRESS.dmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, hard: 1, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; }
   if (e.shieldT > 0) { e.shield -= hurts * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
   const soar = soaring(e), dealt = damage(w, f, e, hurts); e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; const cold = e.iceT, held = e.st === 'stun' ? max(cold, e.shockT) : 0; interrupt(e, max(K.stun, held)); e.iceT = cold; const push = held ? 0 : e.grounded ? 1.6 : 1; /* frozen stays frozen under the next shots, and ten in a row push nobody off */ e.vx = sin(dir) * push; e.vz = cos(dir) * push; e.driven = 1; let took = 0; const hop = [];
   if (s.kind === 'fire') { e.burnT = K.burn; e.burnBy = f.id; took = 1; }
