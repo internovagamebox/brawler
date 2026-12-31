@@ -4,7 +4,7 @@ import * as S from './sim.js';
 import { SEND, TICK, Table, Out, In, PUBLIC, OWN, unpack, pass, put, learn, drift, press, packInput } from './wire.js';
 const { round, min, max, abs, hypot, floor } = Math, AT = Object.fromEntries(PUBLIC.map(([k], i) => [k, i]));
 /* What your phone shows and sounds by itself the moment you do it, so the server's copy is not played a second time. */
-const MINE = new Set(['windup', 'limit', 'leap', 'save', 'jump', 'opener', 'tuck', 'dodge', 'glide', 'charge', 'charged', 'guard', 'swing', 'land', 'down', 'climb', 'pad', 'crack', 'glow', 'vanish', 'appear', 'bend', 'toss', 'chase']);
+const MINE = new Set(['windup', 'limit', 'leap', 'save', 'jump', 'opener', 'tuck', 'dodge', 'glide', 'charge', 'charged', 'guard', 'swing', 'land', 'down', 'climb', 'pad', 'crack', 'glow', 'vanish', 'appear', 'bend', 'toss', 'chase', 'flap', 'impale']);
 export const LINE = { away: 20, slow: 180, ahead: 90 }; // seconds to find the way back; when the line counts as slow, in ms; steps the phone may run ahead of the server
 
 export class Net {
