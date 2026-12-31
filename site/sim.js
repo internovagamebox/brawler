@@ -31,7 +31,7 @@ const go = (kb, gr, lift) => ({ kb: kb * 1.06, gr: gr * 1.06, lift, fin: 1 }), G
 // step: hands, swords and hammers drive forward this fast (m/s) as they strike and push the rival along, so every hit gains ground. near: how close they come. hy: how high the hit lands.
 // The stun gun has no step: it keeps its distance and works with laser bolts [owner].
 const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches stop at arm's length, so the arm is seen at full stretch
-  CUT = { step: 10, near: 1.25 }, SMASH = { step: 9, near: 1.35, lunge: 4 };
+  CUT = { step: 10, near: 1.25 }, SMASH = { step: 9, near: 1.35, lunge: 4 }, LINE = { step: 10, near: 2.15 };
 /* Mystery orbs [trial, owner Dec 29, 2026]: touch one, a slot spins, and the prize starts by itself. Off unless the world is made with `orbs`.
    again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo if about seven of the ten shots land [owner, Dec 31, 2026: "about 10", from three]. */
 export const ORB = {
@@ -45,6 +45,8 @@ export const COMBOS = {
   none: [hit('jab', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('cross', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('kick', .083, .06, .04 + G, .16, 4, 1.8, 110, HIGH), hit('sweep', .10, .07, .04, .18, 4, 1.8, 200, { step: 9, hy: .4 }), hit('upper', .20, .08, .02, .26, 6, 1.7, 120, { ...go(7.5, .06, .5), step: 8, hy: 1.7 })],
   sword: [hit('slashR', .10, .07, .06, .16, 4, 2.4, 120, CUT), hit('slashL', .10, .07, .06, .16, 4, 2.4, 120, CUT), hit('rise', .10, .07, .06 + G, .18, 5, 2.4, 110, CUT), hit('spinW', .10, .08, .05, .20, 5, 2.4, 300, CUT), hit('launch', .26, .08, .02, .30, 8, 2.4, 140, { ...go(8, .07, .55), ...CUT })],
   hammer: [hit('slashR', .20, .08, .08, .24, 5, 2.8, 130, SMASH), hit('slashL', .20, .08, .08, .24, 6, 2.8, 130, SMASH), hit('pound', .22, .08, .07 + G, .26, 6, 2.8, 110, SMASH), hit('spinW', .18, .08, .07, .28, 7, 2.8, 300, SMASH), hit('launch', .42, .10, .02, .42, 10, 2.8, 140, { ...go(9, .06, .8), ...SMASH })],
+  /* The spear [owner, Dec 31, 2026: held in both hands, with some one-handed jabs and swings, and a throw to end the Limit Break]. Called `pike` in the code, because `spear` is Nefra's own. The longest reach of the found weapons and the narrowest line: step off it and get inside. tests/pike.mjs holds it beside the sword. */
+  pike: [hit('pJab', .09, .07, .05, .15, 4.2, 3.0, 66, LINE), hit('pThrust', .10, .07, .05, .17, 4.7, 3.0, 66, LINE), hit('pBack', .10, .07, .05 + G, .18, 5.2, 2.8, 150, LINE), hit('pTwirl', .10, .08, .05, .20, 5.2, 2.7, 300, { ...LINE, hy: .5 }), hit('pHeave', .26, .09, .02, .32, 8.4, 2.8, 100, { ...go(8.1, .070, .72), ...LINE, hy: 1.6 })],
   gun: [hit('jab', .11, .07, .07, .18, 3, 2.0, 110), hit('gunbash', .11, .07, .07, .18, 3, 2.0, 120), hit('bolt', .14, .13, .02 + G, .22, 4, 6, 0, { bolt: 1, lunge: 1 }), hit('bolt', .14, .13, .02, .24, 5, 6, 0, { bolt: 1, lunge: 1 }), hit('blast', .35, .13, .02, .26, 7, 6, 0, { ...go(6.5, .055, .5), bolt: 2, zap: .9, lunge: 0 })],
   air: [hit('airkick', .07, .06, .05, .12, 3, 1.8, 130), hit('kick', .07, .06, .05, .12, 3, 1.8, 130), hit('spinkick', .07, .06, .05 + .08, .12, 3, 1.8, 200), hit('flip', .09, .06, .04, .14, 4, 1.8, 160), hit('smash', .14, .08, .02, .24, 5, 1.9, 130, { ...go(8.5, .07, .2), air: 1 })],
 };
@@ -52,6 +54,7 @@ export const HEAVY = {
   none: hit('charge', .34, .08, .02, .28, 11, 1.9, 100, { ...go(8, .07, .55), lunge: 7, step: 12 }),
   sword: hit('wide', .36, .10, .02, .30, 15, 2.7, 160, { ...go(8.5, .095, .6), ...CUT, step: 12 }),
   hammer: hit('over', .58, .12, .02, .42, 24, 3.0, 120, { ...go(10, .115, .6), ...SMASH, step: 11 }),
+  pike: hit('pDrive', .36, .10, .02, .33, 16, 3.5, 52, { ...go(8.4, .09, .4), ...LINE, lunge: 9, step: 13 }),
   gun: hit('blast', .45, .13, .02, .26, 12, 6, 0, { ...go(7.5, .06, .5), bolt: 2, lunge: 0 }),
 };
 /* The full charge: one for hands and feet (each hero shows it their own way, all equal) and one for each weapon.
@@ -61,16 +64,17 @@ export const UNLEASH = {
   none: max_('unleash', .24, .12, .02, .42, 18, 2.3, 130, 5.4, .085, { lunge: 11 }),
   sword: max_('crescent', .22, .16, .02, .44, 23, 2.9, 360, 5.0, .120, { lunge: 3, far: [4.6, 60] }),
   hammer: max_('golf', .46, .14, .02, .52, 32, 3.2, 360, 4.2, .150, { lunge: 4 }),
+  pike: max_('pPlant', .32, .16, .02, .48, 24, 3.2, 360, 4.8, .122, { lunge: 3 }),
   gun: max_('beam', .20, .26, .02, .44, 19, 8, 0, 4.8, .078, { bolt: 3, lunge: -3.5 }),
 };
 /* Three first hits chosen by what you are doing [owner, Dec 27, 2026: in the game]. moves: false makes a world without them. No new button, and each stands where a tap used to swing at nobody or start the same combo.
    RUSH: tap at full speed with nobody in arm's reach. A lunge that opens the combo; a miss leaves you open. Not with the stun gun, which keeps its distance.
    TRIP: pull the stick away from a rival close by and tap. A low sweep under a block. Jumping, dodging or any quicker hit beats it.
    SPIKE: the same in the air. Sends the rival straight down. */
-const CAST = Object.fromEntries(Object.entries({ none: 'cross', sword: 'slashR', hammer: 'slashR', gun: 'bolt' }).map(([k, n]) => [k, hit(n, .08, .04, .02, .08, 0, 0, 0, { cast: 1, lunge: 0 })])); // a quick burst, about one in a quarter of a second; the flinch in ORB is shorter than that gap, so the next shot can always be blocked [owner, Dec 31, 2026]
+const CAST = Object.fromEntries(Object.entries({ none: 'cross', sword: 'slashR', hammer: 'slashR', pike: 'pJab', gun: 'bolt' }).map(([k, n]) => [k, hit(n, .08, .04, .02, .08, 0, 0, 0, { cast: 1, lunge: 0 })])); // a quick burst, about one in a quarter of a second; the flinch in ORB is shorter than that gap, so the next shot can always be blocked [owner, Dec 31, 2026]
 const POWER_CAST = Object.fromEntries(Object.entries(CAST).map(([k, m]) => [k, { ...m, s: .24, a: .06, r: .16 }])), powerNext = f => f.shots === 1; // a beat longer, so it can be seen coming
 const rush = (anim, s, dmg, reach) => hit(anim, s, .18, .05, .40, dmg, reach, 110, { step: 15, near: 1.3, lunge: 10, hy: 1.3, rush: 1 });
-export const RUSH = { none: rush('flykick', .16, 6, 1.8), sword: rush('thrust', .16, 7, 2.3), hammer: rush('ram', .22, 9, 2.3) };
+export const RUSH = { none: rush('flykick', .16, 6, 1.8), sword: rush('thrust', .16, 7, 2.3), hammer: rush('ram', .22, 9, 2.3), pike: rush('pDash', .17, 7, 2.7) };
 export const TRIP = hit('trip', .24, .10, .02, .34, 5, 2.1, 220, { step: 9, near: 1.2, lunge: 3, hy: .4, trip: 1 });
 export const SPIKE = hit('axe', .26, .12, .02, .32, 9, 2.1, 150, { ...go(6, .09, 0), air: 1, lunge: 6, spike: 1 });
 export const PULL = { back: 2.1, trip: 2.9, spike: 3.2, far: 2.5, again: 1.6 }; // how far round the stick must point (radians), how near the rival must be, and how long before the same rival can be tripped again
@@ -79,7 +83,7 @@ export const PULL = { back: 2.1, trip: 2.9, spike: 3.2, far: 2.5, again: 1.6 }; 
    BREAKOUT: hits you block fill a store, about three full combos' worth [owner, Dec 27, 2026: three times slower]. Dropping Block to recover does not lose it at once. Full, a tap of Attack while blocking (or just after) sweeps all round and rises through whoever it caught. Lost when the block breaks. */
 export const BLOCK = { early: .2, again: .5, stagger: .8, fresh: .1, answer: .75, late: .35, near: 4, keep: 10, fade: 10, inv: .30, fill: { light: 6, fin: 11, heavy: 11, spike: 11, sign: 11 }, beats: ['trip', 'max', 'burst'] };
 const answer = (anim, s, dmg, reach, o) => hit(anim, s, .10, .02, .24, dmg, reach, 130, { ...go(7.5, .065, .5), step: 13, near: 1.3, lunge: 7, hy: 1.3, ...o });
-export const RIPOSTE = { none: answer('charge', .12, 9, 2.0), sword: answer('wide', .13, 11, 2.7), hammer: answer('launch', .18, 13, 3.0), gun: answer('gunbash', .12, 9, 2.1) };
+export const RIPOSTE = { none: answer('charge', .12, 9, 2.0), sword: answer('wide', .13, 11, 2.7), hammer: answer('launch', .18, 13, 3.0), pike: answer('pBack', .14, 10.5, 2.8), gun: answer('gunbash', .12, 9, 2.1) };
 export const BREAKOUT = [hit('trip', .16, .12, 0, 0, 5, 2.4, 360, { lunge: 0, hy: .4, burst: 1 }), hit('skyrise', .06, .20, .02, .50, 11, 2.8, 360, { ...go(7, .07, .85), lunge: 0, hy: 1.4, burst: 2 })];
 /* The grab [owner, Dec 31, 2026]: Attack from behind a block, when there is nothing to counter and no breakout ready. It takes hold of somebody who only blocks. Turn them with the stick, and they are thrown the way you face.
    Beaten by a jump, a dodge, any quicker hit, and by whoever is held tapping fast. taps: how many it takes. again: seconds before the same fighter can be taken hold of. */
@@ -116,6 +120,7 @@ export const TEN = {
   none: { gap: 1.35, stand: 2.7, hits: [['jab', 2, .10, 0], ['cross', 2, .15, 0], ['body', 3, .24, 22, 1], ['kick', 1, .17, -24], ['backkick', 1, .18, 18], ['knee', 3, .25, 0, 1, 7.5], ['jab', 2, .15, -16], ['cross', 2, .13, 16], ['axe', 4, .28, 0, 1, -14]] },
   sword: { gap: 1.55, stand: 2.0, hits: [['slashR', 2, .10, 0], ['slashL', 2, .16, 65], ['spinW', 3, .24, -70, 1], ['rise', 1, .17, 40, 0, 5], ['wide', 1, .16, -110], ['thrust', 3, .24, 0, 1], ['slashR', 2, .15, 110], ['slashL', 2, .14, -60], ['spin2', 4, .30, 0, 1]] },
   hammer: { gap: 1.75, stand: 2.1, hits: [['slashR', 2, .12, 0], ['slashL', 2, .18, 25], ['pound', 3, .27, 0, 1], ['rise', 1, .18, -28, 0, 4], ['over', 1, .20, 18], ['spinW', 3, .22, 0, 1], ['spinW', 2, .15, 0], ['spinW', 2, .14, 0], ['launch', 4, .28, 0, 1, 8]] },
+  pike: { gap: 1.95, stand: 3.9, end: ['pThrow', 1.25], hits: [['pJab', 2, .10, 0], ['pThrust', 2, .16, 0], ['pTwirl', 3, .25, -60, 1], ['pHeave', 1, .19, 30, 0, 5], ['pBack', 1, .16, 100], ['pDash', 3, .26, 180, 1], ['pJab', 2, .15, -40], ['pJab', 2, .12, 40], ['pDrive', 4, .30, 0, 1]] }, // and the last one is thrown, from where a leap back has landed
   gun: { gap: 4.4, stand: 4.4, far: 7.5, hits: [['bolt', 2, .14, 0], ['bolt', 2, .13, 0], ['bolt', 2, .13, 0], ['blast', 4, .30, 16, 1], ['bolt', 1, .20, 0], ['bolt', 1, .12, 0], ['bolt', 2, .12, 0], ['blast', 3, .28, -16, 1], ['blast', 3, .16, -16, 1]] },
 };
 /* The Laser Sword's own moves [owner, Dec 28, 2026: its own combo, Limit Break, downward strike and the rest; stronger than a normal sword but not unfair].
@@ -194,8 +199,8 @@ const lit = f => f.blade === 'laser' && f.weapon === 'sword', kitOf = (f, k, d) 
 const comboOf = (f, set = f.set) => lit(f) ? LASER[set === 'air' ? 'air' : 'combo'] : set !== 'air' && hands(f)?.combo || COMBOS[set];
 export const kitFor = (f, k) => k === 'max' ? kitOf(f, k, UNLEASH[f.weapon]) : kitOf(f, k, HEAVY[f.weapon]); // for the drawing: which move a hold or a full charge would be
 export const tenOf = f => kitOf(f, 'ten', TEN[f.weapon]);
-export const AIR_MULT = { none: 1, sword: 1.3, hammer: 1.7, gun: 1.1 };
-export const WEAPONS = ['sword', 'hammer', 'gun'];
+export const AIR_MULT = { none: 1, sword: 1.3, hammer: 1.7, pike: 1.3, gun: 1.1 };
+export const WEAPONS = ['sword', 'hammer', 'pike', 'gun'];
 
 export const ARENA = { name: "Test island", x: 0, z: 0, y: 0, hole: 0, hx: 0, hz: 0, springs: [], state: "safe",
   r: 9, floor: -14,
@@ -548,7 +553,7 @@ export function nearest(w, f, range) {
   return best;
 }
 /* Swords and hammers send people further [owner, Dec 30, 2026]: up to this much more speed on every hit that launches. Holding combo hits, the pop straight up and Limit Breaks stay as they were, and bosses are paid for in their own way. The Laser Sword counts as a sword. */
-export const HEFT = { sword: 1.2, hammer: 1.25 }, heft = (f, m, dmg) => { const k = max(0, min(1, (dmg - 35) / 40)); return 1 + (f.boss || m.sign ? 0 : (HEFT[f.weapon] || 1) - 1) * (m.max ? k : .5 + k / 2); }; // half at first and all of it once they are hurt; a full charge starts from none. So nobody fresh, standing in the middle, is thrown off the island by one swing
+export const HEFT = { sword: 1.2, hammer: 1.25, pike: 1.15 }, heft = (f, m, dmg) => { const k = max(0, min(1, (dmg - 35) / 40)); return 1 + (f.boss || m.sign ? 0 : (HEFT[f.weapon] || 1) - 1) * (m.max ? k : .5 + k / 2); }; // half at first and all of it once they are hurt; a full charge starts from none. So nobody fresh, standing in the middle, is thrown off the island by one swing
 export const launchSpeed = (m, dmg, T, surge) => (m.kb + m.gr * dmg * T.growth) * T.kb * (T.push || 1) * (surge ? RULES.surgeKb : 1);
 const fill = (f, v) => { const was = f.gauge; f.gauge = min(100, f.gauge + v); return was < 100 && f.gauge >= 100; };
 const gain = (w, f, v) => { if (f.st !== 'limit' && fill(f, v * f.zeal)) w.events.push({ type: 'full', id: f.id }); };
@@ -1139,7 +1144,7 @@ function land(f) { if (f.sky) f.skyCd = SKY.again; f.spin = f.thru = f.sky = 0; 
 
 /* ---------- weapons and power-ups on the island ---------- */
 export function spotOn(w, i, keep = 2) { let x = i.x, z = i.z; const free = (a, b) => !i.core || hypot(a, b) > SPIRE.wall + .9; if (i.core) { const a = w.rng() * 2 * PI; x = sin(a) * 5.5; z = cos(a) * 5.5; } if (i.r < 5) keep = min(keep, 1.2); for (let n = 0; n < 30; n++) { const R = i.hx ? 0 : i.r, a = i.x + (w.rng() * 2 - 1) * (i.hx || R), b = i.z + (w.rng() * 2 - 1) * (i.hz || R); if (margin(i, a, b) >= min(keep, i.hx ? 1.2 : i.hole ? 1.8 : keep) && free(a, b) && !w.pads.some(p => (!w.tall || w.isles[p.from] === i) && hypot(p.x - a, p.z - b) < 1.8) && !(w.slip?.kind === 'vault' && hypot(w.slip.x - a, w.slip.z - b) < 2.8)) { x = a; z = b; break; } } return { x, z, y: gnd(w, x, z, i.y + .5) || 0 }; }
-function addItem(w, type, x, z, wait, kind, y) { const it = { id: w.nextItem++, type, kind: kind || WEAPONS[Math.floor(w.rng() * 3)], wait, x, z, y: gnd(w, x, z, y) || 0 }; w.items.push(it); w.events.push({ type: 'drop', item: it }); }
+function addItem(w, type, x, z, wait, kind, y) { const it = { id: w.nextItem++, type, kind: kind || WEAPONS[Math.floor(w.rng() * WEAPONS.length)], wait, x, z, y: gnd(w, x, z, y) || 0 }; w.items.push(it); w.events.push({ type: 'drop', item: it }); }
 /* A weapon lying loose keeps the hits it has left, and vanishes if nobody takes it. `not` is who may not take it yet. */
 function loose(w, f, p, wait, back) {
   const it = { id: w.nextItem++, type: 'weapon', kind: f.weapon, blade: f.blade || '', uses: f.uses, wait, fly: wait, life: RULES.looseLife, not: f.id, back, x: p.x, z: p.z, y: gnd(w, p.x, p.z, f.y + 1) || 0, from: [f.x, f.y + 1.2, f.z] };

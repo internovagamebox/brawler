@@ -64,7 +64,7 @@ export class FX {
   }
   /* the light streak a weapon, fist or foot leaves behind. It rides with the fighter during the swing, then stays where it was drawn. */
   streak(rig, name, weapon, col, dur, power = 1, col2 = col) {
-    const s = rig.edge && MOVES[name]?.by?.[0] === 'W' ? rig.forearmPath(name) : swingPath(name, weapon); if (!s) return; const rows = s.blade ? s.pts : s.pts.map(([a, b]) => { const d = b.clone().sub(a).multiplyScalar(.6); return [a.clone().sub(d), b.clone().add(d)]; });
+    const s = (rig.edge || rig.long) && MOVES[name]?.by?.[0] === 'W' ? rig.forearmPath(name) : swingPath(name, weapon); if (!s) return; const rows = s.blade ? s.pts : s.pts.map(([a, b]) => { const d = b.clone().sub(a).multiplyScalar(.6); return [a.clone().sub(d), b.clone().add(d)]; });
     this.film(this.sheet(rows, s.blade), col, col2, dur, (s.blade ? .27 : .20) * power, s.blade ? 1 : 0, (o, t) => { if (t > dur) return; o.scale.setScalar(rig.sc); o.position.copy(rig.root.position); o.rotation.y = rig.root.rotation.y; });
     this.live[this.live.length - 1].still = t => t < dur && rig.held; // when a hit freezes the fighter for a moment, the light waits for the blade
   }
