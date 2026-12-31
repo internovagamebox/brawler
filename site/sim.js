@@ -36,7 +36,7 @@ const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches st
    again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo if about seven of the ten shots land [owner, Dec 31, 2026: "about 10", from three]. */
 export const ORB = {
   first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 10, range: 13, homing: 1.1,
-  odds: { fire: .20, ice: .20, bolt: .20, shield: .15, fists: .11, limit: .08, fly: .063, swords: .07 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
+  odds: { fire: .20, ice: .20, bolt: .20, shield: .15, fists: .11, limit: .08, fly: .063, swords: .07, beast: .06 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
   more: .2, guard: 9, power: { ...go(6.5, .055, .5), dmg: 7, wide: 1.25, ice: 4 }, /* every shot is bigger than the one before, and the last is a power shot: fire and lightning launch like a finisher, ice freezes solid once more [owner, Dec 31, 2026]. more: extra damage each shot. guard: what blocking a small one costs; ten in a row are more than a guard can take. */
   fire: { speed: 19, dmg: 1, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 1, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 1, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
   fists: 10, // seconds the golden fists last
@@ -47,9 +47,15 @@ export const ELEMENTS = ['fire', 'ice', 'bolt'];
 /* Spirits [plan agreed by the owner, Dec 31, 2026]: a rare orb gives you one; it waits until you tap the signature button. Never with the golden fists or the wings, and at most two out in one arena.
    swords: eight blades circle you. Every blow you land, with any weapon and in the air, sends one after it, and a finisher sends three. Blocks, dodges and distance beat them. fly: seconds to the rival. back: until that blade can go again. [TEST] */
 /* swords, chip: what a sword costs a guard that stops it. One follows every blocked blow, so a block wears down sooner [owner, Dec 31, 2026]. */
-export const SPIRIT = { most: 2, swords: { time: 12, n: 8, fly: .20, gap: .07, back: .75, dmg: 1.4, fin: 3, chip: 6 } };
+export const SPIRIT = { most: 2, swords: { time: 12, n: 8, fly: .20, gap: .07, back: .75, dmg: 1.4, fin: 3, chip: 6 },
+  /* The horned lion [owner, Dec 31, 2026]. It fights instead of you: a tap is a swipe, holding makes it crouch and letting go sends it off in a pounce, and a rival in the air is pulled down. Your weapon is put away meanwhile. It goes when the time is up or when its owner has been hit `hits` times (owner: "maybe 5"; tested against 3 and 7).
+     run: metres a second. near: how close it stops. far: how far from its owner it will go. watch, warn: left alone this long, it swipes once by itself at a rival this close to its owner, so it guards you while you are caught. each claw: how long, when it lands, what it does. */
+  beast: { time: 10, hits: 5, run: 15, near: 2.05, flank: 1.05, far: 11, away: 9, reach: 2.8, daze: .9, watch: .4, warn: 3.6, side: 1.95, rest: .4, cost: 20,
+    claws: [{ len: .34, at: .13, dmg: 6 }, { len: .34, at: .13, dmg: 6 }, { len: .60, at: .19, dmg: 9, ...go(7.2, .064, .55) }],
+    pounce: { least: .38, most: 1.4, speed: 17, top: 1.5, dmg: 15, cost: 50, ...go(9.6, .083, .5) }, leap: { len: .42, dmg: 10, cost: 25, down: 13 } } };
 const CALLING = hit('call', .34, .02, .02, .12, 0, -9, 0, { lunge: 0, firm: 1 });
-export const canCall = (w, f) => !!f.spirit && !(f.fistT > 0 || f.soarT > 0 || f.bladeT > 0) && w.f.reduce((n, e) => n + (e.bladeT > 0), 0) < SPIRIT.most;
+const outNow = f => f.bladeT > 0 || f.beastT > 0; // a spirit is with them
+export const canCall = (w, f) => !!f.spirit && !(f.fistT > 0 || f.soarT > 0 || outNow(f)) && w.f.reduce((n, e) => n + (outNow(e) ? 1 : 0), 0) < SPIRIT.most;
 export const COMBOS = {
   none: [hit('jab', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('cross', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('kick', .083, .06, .04 + G, .16, 4, 1.8, 110, HIGH), hit('sweep', .10, .07, .04, .18, 4, 1.8, 200, { step: 9, hy: .4 }), hit('upper', .20, .08, .02, .26, 6, 1.7, 120, { ...go(7.5, .06, .5), step: 8, hy: 1.7 })],
   sword: [hit('slashR', .10, .07, .06, .16, 4, 2.4, 120, CUT), hit('slashL', .10, .07, .06, .16, 4, 2.4, 120, CUT), hit('rise', .10, .07, .06 + G, .18, 5, 2.4, 110, CUT), hit('spinW', .10, .08, .05, .20, 5, 2.4, 300, CUT), hit('launch', .26, .08, .02, .30, 8, 2.4, 140, { ...go(8, .07, .55), ...CUT })],
@@ -576,7 +582,7 @@ function place(f, x, y, z) {
     chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, saveT: 0, airDone: 0, inv: 0, stun: 0, noAtk: 0,
     dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, soarT: 0, clipT: 0, rage: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
-    slot: '', slotT: 0, fistT: 0, kept: null, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, spirit: '', bladeT: 0, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0, comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, passBy: -1,
+    slot: '', slotT: 0, fistT: 0, kept: null, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, spirit: '', bladeT: 0, beastT: 0, bhp: 0, bx: 0, by: 0, bz: 0, byaw: 0, bst: '', bu: 0, bon: -1, bq: 0, bstep: 0, bhit: 0, bheld: 0, blen: 0, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0, comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, passBy: -1,
   });
 }
 
@@ -746,7 +752,7 @@ function dodge(w, f, x, z) {
 }
 
 /* ---------- landing hits ---------- */
-function damage(w, f, e, amount) { const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1) * (e.frail || 1) * (f.weak ? WEAK.hits : 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal * (e.weak ? WEAK.pay : 1)); gain(w, e, d * RULES.gaugeTake); if (e.hp && e.dmg >= e.hp && !e.outT) { e.outT = .01; e.outBy = f.id; } return d; }
+function damage(w, f, e, amount) { if (e.beastT > 0 && e !== f && e.st !== 'guard' && e.bhp > 0) { e.bhp--; w.events.push({ type: 'fray', id: e.id, left: e.bhp }); } const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1) * (e.frail || 1) * (f.weak ? WEAK.hits : 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal * (e.weak ? WEAK.pay : 1)); gain(w, e, d * RULES.gaugeTake); if (e.hp && e.dmg >= e.hp && !e.outT) { e.outT = .01; e.outBy = f.id; } return d; }
 /* A World Tour rival has had enough: off their feet, up and away from whoever did it, and out. */
 function beaten(w, e) {
   const f = w.f[e.outBy], own = q => q.victim === e.id && q.st === 'limit' || q.grab === e.id && ['hold', 'toss'].includes(q.st); if (e.outT < .02) { if (w.f.some(own)) return; const a = atan2(e.x - f.x, e.z - f.z); interrupt(e, 2); e.outT = .02; fling(e, a, WEAK.push, WEAK.up); e.back = 0; e.inv = 2; e.by = f.id; e.byT = 8; w.events.push({ type: 'beaten', id: e.id, by: f.id, dir: a, x: e.x, y: e.y + 1, z: e.z }); }
@@ -972,16 +978,17 @@ export function dropOrb(w, x, z, y, wait = 0) { addItem(w, 'orb', x, z, wait, '?
 /* Decided the moment it is touched, so the pictures can land on it. Whoever is behind has a better chance of the jackpot, never a sure one. */
 export function pickPrize(w, f) {
   const O = w.orbs || ORB; if (O.next) return O.next; const foes = w.f.filter(e => e.team !== f.team && e.lives > 0), L = foes.length ? max(...foes.map(e => e.lives)) : f.lives, D = foes.length ? foes.reduce((a, e) => a + e.dmg, 0) / foes.length : f.dmg;
-  const k = f.lives < L || f.lives === L && f.dmg > D + 30 ? O.behind : f.lives > L || f.dmg < D - 30 ? O.ahead : 1, odds = Object.entries(O.odds).map(([n, p]) => [n, n === 'limit' ? f.gauge >= 100 ? 0 : p * k : O.boss && (n === O.last || n === 'fly' && f.boss) ? 0 : n === 'swords' && (f.spirit || f.bladeT > 0) || ['fists', 'fly'].includes(n) && f.bladeT > 0 ? 0 : n === 'fly' && (f.fistT > 0 || f.soarT > 0) || n === 'fists' && f.soarT > 0 ? 0 : p]); let r = w.rng() * odds.reduce((a, [, p]) => a + p, 0);
+  const k = f.lives < L || f.lives === L && f.dmg > D + 30 ? O.behind : f.lives > L || f.dmg < D - 30 ? O.ahead : 1, odds = Object.entries(O.odds).map(([n, p]) => [n, n === 'limit' ? f.gauge >= 100 ? 0 : p * k : O.boss && (n === O.last || n === 'fly' && f.boss) ? 0 : SPIRIT[n] && (f.spirit || outNow(f)) || ['fists', 'fly'].includes(n) && outNow(f) ? 0 : n === 'fly' && (f.fistT > 0 || f.soarT > 0) || n === 'fists' && f.soarT > 0 ? 0 : p]); let r = w.rng() * odds.reduce((a, [, p]) => a + p, 0);
   for (const [n, p] of odds) if ((r -= p) < 0) return n; return 'fire';
 }
 function openOrb(w, f, i) { f.slot = pickPrize(w, f); if (w.orbs?.boss) w.orbs.last = f.slot; f.slotT = ORB.spin; w.events.push({ type: 'orb', id: f.id, item: i, prize: f.slot }); }
+const putAway = f => { if (f.weapon !== 'none') { f.kept = [f.weapon, f.blade, f.uses]; f.weapon = 'none'; f.blade = ''; f.uses = 0; } f.chainT = 0; }, takeBack = f => { if (f.kept) { [f.weapon, f.blade, f.uses] = f.kept; f.kept = null; } f.chainT = 0; };
 function prize(w, f) {
-  const k = f.slot; f.slot = ''; f.slotT = 0; if (ELEMENTS.includes(k)) { f.el = k; f.shots = ORB.shots; f.chain = 0; } else if (k === 'limit') { if (f.st !== 'limit' && fill(f, 100)) w.events.push({ type: 'full', id: f.id }); } else if (k === 'fists') { f.fistT = ORB.fists; f.surgeT = 0; if (f.weapon !== 'none') { f.kept = [f.weapon, f.blade, f.uses]; f.weapon = 'none'; f.blade = ''; f.uses = 0; } f.chainT = 0; } else if (k === 'fly') { f.soarT = SOAR.time; f.clipT = 0; takeOff(w, f); } else if (SPIRIT[k]) f.spirit = k; else power(w, f, k);
+  const k = f.slot; f.slot = ''; f.slotT = 0; if (ELEMENTS.includes(k)) { f.el = k; f.shots = ORB.shots; f.chain = 0; } else if (k === 'limit') { if (f.st !== 'limit' && fill(f, 100)) w.events.push({ type: 'full', id: f.id }); } else if (k === 'fists') { f.fistT = ORB.fists; f.surgeT = 0; putAway(f); } else if (k === 'fly') { f.soarT = SOAR.time; f.clipT = 0; takeOff(w, f); } else if (SPIRIT[k]) f.spirit = k; else power(w, f, k);
   w.events.push({ type: 'prize', id: f.id, kind: k });
 }
 /* The gold goes out, and the weapon that was put away is back in the hand. */
-function fade(w, f) { f.fistT = 0; if (f.kept) { [f.weapon, f.blade, f.uses] = f.kept; f.kept = null; } f.chainT = 0; w.events.push({ type: 'dim', id: f.id }); }
+function fade(w, f) { f.fistT = 0; takeBack(f); w.events.push({ type: 'dim', id: f.id }); }
 /* Attack throws one while any are left. It goes for the rival you are locked on to, bends a little after them, and can be blocked, dodged or side-stepped. */
 function throwIt(w, f, inp) {
   const yaw0 = hypot(inp.mx, inp.mz) > .3 ? atan2(inp.mx, inp.mz) : f.yaw; begin(w, f, (powerNext(f) ? POWER_CAST : CAST)[f.weapon], 'cast', f.grounded ? 'cast' : 'air', 0, inp); f.chain = 0; const ok = e => e && isEnemy(f, e) && near(w, f, e) && horiz(e, f) < ORB.range; let e = w.f[inp.target]; if (!ok(e)) e = nearest(w, f, ORB.range);
@@ -993,7 +1000,72 @@ function letFly(w, f) {
 }
 /* The spirit you kept is called. On the ground you raise a hand for a moment and nobody can stop it; in the air it simply comes. */
 function callUp(w, f, inp) {
-  const k = f.spirit; if (f.grounded && f.st === 'free') { begin(w, f, CALLING, 'call', 'heavy', 0, inp); f.inv = max(f.inv, .5); } f.chain = 0; f.spirit = ''; f.bladeT = SPIRIT[k].time; w.events.push({ type: 'summon', id: f.id, kind: k });
+  const k = f.spirit; if (f.grounded && f.st === 'free') { begin(w, f, CALLING, 'call', 'heavy', 0, inp); f.inv = max(f.inv, .5); } f.chain = 0; f.spirit = ''; if (k === 'beast') comeOut(w, f); else f.bladeT = SPIRIT[k].time; w.events.push({ type: 'summon', id: f.id, kind: k });
+}
+/* ---------- the horned lion ----------
+   Where it is and what it does lie on its owner (bx to blen), so a phone and the server work them out alike. Only the server decides whom it hurts. */
+const beastFloor = (w, f, x, z) => { const g = groundAt(w, x, z, f.by + .5); return g !== null && abs(g - f.by) < .9 ? g : null; }, turnB = (f, a, k) => { f.byaw += wrap(a - f.byaw) * min(1, k * DT); }, beastDo = (f, st) => { f.bst = st; f.bu = 0; f.bhit = 0; };
+const besideMe = (w, f) => { const S_ = SPIRIT.beast.side; for (const [s, b] of [[1, -.3], [-1, -.3], [.7, -.8], [-.7, -.8], [0, -1.4], [0, .1]]) { const x = f.x + cos(f.yaw) * S_ * s + sin(f.yaw) * S_ * b, z = f.z - sin(f.yaw) * S_ * s + cos(f.yaw) * S_ * b, g = groundAt(w, x, z, f.y + .5); if (g !== null && abs(g - f.y) < 1.5) return [x, g, z]; } return null; };
+function comeOut(w, f) { putAway(f); f.beastT = SPIRIT.beast.time; f.bhp = SPIRIT.beast.hits; f.bon = -1; f.bq = f.bstep = f.bheld = 0; arriveB(w, f, 1); }
+function arriveB(w, f, first) { const p = besideMe(w, f); [f.bx, f.by, f.bz] = p || [f.x, first ? f.y : f.by, f.z]; f.byaw = f.yaw; beastDo(f, 'in'); }
+function leaveB(w, f, why) { f.beastT = 0; f.bst = ''; f.bon = -1; takeBack(f); w.events.push({ type: 'unbind', id: f.id, why, x: f.bx, y: f.by, z: f.bz }); }
+/* One step along the floor. It never runs off an edge: it slides along it, or stops. */
+function pad(w, f, dx, dz) { for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]]) { if (!x && !z) continue; const g = beastFloor(w, f, f.bx + x, f.bz + z); if (g !== null) { f.bx += x; f.bz += z; f.by = g; return true; } } return false; }
+const prey = (w, f) => { const e = w.f[f.bon]; return e && isEnemy(f, e) && hypot(e.x - f.x, e.z - f.z) < SPIRIT.beast.far + 2 && abs(e.y - f.by) < 6 ? e : null; };
+function beastTick(w, f, inp) {
+  const B = SPIRIT.beast, own = w.solo >= 0; f.beastT -= DT; if (f.beastT <= 0 || f.bhp <= 0) { if (own) f.beastT = DT; else return leaveB(w, f, f.bhp <= 0 ? 'hurt' : 'time'); }
+  const caught = ['held', 'slung', 'toss', 'hold', 'chase', 'stun', 'limit', 'dead'].includes(f.st) || f.iceT > 0, able = !caught && f.st !== 'guard' && !inp.guard && f.noAtk <= 0; let tap = 0, held = 0, go_ = 0;
+  if (able) { tap = inp.light; held = inp.charge; go_ = inp.heavy; } if (!caught) { if (f.st === 'charge') { f.st = 'free'; f.ct = f.full = 0; } inp.light = inp.heavy = inp.charge = 0; f.held = 0; if (f.buf === 'light' || f.buf === 'heavy') f.buf = ''; }
+  const pick = () => { const ok = e => e && isEnemy(f, e) && near(w, f, e) && horiz(e, f) < B.far, q = w.f[inp.target], e = ok(q) ? q : nearest(w, f, B.far); f.bon = e ? e.id : -1; return e; };
+  f.bu += DT; const t = f.bu, idle = f.bst === 'heel' || f.bst === 'run';
+  if ((held || go_) && (idle || f.bst === 'claw' && f.bhit && f.bstep < 2)) { pick(); beastDo(f, 'crouch'); f.bheld = held ? 1 : 0; f.bq = 0; w.events.push({ type: 'growl', id: f.id }); }
+  else if (tap && ['rest', 'in', 'leap', 'pounce'].includes(f.bst)) f.bq = 4; // too soon: it is remembered, and done next
+  else if ((tap || f.bq === 4) && f.bst === 'heel' && pick()) { f.bq = 1; f.bstep = 0; beastDo(f, 'run'); } else if (tap && (f.bst === 'run' || f.bst === 'claw')) f.bq = min(3, f.bq + 1);
+  if (f.bst === 'heel' && !tap && f.bq) f.bq = 0;
+  if (f.bst === 'heel' && t > B.watch && !held && !go_) { const q = nearest(w, f, B.warn); if (q && !(q.inv > 0) && q.st !== 'stun' && q.st !== 'dodge') { f.bon = q.id; f.bq = 1; f.bstep = 0; beastDo(f, 'run'); } }
+  const e = prey(w, f), dx = e ? e.x - f.bx : 0, dz = e ? e.z - f.bz : 0, d = hypot(dx, dz), to = e ? atan2(dx, dz) : f.byaw, high = e && e.y - f.by > 1.15, line = e ? atan2(e.x - f.x, e.z - f.z) : to;
+  /* it comes at a rival from the side, so its owner never stands in front of it; the blow itself sends them the way its owner is looking at them */
+  const flank = () => { const s = (f.bx - f.x) * cos(line) - (f.bz - f.z) * sin(line) >= 0 ? 1 : -1; for (const k of [s, -s]) { const a = line + PI - k * B.flank, x = e.x + sin(a) * B.near, z = e.z + cos(a) * B.near; if (beastFloor(w, f, x, z) !== null) return [x - f.bx, z - f.bz]; } return [dx, dz]; };
+  if (f.bst === 'in') { if (t > .45) beastDo(f, 'heel'); }
+  else if (f.bst === 'heel') {
+    const away = hypot(f.x - f.bx, f.z - f.bz), p = f.grounded ? besideMe(w, f) : null; if (away > B.away || f.grounded && f.st !== 'stun' && (abs(f.y - f.by) > 1.2 || groundAt(w, f.bx, f.bz, f.by + .5) === null)) { if (f.grounded) arriveB(w, f); return; }
+    if (p) { const x = p[0] - f.bx, z = p[2] - f.bz, l = hypot(x, z), v = min(B.run * .85, l * 7) * DT; if (l > .12) { pad(w, f, x / l * v, z / l * v); } turnB(f, l > .9 ? atan2(x, z) : f.yaw, 10); }
+  }
+  else if (f.bst === 'run') {
+    if (!e || t > 1.3) return beastDo(f, 'heel'); turnB(f, to, 18); if (high && d < 2.9) { f.blen = B.leap.len; return beastDo(f, 'leap'); }
+    const [gx, gz] = high ? [dx, dz] : flank(), g = hypot(gx, gz); if (!high && (g < .3 || d < B.reach - .3 && t > .35)) { f.bstep = 0; return beastDo(f, 'claw'); } const v = min(g, B.run * DT); if (g > .01 && !pad(w, f, gx / g * v, gz / g * v)) { if (d < B.reach && !high) { f.bstep = 0; beastDo(f, 'claw'); } else beastDo(f, 'heel'); }
+  }
+  else if (f.bst === 'claw') {
+    const C = B.claws[f.bstep]; if (!f.bhit) { turnB(f, to, 16); if (e && d > B.near) pad(w, f, dx / d * min(d - B.near, 7 * DT), dz / d * min(d - B.near, 7 * DT)); }
+    if (!f.bhit && t >= C.at) { f.bhit = 1; w.events.push({ type: 'swipe', id: f.id, n: f.bstep, x: f.bx, y: f.by, z: f.bz, yaw: f.byaw }); if (e && d < B.reach && abs(e.y - f.by) < 1.7) maul(w, f, e, C, f.bstep === 2 ? 'fin' : 'claw', line); if (f.bst === 'daze') return; }
+    if (t >= C.len) { if (f.bstep < 2 && f.bq > f.bstep + 1) { f.bstep++; beastDo(f, 'claw'); } else { f.bq = 0; beastDo(f, 'rest'); f.blen = f.bstep === 2 ? .25 : .06; } }
+  }
+  else if (f.bst === 'crouch') {
+    if (e) turnB(f, to, 14); else turnB(f, f.yaw, 10); if (caught && !go_) return beastDo(f, 'heel'); if (!held) f.bheld = 0;
+    if (t >= B.pounce.least && !f.bheld || t > B.pounce.most) { const l = e ? min(d, 9) : 5; f.blen = max(.2, min(.55, l / B.pounce.speed)); beastDo(f, 'pounce'); w.events.push({ type: 'pounce', id: f.id, x: f.bx, y: f.by, z: f.bz, yaw: f.byaw }); }
+  }
+  else if (f.bst === 'pounce') { // straight on from where it was looking, bending only a little: it can be side-stepped
+    if (e) turnB(f, to, 2.2); pad(w, f, sin(f.byaw) * B.pounce.speed * DT, cos(f.byaw) * B.pounce.speed * DT); if (!f.bhit && e && d < 2.0 && abs(e.y - f.by) < 2.4) { f.bhit = 1; maul(w, f, e, B.pounce, 'pounce', f.byaw); if (f.bst === 'daze') return; f.blen = min(f.blen, t + .1); }
+    if (t >= f.blen) { beastDo(f, 'rest'); f.blen = B.rest; }
+  }
+  else if (f.bst === 'leap') { turnB(f, to, 14); if (e && d > .9) pad(w, f, dx / d * min(d - .9, 9 * DT), dz / d * min(d - .9, 9 * DT)); if (!f.bhit && t >= B.leap.len * .5) { f.bhit = 1; if (e && d < 2.3 && e.y - f.by < 4.6) maul(w, f, e, B.leap, 'leap', line); if (f.bst === 'daze') return; } if (t >= B.leap.len) { if (f.bq !== 4) f.bq = 0; beastDo(f, 'rest'); f.blen = .25; } }
+  else if (f.bst === 'rest') { if (t >= f.blen) beastDo(f, 'heel'); }
+  else if (f.bst === 'daze') { if (t >= B.daze) beastDo(f, 'heel'); }
+}
+/* What its claws do. A block is worn down as by any prize; a timed block turns it away and leaves the lion, not its owner, reeling. */
+function maul(w, f, e, K, kind, dir) {
+  if (w.solo >= 0) return; const at = { x: e.x, y: e.y + 1, z: e.z }; if (e.st === 'dead' || e.st === 'dodge' || e.inv > 0 || walled(w, f, e)) return;
+  if (e.st === 'limit') { w.events.push({ type: 'maul', id: e.id, by: f.id, kind, dmg: damage(w, f, e, K.dmg * .5), dir, v: 0, ...at }); return; }
+  if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) {
+    if (w.moves && e.parry > w.t) { e.parry = 0; gain(w, e, RULES.gaugeBlock * 2); f.bq = 0; beastDo(f, 'daze'); w.events.push({ type: 'counter', id: e.id, by: f.id, close: 0, ...at }); return; }
+    e.guard -= K.cost || SPIRIT.beast.cost; e.guardWait = RULES.guardWait; damage(w, f, e, K.dmg * PRESS.dmg); e.vx = sin(dir) * 3; e.vz = cos(dir) * 3; if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, hard: 1, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); e.by = f.id; e.byT = 8; w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return;
+  }
+  if (e.shieldT > 0) { e.shield -= K.dmg * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
+  const aloft = soaring(e), dmg = damage(w, f, e, K.dmg); let v = 0; e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; if (w.melee) { f.duel = e.id; f.duelT = w.t + 2; } gain(w, f, kind === 'claw' ? 3 : 6);
+  if (kind === 'leap') { if (aloft && !e.rage) clip(w, e, f.id); v = K.down; interrupt(e, .55); fling(e, dir, 1, -v); e.driven = 0; }
+  else if (K.kb) { v = launchSpeed(K, e.dmg, w.tune, f.surgeT > 0); interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, v, v * K.lift); e.driven = 0; e.inv = RULES.afterLaunch; if (w.melee) hurl(w, f, e); }
+  else { interrupt(e, .42); e.vx = sin(dir) * 2.2; e.vz = cos(dir) * 2.2; e.driven = 1; }
+  w.events.push({ type: 'maul', id: e.id, by: f.id, kind, dmg, dir, v, ...at });
 }
 function sendBlades(w, f, e, n) {
   const B = SPIRIT.swords; n = min(n, B.n - w.blades.reduce((k, b) => k + (b.by === f.id), 0)); if (n <= 0) return; for (let i = 0; i < n; i++) w.blades.push({ by: f.id, on: e.id, t: B.fly + i * B.gap, back: B.back }); w.events.push({ type: 'blades', id: f.id, on: e.id, n });
@@ -1039,6 +1111,7 @@ function breaking(w, f, inp) {
 /* One fighter's slot, flames and ice. A tap of any button cracks the ice a little sooner. */
 function orbTick(w, f, inp) {
   if (f.bladeT > 0 && (f.bladeT -= DT) <= 0) { if (w.solo >= 0) f.bladeT = DT; else { f.bladeT = 0; w.events.push({ type: 'sheathe', id: f.id }); } }
+  if (f.beastT > 0) beastTick(w, f, inp);
   if (w.solo >= 0) { if (f.slotT > 0) f.slotT -= DT; } else { if (f.slot && (f.slotT -= DT) <= 0) prize(w, f); if (f.fistT > 0 && (f.fistT -= DT) <= 0) fade(w, f); }
   if (f.burnT > 0 && !(w.solo >= 0)) { f.burnT = max(0, f.burnT - DT); f.dmg = min(999, f.dmg + ORB.fire.rate * w.tune.dmg * DT); const k = w.f[f.burnBy]; if (k) k.dealt += ORB.fire.rate * w.tune.dmg * DT; } if (f.iceT <= 0) return;
   if (inp.light || inp.heavy || inp.jump || inp.limit || inp.sign || f.bot && w.rng() < .04) { f.iceT -= ORB.ice.tap; f.stun -= ORB.ice.tap; w.events.push({ type: 'crack', id: f.id }); } f.iceT = max(0, f.iceT - DT); inp.sign = inp.mx = inp.mz = inp.light = inp.heavy = inp.jump = inp.limit = 0;
@@ -1372,13 +1445,13 @@ function pickAll(w, f) {
   let on = null, fresh = null;
   for (const i of w.items) if (i.not === f.id && !(i.back > 0) && (i.back !== undefined || hypot(i.x - f.x, i.z - f.z) > 1.7)) i.not = -1;
   for (const i of w.items) if (i.wait <= 0 && !i.gone && hypot(i.x - f.x, i.z - f.z) < 1.1 && abs(i.y - f.y) < 1.3) {
-    if (i.type === 'weapon') { if (i.not === f.id || f.fistT > 0 || f.st === 'attack' || f.st === 'charge') continue; const uses = i.uses || RULES.uses;
+    if (i.type === 'weapon') { if (i.not === f.id || f.fistT > 0 || f.beastT > 0 || f.st === 'attack' || f.st === 'charge') continue; const uses = i.uses || RULES.uses;
       if (f.weapon !== 'none') {
         if (on || f.st !== 'free' || !f.grounded || hypot(f.vx, f.vz) > 2.5 || i.kind === f.weapon && uses <= f.uses) continue; on = i;
         if (f.swapId !== i.id) { f.swapId = i.id; f.swapT = 0; } if ((f.swapT += DT) < RULES.swap) continue; fresh = loose(w, f, i, .3); on = null;
       }
       f.weapon = i.kind; f.blade = i.blade || ''; f.uses = uses; f.chainT = 0; }
-    else if (i.type === 'orb') { if (theirs(w, f, i) || f.slot || (f.shots > 0 || f.fistT > 0) && w.orbs?.spots) continue; /* throw yours first: the others are for somebody else */ i.gone = 1; openOrb(w, f, i); continue; }
+    else if (i.type === 'orb') { if (theirs(w, f, i) || f.slot || (f.shots > 0 || f.fistT > 0 || f.beastT > 0) && w.orbs?.spots) continue; /* throw yours first: the others are for somebody else */ i.gone = 1; openOrb(w, f, i); continue; }
     else if (i.rise && f.bot || !wants(f, i.kind)) continue; // a prize out of the stone is a person's
     const who = i.type === 'power' ? power(w, f, i.kind) : [f.id];
     i.gone = 1; w.events.push({ type: 'pickup', id: f.id, item: i, swap: fresh ? 1 : 0, who });
@@ -1392,7 +1465,7 @@ export function ko(w, f) {
   const k = f.byT > 0 ? w.f[f.by] : null; if (k) k.kos++;
   f.falls++; if (f.sunk && w.t - f.sunk < 4 && !k) w.sunk = (w.sunk || 0) + 1; if (!w.endless && !f.pal) f.lives--; f.gauge /= 2;
   w.events.push({ type: 'ko', id: f.id, trap: f.trapT > 0 ? 1 : 0, by: k ? k.id : -1, x: f.x, y: f.y, z: f.z });
-  f.outT = 0; Object.assign(f, { st: 'dead', pit: null, t: 0, move: null, vx: 0, vy: 0, vz: 0, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, slot: '', slotT: 0, fistT: 0, soarT: 0, clipT: 0, bladeT: 0, kept: null, el: '', shots: 0, burnT: 0, iceT: 0, shockT: 0 }); /* a spirit you haven't called stays with you */
+  f.outT = 0; Object.assign(f, { st: 'dead', pit: null, t: 0, move: null, vx: 0, vy: 0, vz: 0, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, slot: '', slotT: 0, fistT: 0, soarT: 0, clipT: 0, bladeT: 0, beastT: 0, bst: '', bon: -1, kept: null, el: '', shots: 0, burnT: 0, iceT: 0, shockT: 0 }); /* a spirit you haven't called stays with you */
   const alive = new Set(w.f.filter(x => x.lives > 0 && !x.pal).map(x => x.team));
   if (!alive.has(f.team) && !w.places.includes(f.team)) { w.places.unshift(f.team); if (w.full && alive.size > 1) w.events.push({ type: 'squadOut', team: f.team, left: alive.size }); }
   if (alive.size <= 1 && !w.over) { if (alive.size && !w.places.includes([...alive][0])) w.places.unshift([...alive][0]); w.over = true; w.winner = alive.size ? [...alive][0] : f.team; w.events.push({ type: 'end' }); }
@@ -1549,10 +1622,14 @@ function think(w, f) {
   if (a.up && e.juggle === f.id && f.grounded && d < 3 && f.st === 'free') { o.jump = 1; o.mx = ux; o.mz = uz; return o; }
 
   if (f.spirit && f.gauge < 100 && !queue && f.st === 'free' && f.noAtk <= 0 && d < 5 && canCall(w, f) && rnd() < .04) { o.sign = 1; return o; }
+  if (f.beastT > 0 && f.st === 'free' && f.grounded && d < 9) { // the lion does the work: stay out of reach, and send it in
+const k = d < 3.2 ? 1 : d < 5 ? .5 : 0; o.mx = -ux * k + uz * a.side * .7; o.mz = -uz * k - ux * a.side * .7; if (m < 2.6) { o.mx += inX * 1.5; o.mz += inZ * 1.5; }
+    if (f.bst === 'heel' && !queue && e.inv <= 0 && rnd() < .12) { if (e.st === 'stun' || e.st === 'guard' || rnd() < .35) o.heavy = 1; else o.light = 1; } else if (f.bst === 'claw' && f.bq < 3 && rnd() < .15) o.light = 1; return o;
+  }
   if (f.sign && f.signT <= 0 && f.gauge < 100 && !queue && f.st === 'free' && f.grounded && f.noAtk <= 0 && e.inv <= 0 && e.grounded && abs(e.y - f.y) < 1 && d > SIGNS[f.sign].near && d < SIGNS[f.sign].far && m > (f.sign === 'dash' ? 1.5 : .6) && rnd() < L.sign * (e.st === 'guard' ? 2 : 1)) { o.sign = 1; o.mx = ux; o.mz = uz; a.wait = L.wait[0]; if (f.sign === 'pull') a.wait = 0; return o; }
   if (f.shots > 0 && !queue && f.st === 'free' && f.noAtk <= 0 && e.inv <= 0 && d < 9 && d > .8 && abs(e.y - f.y) < 3 && e.iceT <= 0 && rnd() < .045) { o.light = 1; o.mx = ux * .4; o.mz = uz * .4; return o; }
   // Go for a weapon or power-up when nobody is close.
-  let goal = null; for (const i of w.items) if (!f.weak && i.wait < 1.2 && (i.type === 'orb' && !theirs(w, f, i) && !f.slot && !f.shots && !(f.fistT > 0) || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && !(f.fistT > 0) && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }
+  let goal = null; for (const i of w.items) if (!f.weak && i.wait < 1.2 && (i.type === 'orb' && !theirs(w, f, i) && !f.slot && !f.shots && !(f.fistT > 0) && !(f.beastT > 0) || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && !(f.fistT > 0) && !(f.beastT > 0) && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }
   if (goal && (d > 2.6 || goal.q < 2)) { if (goal.i.type !== 'weapon' || f.weapon === 'none' || goal.q > .6) walk(goal.i.x, goal.i.z); if (goal.i.y > f.y + .5 && goal.q < 3 && f.grounded) o.jump = 1; return o; }
 
   if (queue && f.st === 'free' && f.grounded) { // not my turn: wait in front of them, in plain sight, a step back
