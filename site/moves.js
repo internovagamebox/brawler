@@ -45,7 +45,7 @@ export class Moves {
     if (this.id === 'trip') { tap(0); tap(12); if (n >= 40 && n < 58) go(-1); tap(42); if (n > 150) this.reset(w, this.M); }
     if (this.id === 'spike') { if (n < 14) go(1); if (n === 8) o.jump = 1; if (n >= 17 && n < 34) go(-1); tap(18); if (n > 38) go(-1); if (n > 38 && !a.grounded && a.vy < -3 && (a.jumps || a.leap) && n % 9 === 0) o.jump = 1; if (n > 135) this.reset(w, this.M); }
     if (this.id === 'counter') { if (n >= 27) o.guard = 1; if (n > 62) o.guard = 0; tap(46); if (n > 125) this.reset(w, this.M); }
-    if (this.id === 'burst') { if (n === 0) a.store = 82; a.guard = 100; if (!this.at) o.guard = 1; if (a.store >= 100 && !this.at) this.at = n + 26; if (this.at === n) { o.light = 1; o.guard = 1; } if (this.at && n < this.at) o.guard = 1; if (n > (this.at || 240) + 110) this.reset(w, this.M); }
+    if (this.id === 'burst') { if (n === 0) a.store = 90; a.guard = 100; if (!this.at) o.guard = 1; if (a.store >= 100 && !this.at) this.at = n + 26; if (this.at === n) { o.light = 1; o.guard = 1; } if (this.at && n < this.at) o.guard = 1; if (n > (this.at || 240) + 110) this.reset(w, this.M); }
     if (this.id === 'grab') { if (n < 34) o.guard = 1; tap(24); if (n === 24) o.guard = 1; if (n > 34) { o.mx = sin(this.dir - 1.2); o.mz = cos(this.dir - 1.2); } if (n > 150) this.reset(w, this.M); }
     if (this.id === 'sign') { if (n === 4) o.sign = 1; if (n > 130) this.reset(w, this.M); }
     if (this.id === 'bend') { if (n > 20) { o.mx = sin(this.dir + PI / 2); o.mz = cos(this.dir + PI / 2); } if (a.st === 'free' && n > 60) o.mx = o.mz = 0; if (n <= 34 && a.st === 'free') o.mx = o.mz = 0; if (n > 140) this.reset(w, this.M); }

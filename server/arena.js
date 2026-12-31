@@ -38,7 +38,7 @@ export class Arena {
     const own = T.filter(t => t.flag === q.flag), to = own.find(t => t.real.some(f => mine.get(f.id).key === q.beside)) || own.sort((a, b) => b.real.length - a.real.length)[0] || T.filter(t => !t.real.length).sort((a, b) => hearts(b) - hearts(a))[0]; if (!to) return false;
     const seat = to.free.sort((a, b) => b.lives - a.lives || a.dmg - b.dmg)[0].id, was = this.crew.map(c => JSON.stringify(c)); for (const c of this.crew) if (c.team === to.t) c.flag = q.flag;
     const { hero } = this.crew[seat]; this.crew[seat] = { team: to.t, flag: q.flag, bot: null, hero: q.look || hero, ...(q.fit ? { fit: q.fit } : {}), ...(q.cape ? { cape: 1 } : {}), ...(q.prize ? { prize: q.prize } : {}), ...(q.name ? { name: q.name } : {}) };
-    w.f[seat].sign = S.signOf(this.crew[seat].hero);
+    w.f[seat].sign = S.signOf(this.crew[seat].hero); w.f[seat].style = S.styleOf(this.crew[seat].hero);
     const flags = []; for (const c of this.crew) flags[c.team] = c.flag; const tags = tagsOf(flags); for (const c of this.crew) if (tags[c.team]) c.tag = tags[c.team]; else delete c.tag;
     Object.assign(this.book(q, q.flag, id), { seat, late: true, own: new Int32Array(OWN.length), last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
     const s = JSON.stringify({ t: 'swap', crew: this.crew.map((c, i) => [i, c]).filter(([i, c]) => JSON.stringify(c) !== was[i]) }); for (const p of this.here) this.send(p.conn, s); return true;

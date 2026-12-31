@@ -172,7 +172,21 @@ export const BOSS = {
     rush: rush('yFleche', .12, 5.8, 2.6), riposte: answer('yLunge', .10, 11, 3.0), dive: { ...DIVE, dmg: 11 },
     ten: { gap: 1.7, stand: 2.0, end: ['yStar', 3.6], hits: [['yThrust', 2, .09, 0], ['yPair', 2, .12, 0], ['yLunge', 3, .24, 0, 1], ['yCut', 1, .14, 60], ['yDouble', 1, .15, 140], ['yFleche', 3, .26, 180, 1], ['yPair', 2, .13, -40], ['yCut', 2, .14, 20], ['yFinale', 4, .28, 0, 1, 8]] } },
 };
-const hands = f => f.boss && f.weapon === 'none' ? BOSS[f.boss] : null;
+/* Everyone's own five hits with bare hands [owner, Dec 31, 2026], in every kind of fight. Tarn's are the ones everybody had. Different in feel, equal in strength: each is tuned until it wins about half its duels.
+   The bosses use the combo they have in the World Tour with numbers of its own here; their toughness, speed and Limit Break stay there. Whoever carries a blade also swings it in the shared moves, at the shared strength. */
+const START = .066, as = (m, anim) => ({ ...m, anim }), five = (id, k, { reach = 0, slow = 1, fly = 1, arc = 0 } = {}) => BOSS[id].combo.map((m, i) => ({ ...m, dmg: Math.round(m.dmg * k * 10) / 10, reach: m.reach + reach, arc: m.arc + arc, s: i ? m.s * slow : START, ...(i < 2 ? { near: 1.4 } : {}), ...(m.kb ? { limp: 1, kb: m.kb * fly, gr: m.gr * fly } : {}) }));
+const armed = (heavy, max, dash, back) => ({ heavy: as(HEAVY.none, heavy), max: as(UNLEASH.none, max), rush: as(RUSH.none, dash), riposte: as(RIPOSTE.none, back) });
+export const STYLES = {
+  sable: { combo: [hit('kPalm', START, .05, .04, .14, 3.0, 1.8, 110, LONG), hit('kBack', .056, .05, .04, .14, 3.0, 1.8, 130, LONG), hit('kLow', .070, .06, .03 + G, .15, 3.7, 1.8, 160, { ...HIGH, hy: .5 }), hit('kHeel', .085, .07, .03, .16, 4.3, 1.8, 220, HIGH), hit('kFlip', .17, .09, .02, .26, 6.6, 1.7, 120, { ...go(7.4, .061, .7), step: 8, hy: 1.7, limp: 1 })] },
+  rook: { combo: [hit('rBody', START, .06, .06, .26, 3.4, 1.8, 120, { ...LONG, hy: 1.1 }), hit('rElbow', .085, .06, .06, .26, 3.4, 1.8, 120, LONG), hit('rRam', .11, .07, .05 + G, .28, 4.0, 1.8, 100, { step: 12, hy: 1.3 }), hit('rSmash', .13, .08, .05, .28, 4.4, 1.9, 130, { step: 8, hy: 1.6 }), hit('rUp', .24, .09, .02, .38, 6.4, 1.8, 120, { ...go(7.3, .055, .55), step: 8, hy: 1.7, limp: 1 })] },
+  juno: { combo: [hit('jSnap', START, .05, .05, .17, 2.5, 1.95, 90, LONG), hit('jTurn', .072, .06, .05, .17, 2.5, 1.95, 140, LONG), hit('jLow', .088, .07, .04 + G, .17, 3.0, 1.95, 240, { ...HIGH, hy: .4 }), hit('jWheel', .11, .07, .04, .18, 3.5, 1.95, 130, { ...HIGH, step: 9 }), hit('jFly', .20, .09, .02, .28, 5.2, 1.9, 110, { ...go(7.5, .060, .5), step: 9, hy: 1.6, limp: 1 })] },
+  zuma: { combo: five('zuma', .74, { reach: -.2, slow: .8, fly: .9 }) }, freya: { combo: five('freya', 1.13, { fly: 1.04 }) }, vento: { combo: five('vento', .86) }, trueno: { combo: five('trueno', .80, { slow: .85, fly: .86 }) },
+  oyama: { combo: five('oyama', .76, { reach: -.45, slow: .85, fly: .82, arc: -30 }), ...armed('oCleave', 'oCharge', 'oRun', 'oBack') }, orbit: { combo: five('orbit', 1.12, { fly: 1.08 }), ...armed('mPierce', 'mNova', 'mJet', 'mBack') },
+  nefra: { combo: five('nefra', 1.05, { reach: -.2, fly: 1.04 }), ...armed('nSwing', 'nSun', 'nDash', 'nTurn') }, sterling: { combo: five('sterling', 1.25, { fly: 1.08, arc: 40 }), ...armed('yLunge', 'yFlurry', 'yFleche', 'yLunge') },
+};
+/* Which five somebody has: their own, or Tarn's or Sable's for a character a player made, by build. '' is Tarn's. */
+export const styleOf = look => STYLES[look] ? look : typeof look === 'string' && look[0] === '@' && look[1] === 'f' ? 'sable' : '';
+const hands = f => f.weapon !== 'none' ? null : f.boss ? BOSS[f.boss] : STYLES[f.style] || null;
 const lit = f => f.blade === 'laser' && f.weapon === 'sword', kitOf = (f, k, d) => lit(f) ? LASER[k] : hands(f)?.[k] || d;
 const comboOf = (f, set = f.set) => lit(f) ? LASER[set === 'air' ? 'air' : 'combo'] : set !== 'air' && hands(f)?.combo || COMBOS[set];
 export const kitFor = (f, k) => k === 'max' ? kitOf(f, k, UNLEASH[f.weapon]) : kitOf(f, k, HEAVY[f.weapon]); // for the drawing: which move a hold or a full charge would be
@@ -471,7 +485,7 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   w.basePush = w.push; w.shots = []; w.nextShot = 1; if (orbs) { w.orbs = { ...ORB, ...(w.melee && w.full ? ORB.full : {}), next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
-      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero),
+      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero), style: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.style ?? styleOf(c.hero),
       ai: { wait: .8 + rng(), side: rng() < .5 ? 1 : -1, seen: '', guardT: 0, plan: 0, end: 0, on: -1 },
     };
     if (f.pal) beside(w, f, 1.6, 0); else if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
@@ -788,7 +802,7 @@ function strike(w, f, m, inp) {
       if (up) { fling(e, dir, 1.2, min(9 + v * .3, 16)); e.juggle = f.id; e.stun = .75; }
       else if (m.max) { fling(e, dir, v, m.rise); e.stun = R.charge.stun; e.spin = 1; }
       else fling(e, dir, v, m.air && gnd(w, e.x, e.z, e.y) === null ? -4 : v * m.lift);
-      if (m.anim === 'upper' || m.burst) e.back = 1; // they come down flat on their back
+      if (m.anim === 'upper' || m.burst || m.limp) e.back = 1; // they come down flat on their back
       if (m.zap && e.zapCd <= 0) { e.stun = m.zap; e.zapCd = R.zapCd; w.events.push({ type: 'zap', id: e.id }); }
       e.inv = R.afterLaunch; if (m.max) disarm(w, e, f); if (w.melee && !up) hurl(w, f, e);
     }
