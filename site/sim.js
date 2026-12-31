@@ -36,7 +36,7 @@ const HIGH = { step: 11, hy: 1.5 }, LONG = { ...HIGH, near: 1.4 }, // punches st
    again: how long before the same person can be frozen or shocked once more. Damage is meant to sit near one five-hit combo if about seven of the ten shots land [owner, Dec 31, 2026: "about 10", from three]. */
 export const ORB = {
   first: 10, every: 24, full: { first: 5, every: 15, spots: 3, group: [.4, .4, .2] }, apart: [3.4, 6.5], /* in a match of 24, where one in 24 seconds was so rare that nobody met one: three islands at once with one, two or three orbs on each (group: how often), so rivals with powers meet, fire against ice. What is in each is chance, as ever [owner, Dec 31, 2026] */ warn: 3, spin: 1.2, shots: 10, range: 13, homing: 1.1,
-  odds: { fire: .20, ice: .20, bolt: .20, shield: .15, fists: .11, limit: .08, fly: .063, swords: .07, beast: .06 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
+  odds: { fire: .20, ice: .20, bolt: .20, shield: .15, fists: .11, limit: .08, fly: .063, swords: .07, beast: .06, tide: .05 }, behind: 1.5, ahead: .6, // the jackpot's odds, times this
   more: .2, guard: 9, power: { ...go(6.5, .055, .5), dmg: 7, wide: 1.25, ice: 4 }, /* every shot is bigger than the one before, and the last is a power shot: fire and lightning launch like a finisher, ice freezes solid once more [owner, Dec 31, 2026]. more: extra damage each shot. guard: what blocking a small one costs; ten in a row are more than a guard can take. */
   fire: { speed: 19, dmg: 1, stun: .12, burn: 3, rate: 2 }, ice: { speed: 23, dmg: 1, stun: .11, hold: 1.1, tap: .17, again: 5 }, bolt: { speed: 44, dmg: 1, stun: .10, hold: .6, again: 3, jump: 5.5, share: .5 },
   fists: 10, // seconds the golden fists last
@@ -54,9 +54,18 @@ export const SPIRIT = { most: 2, swords: { time: 12, n: 8, fly: .20, gap: .07, b
     claws: [{ len: .29, at: .12, dmg: 5 }, { len: .29, at: .13, dmg: 6 }, { len: .66, at: .28, dmg: 10, ...go(7.2, .064, .55) }],
     pounce: { least: .38, full: .80, most: 1.4, speed: 17, top: 1.5, dmg: 15, cost: 50, ...go(9.6, .083, .5) },
     /* Held until it blazes, the pounce is its power move [owner, Dec 31, 2026]: it tears through the rival three times, each time from another side, then bursts. cuts, end: when, in seconds. out: how far past them it runs. A dodge, a timed block or five hits on its owner still answer it. */
-    power: { dmg: 4, cost: 60, hold: 1 }, cut: { dmg: 3, cost: 25, hold: 1 }, nova: { dmg: 11, cost: 60, ...go(10.2, .085, .55) }, rend: { cuts: [.17, .36, .55], turns: [.5, 4.0, -.6], end: 1.02, len: 1.42, out: 2.9, speed: 34 }, leap: { len: .42, dmg: 10, cost: 25, down: 13 } } };
+    power: { dmg: 4, cost: 60, hold: 1 }, cut: { dmg: 3, cost: 25, hold: 1 }, nova: { dmg: 11, cost: 60, ...go(10.2, .085, .55) }, rend: { cuts: [.17, .36, .55], turns: [.5, 4.0, -.6], end: 1.02, len: 1.42, out: 2.9, speed: 34 }, leap: { len: .42, dmg: 10, cost: 25, down: 13 } },
+  /* The Storm goddess [owner, Dec 31, 2026]. She fights instead of you, from further off than the lion and with less harm, but her water pushes: rivals are carried towards the edge. A wave runs along the floor and can be jumped or side-stepped; a rival in the air is thrown down by a spout.
+     stand: how near she goes to whip. swell: the third tap's wave. surge: the big one, held and let go. at: when it sets off. run: how far it goes; it never crosses an edge. wide: half its width. tall: jump higher than this and it passes under you. wet: seconds they stay wet: fire goes out, lightning hurts them more (shock), ice takes hold whatever the wait (cold: and longer). */
+  tide: { time: 10, hits: 5, glide: 13, stand: 2.3, flank: 1.15, reach: 4.3, far: 11, away: 9, daze: .9, watch: .4, warn: 3.6, rest: .6, cost: 16, wet: 5, shock: 1.35, cold: 1.3,
+    lashes: [{ len: .30, at: .12, dmg: 5 }, { len: .30, at: .12, dmg: 6 }],
+    swell: { at: .17, len: .80, speed: 16, run: 8, wide: 2.0, tall: .95, dmg: 9, cost: 25, ...go(7.8, .067, .40) },
+    draw: { least: .38, full: .85, most: 1.45 }, surge: { at: .12, len: .95, speed: 18, run: 12, wide: 3.2, tall: 1.25, dmg: 15, cost: 50, ...go(9.4, .082, .38) },
+    /* Held until she blazes: the storm. A whirlpool opens under the rival (open: seconds of warning, to jump or run out of it), lifts them, lightning strikes three times, and the sea comes down on them. */
+    drown: { dmg: 4, cost: 60, hold: 1 }, strike: { dmg: 4, cost: 25, hold: 1 }, crash: { dmg: 13, cost: 60, ...go(10.2, .085, .52) }, storm: { open: .45, wide: 2.2, bolts: [.80, 1.08, 1.36], end: 1.78, len: 2.2 },
+    spout: { at: .22, len: .58, wide: 1.9, dmg: 10, cost: 25, down: 13 } } };
 const CALLING = hit('call', .34, .02, .02, .12, 0, -9, 0, { lunge: 0, firm: 1 });
-const outNow = f => f.bladeT > 0 || f.beastT > 0; // a spirit is with them
+const pet = f => f.beastT > 0 || f.tideT > 0, outNow = f => f.bladeT > 0 || pet(f); // a spirit is with them
 export const canCall = (w, f) => !!f.spirit && !(f.fistT > 0 || f.soarT > 0 || outNow(f)) && w.f.reduce((n, e) => n + (outNow(e) ? 1 : 0), 0) < SPIRIT.most;
 export const COMBOS = {
   none: [hit('jab', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('cross', .066, .05, .05, .16, 3, 1.7, 110, LONG), hit('kick', .083, .06, .04 + G, .16, 4, 1.8, 110, HIGH), hit('sweep', .10, .07, .04, .18, 4, 1.8, 200, { step: 9, hy: .4 }), hit('upper', .20, .08, .02, .26, 6, 1.7, 120, { ...go(7.5, .06, .5), step: 8, hy: 1.7 })],
@@ -584,7 +593,7 @@ function place(f, x, y, z) {
     chain: 0, chainT: 0, buf: '', bufT: 0, grounded: y <= 0, coyote: 0, jumps: 1, leap: 1, airDodge: 1, saveT: 0, airDone: 0, inv: 0, stun: 0, noAtk: 0,
     dodgeCd: 0, climbCd: 0, hurtBy: -1, hurtT: 0, bowlT: 0, bowlBy: -1, bowlN: 0, pins: null, duel: -1, duelT: 0, comes: -1, by: -1, byT: 0, armed: 0, juggle: -1, guard: RULES.guardMax, guardWait: 0, gx: 0, gz: 0, zapCd: 0, store: 0, storeT: 0, parry: 0, parryCd: 0, ripT: 0, ripBy: -1, leftT: 0, prey: null,
     weapon: 'none', blade: '', uses: 0, shield: 0, shieldT: 0, surgeT: 0, quickT: 0, soarT: 0, clipT: 0, rage: 0, wings: 0, victim: -1, step: 0, back: 0, flyT: 0, roller: 0, rollT: 0, padT: 0, air: 0, sky: 0, skyCd: 0, glideT: 0, tapT: 0, glide: 0, ct: 0, held: 0, full: 0, swapId: -1, swapT: 0,
-    slot: '', slotT: 0, fistT: 0, kept: null, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, spirit: '', bladeT: 0, beastT: 0, bhp: 0, bx: 0, by: 0, bz: 0, byaw: 0, bst: '', bu: 0, bon: -1, bq: 0, bstep: 0, bhit: 0, bheld: 0, blen: 0, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0, comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, passBy: -1,
+    slot: '', slotT: 0, fistT: 0, kept: null, el: '', shots: 0, burnT: 0, burnBy: -1, iceT: 0, iceCd: 0, shockT: 0, shockCd: 0, signT: SIGN.first, spirit: '', bladeT: 0, beastT: 0, tideT: 0, wetT: 0, well: null, bhp: 0, bx: 0, bh: 0, bz: 0, byaw: 0, bst: '', bu: 0, bon: -1, bq: 0, bstep: 0, bhit: 0, bheld: 0, blen: 0, grab: -1, taps: 0, noGrab: 0, bendT: 0, bent: 0, chase: -1, chaseT: 0, comboT: 0, tried: 0, grd: 0, freshT: 0, keepT: 0, passT: -9, passBy: -1,
   });
 }
 
@@ -754,7 +763,7 @@ function dodge(w, f, x, z) {
 }
 
 /* ---------- landing hits ---------- */
-function damage(w, f, e, amount) { if (e.beastT > 0 && e !== f && e.st !== 'guard' && e.bhp > 0) { e.bhp--; w.events.push({ type: 'fray', id: e.id, left: e.bhp }); } const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1) * (e.frail || 1) * (f.weak ? WEAK.hits : 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal * (e.weak ? WEAK.pay : 1)); gain(w, e, d * RULES.gaugeTake); if (e.hp && e.dmg >= e.hp && !e.outT) { e.outT = .01; e.outBy = f.id; } return d; }
+function damage(w, f, e, amount) { if (pet(e) && e !== f && e.st !== 'guard' && e.bhp > 0) { e.bhp--; w.events.push({ type: 'fray', id: e.id, left: e.bhp }); } const d = amount * w.tune.dmg * (f.surgeT > 0 ? RULES.surgeDmg : 1) * (e.frail || 1) * (f.weak ? WEAK.hits : 1); e.dmg = min(999, e.dmg + d); f.dealt += d; gain(w, f, d * RULES.gaugeDeal * (e.weak ? WEAK.pay : 1)); gain(w, e, d * RULES.gaugeTake); if (e.hp && e.dmg >= e.hp && !e.outT) { e.outT = .01; e.outBy = f.id; } return d; }
 /* A World Tour rival has had enough: off their feet, up and away from whoever did it, and out. */
 function beaten(w, e) {
   const f = w.f[e.outBy], own = q => q.victim === e.id && q.st === 'limit' || q.grab === e.id && ['hold', 'toss'].includes(q.st); if (e.outT < .02) { if (w.f.some(own)) return; const a = atan2(e.x - f.x, e.z - f.z); interrupt(e, 2); e.outT = .02; fling(e, a, WEAK.push, WEAK.up); e.back = 0; e.inv = 2; e.by = f.id; e.byT = 8; w.events.push({ type: 'beaten', id: e.id, by: f.id, dir: a, x: e.x, y: e.y + 1, z: e.z }); }
@@ -1002,18 +1011,18 @@ function letFly(w, f) {
 }
 /* The spirit you kept is called. On the ground you raise a hand for a moment and nobody can stop it; in the air it simply comes. */
 function callUp(w, f, inp) {
-  const k = f.spirit; if (f.grounded && f.st === 'free') { begin(w, f, CALLING, 'call', 'heavy', 0, inp); f.inv = max(f.inv, .5); } f.chain = 0; f.spirit = ''; if (k === 'beast') comeOut(w, f); else f.bladeT = SPIRIT[k].time; w.events.push({ type: 'summon', id: f.id, kind: k });
+  const k = f.spirit; if (f.grounded && f.st === 'free') { begin(w, f, CALLING, 'call', 'heavy', 0, inp); f.inv = max(f.inv, .5); } f.chain = 0; f.spirit = ''; if (k === 'beast' || k === 'tide') comeOut(w, f, k); else f.bladeT = SPIRIT[k].time; w.events.push({ type: 'summon', id: f.id, kind: k });
 }
 /* ---------- the horned lion ----------
    Where it is and what it does lie on its owner (bx to blen), so a phone and the server work them out alike. Only the server decides whom it hurts. */
-const beastFloor = (w, f, x, z) => { const g = groundAt(w, x, z, f.by + .5); return g !== null && abs(g - f.by) < .9 ? g : null; }, turnB = (f, a, k) => { f.byaw += wrap(a - f.byaw) * min(1, k * DT); }, beastDo = (f, st) => { f.bst = st; f.bu = 0; f.bhit = 0; };
+const beastFloor = (w, f, x, z) => { const g = groundAt(w, x, z, f.bh + .5); return g !== null && abs(g - f.bh) < .9 ? g : null; }, turnB = (f, a, k) => { f.byaw += wrap(a - f.byaw) * min(1, k * DT); }, beastDo = (f, st) => { f.bst = st; f.bu = 0; f.bhit = 0; };
 const besideMe = (w, f) => { const S_ = SPIRIT.beast.side; for (const [s, b] of [[1, -.3], [-1, -.3], [.7, -.8], [-.7, -.8], [0, -1.4], [0, .1]]) { const x = f.x + cos(f.yaw) * S_ * s + sin(f.yaw) * S_ * b, z = f.z - sin(f.yaw) * S_ * s + cos(f.yaw) * S_ * b, g = groundAt(w, x, z, f.y + .5); if (g !== null && abs(g - f.y) < 1.5) return [x, g, z]; } return null; };
-function comeOut(w, f) { putAway(f); f.beastT = SPIRIT.beast.time; f.bhp = SPIRIT.beast.hits; f.bon = -1; f.bq = f.bstep = f.bheld = 0; arriveB(w, f, 1); }
-function arriveB(w, f, first) { const p = besideMe(w, f); [f.bx, f.by, f.bz] = p || [f.x, first ? f.y : f.by, f.z]; f.byaw = f.yaw; beastDo(f, 'in'); }
-function leaveB(w, f, why) { f.beastT = 0; f.bst = ''; f.bon = -1; takeBack(f); w.events.push({ type: 'unbind', id: f.id, why, x: f.bx, y: f.by, z: f.bz }); }
+function comeOut(w, f, k) { putAway(f); f[k + 'T'] = SPIRIT[k].time; f.bhp = SPIRIT[k].hits; f.bon = -1; f.bq = f.bstep = f.bheld = 0; arriveB(w, f, 1); }
+function arriveB(w, f, first) { const p = besideMe(w, f); [f.bx, f.bh, f.bz] = p || [f.x, first ? f.y : f.bh, f.z]; f.byaw = f.yaw; beastDo(f, 'in'); }
+function leaveB(w, f, why) { f.beastT = f.tideT = 0; f.bst = ''; f.bon = -1; takeBack(f); w.events.push({ type: 'unbind', id: f.id, why, x: f.bx, y: f.bh, z: f.bz }); }
 /* One step along the floor. It never runs off an edge: it slides along it, or stops. */
-function pad(w, f, dx, dz) { for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]]) { if (!x && !z) continue; const g = beastFloor(w, f, f.bx + x, f.bz + z); if (g !== null) { f.bx += x; f.bz += z; f.by = g; return true; } } return false; }
-const prey = (w, f) => { const e = w.f[f.bon]; return e && isEnemy(f, e) && hypot(e.x - f.x, e.z - f.z) < SPIRIT.beast.far + 2 && abs(e.y - f.by) < 6 ? e : null; };
+function pad(w, f, dx, dz) { for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]]) { if (!x && !z) continue; const g = beastFloor(w, f, f.bx + x, f.bz + z); if (g !== null) { f.bx += x; f.bz += z; f.bh = g; return true; } } return false; }
+const prey = (w, f) => { const e = w.f[f.bon]; return e && isEnemy(f, e) && hypot(e.x - f.x, e.z - f.z) < SPIRIT.beast.far + 2 && abs(e.y - f.bh) < 6 ? e : null; };
 function beastTick(w, f, inp) {
   const B = SPIRIT.beast, own = w.solo >= 0; f.beastT -= DT; if (f.bst === 'rend') f.beastT = max(f.beastT, .1); if (f.beastT <= 0 || f.bhp <= 0) { if (own) f.beastT = DT; else return leaveB(w, f, f.bhp <= 0 ? 'hurt' : 'time'); }
   const caught = ['held', 'slung', 'toss', 'hold', 'chase', 'stun', 'limit', 'dead'].includes(f.st) || f.iceT > 0, able = !caught && f.st !== 'guard' && !inp.guard && f.noAtk <= 0; let tap = 0, held = 0, go_ = 0;
@@ -1025,12 +1034,12 @@ function beastTick(w, f, inp) {
   else if ((tap || f.bq === 4) && f.bst === 'heel' && pick()) { f.bq = 1; f.bstep = 0; beastDo(f, 'run'); } else if (tap && (f.bst === 'run' || f.bst === 'claw')) f.bq = min(3, f.bq + 1);
   if (f.bst === 'heel' && !tap && f.bq) f.bq = 0;
   if (f.bst === 'heel' && t > B.watch && !held && !go_) { const q = nearest(w, f, B.warn); if (q && !(q.inv > 0) && q.st !== 'stun' && q.st !== 'dodge') { f.bon = q.id; f.bq = 1; f.bstep = 0; beastDo(f, 'run'); } }
-  const e = prey(w, f), dx = e ? e.x - f.bx : 0, dz = e ? e.z - f.bz : 0, d = hypot(dx, dz), to = e ? atan2(dx, dz) : f.byaw, high = e && e.y - f.by > 1.15, line = e ? atan2(e.x - f.x, e.z - f.z) : to;
+  const e = prey(w, f), dx = e ? e.x - f.bx : 0, dz = e ? e.z - f.bz : 0, d = hypot(dx, dz), to = e ? atan2(dx, dz) : f.byaw, high = e && e.y - f.bh > 1.15, line = e ? atan2(e.x - f.x, e.z - f.z) : to;
   /* it comes at a rival from the side, so its owner never stands in front of it; the blow itself sends them the way its owner is looking at them */
   const flank = () => { const s = (f.bx - f.x) * cos(line) - (f.bz - f.z) * sin(line) >= 0 ? 1 : -1; for (const k of [s, -s]) { const a = line + PI - k * B.flank, x = e.x + sin(a) * B.near, z = e.z + cos(a) * B.near; if (beastFloor(w, f, x, z) !== null) return [x - f.bx, z - f.bz]; } return [dx, dz]; };
   if (f.bst === 'in') { if (t > .45) beastDo(f, 'heel'); }
   else if (f.bst === 'heel') {
-    const away = hypot(f.x - f.bx, f.z - f.bz), p = f.grounded ? besideMe(w, f) : null; if (away > B.away || f.grounded && f.st !== 'stun' && (abs(f.y - f.by) > 1.2 || groundAt(w, f.bx, f.bz, f.by + .5) === null)) { if (f.grounded) arriveB(w, f); return; }
+    const away = hypot(f.x - f.bx, f.z - f.bz), p = f.grounded ? besideMe(w, f) : null; if (away > B.away || f.grounded && f.st !== 'stun' && (abs(f.y - f.bh) > 1.2 || groundAt(w, f.bx, f.bz, f.bh + .5) === null)) { if (f.grounded) arriveB(w, f); return; }
     if (p) { const x = p[0] - f.bx, z = p[2] - f.bz, l = hypot(x, z), v = min(B.run * .85, l * 7) * DT; if (l > .12) { pad(w, f, x / l * v, z / l * v); } turnB(f, l > .9 ? atan2(x, z) : f.yaw, 10); }
   }
   else if (f.bst === 'run') {
@@ -1039,15 +1048,15 @@ function beastTick(w, f, inp) {
   }
   else if (f.bst === 'claw') {
     const C = B.claws[f.bstep]; if (!f.bhit) { turnB(f, to, 22); if (e) { const a = line + PI - f.blen * (f.bstep % 2 ? -1 : 1) * B.weave, x = e.x + sin(a) * B.near - f.bx, z = e.z + cos(a) * B.near - f.bz, l = hypot(x, z), v = min(l, B.dash * DT); if (l > .05) pad(w, f, x / l * v, z / l * v); } } // from one side of them to the other between the swipes
-    if (!f.bhit && t >= C.at) { f.bhit = 1; w.events.push({ type: 'swipe', id: f.id, n: f.bstep, x: f.bx, y: f.by, z: f.bz, yaw: f.byaw }); if (e && d < B.reach && abs(e.y - f.by) < 1.7) maul(w, f, e, C, f.bstep === 2 ? 'fin' : 'claw', line); if (f.bst === 'daze') return; }
+    if (!f.bhit && t >= C.at) { f.bhit = 1; w.events.push({ type: 'swipe', id: f.id, n: f.bstep, x: f.bx, y: f.bh, z: f.bz, yaw: f.byaw }); if (e && d < B.reach && abs(e.y - f.bh) < 1.7) maul(w, f, e, C, f.bstep === 2 ? 'fin' : 'claw', line); if (f.bst === 'daze') return; }
     if (t >= C.len) { if (f.bstep < 2 && f.bq > f.bstep + 1) { f.bstep++; beastDo(f, 'claw'); } else { f.bq = 0; beastDo(f, 'rest'); f.blen = f.bstep === 2 ? .25 : .06; } }
   }
   else if (f.bst === 'crouch') {
     if (e) turnB(f, to, 14); else turnB(f, f.yaw, 10); if (caught && !go_) return beastDo(f, 'heel'); if (!held) f.bheld = 0;
-    if (t >= B.pounce.full && t - DT < B.pounce.full) w.events.push({ type: 'gleam', id: f.id }); if (t >= B.pounce.least && !f.bheld || t > B.pounce.most) { f.bstep = t >= B.pounce.full ? 3 : 0; const l = e ? min(d, 9) : 5; f.blen = max(.2, min(.55, l / B.pounce.speed)); beastDo(f, 'pounce'); w.events.push({ type: 'pounce', power: f.bstep ? 1 : 0, id: f.id, x: f.bx, y: f.by, z: f.bz, yaw: f.byaw }); }
+    if (t >= B.pounce.full && t - DT < B.pounce.full) w.events.push({ type: 'gleam', id: f.id }); if (t >= B.pounce.least && !f.bheld || t > B.pounce.most) { f.bstep = t >= B.pounce.full ? 3 : 0; const l = e ? min(d, 9) : 5; f.blen = max(.2, min(.55, l / B.pounce.speed)); beastDo(f, 'pounce'); w.events.push({ type: 'pounce', power: f.bstep ? 1 : 0, id: f.id, x: f.bx, y: f.bh, z: f.bz, yaw: f.byaw }); }
   }
   else if (f.bst === 'pounce') { // straight on from where it was looking, bending only a little: it can be side-stepped
-    if (e) turnB(f, to, 2.2); pad(w, f, sin(f.byaw) * B.pounce.speed * DT, cos(f.byaw) * B.pounce.speed * DT); if (!f.bhit && e && d < 2.0 && abs(e.y - f.by) < 2.4) { f.bhit = 1; const big = f.bstep === 3, was = e.dmg; maul(w, f, e, big ? B.power : B.pounce, big ? 'power' : 'pounce', f.byaw); if (f.bst === 'daze') return; if (big && e.st === 'stun' && e.dmg > was) { f.bstep = 0; f.blen = f.byaw; return beastDo(f, 'rend'); } f.blen = min(f.blen, t + .1); }
+    if (e) turnB(f, to, 2.2); pad(w, f, sin(f.byaw) * B.pounce.speed * DT, cos(f.byaw) * B.pounce.speed * DT); if (!f.bhit && e && d < 2.0 && abs(e.y - f.bh) < 2.4) { f.bhit = 1; const big = f.bstep === 3, was = e.dmg; maul(w, f, e, big ? B.power : B.pounce, big ? 'power' : 'pounce', f.byaw); if (f.bst === 'daze') return; if (big && e.st === 'stun' && e.dmg > was) { f.bstep = 0; f.blen = f.byaw; return beastDo(f, 'rend'); } f.blen = min(f.blen, t + .1); }
     if (t >= f.blen) { beastDo(f, 'rest'); f.blen = B.rest; }
   }
   else if (f.bst === 'rend') { // through them, and through them again, and then the burst
@@ -1056,24 +1065,75 @@ function beastTick(w, f, inp) {
     else { turnB(f, to, 16); if (d > 2.1 && n === 3) pad(w, f, dx / d * min(d - 2.1, 7 * DT), dz / d * min(d - 2.1, 7 * DT)); if (n === 3 && t >= R.end) { f.bstep = 4; w.events.push({ type: 'nova', id: f.id, x: e.x, y: e.y, z: e.z, yaw: line }); maul(w, f, e, B.nova, 'nova', line); } }
     if (f.bst === 'rend' && t >= R.len) { f.bstep = 0; beastDo(f, 'heel'); }
   }
-  else if (f.bst === 'leap') { turnB(f, to, 14); if (e && d > .9) pad(w, f, dx / d * min(d - .9, 9 * DT), dz / d * min(d - .9, 9 * DT)); if (!f.bhit && t >= B.leap.len * .5) { f.bhit = 1; if (e && d < 2.3 && e.y - f.by < 4.6) maul(w, f, e, B.leap, 'leap', line); if (f.bst === 'daze') return; } if (t >= B.leap.len) { if (f.bq !== 4) f.bq = 0; beastDo(f, 'rest'); f.blen = .25; } }
+  else if (f.bst === 'leap') { turnB(f, to, 14); if (e && d > .9) pad(w, f, dx / d * min(d - .9, 9 * DT), dz / d * min(d - .9, 9 * DT)); if (!f.bhit && t >= B.leap.len * .5) { f.bhit = 1; if (e && d < 2.3 && e.y - f.bh < 4.6) maul(w, f, e, B.leap, 'leap', line); if (f.bst === 'daze') return; } if (t >= B.leap.len) { if (f.bq !== 4) f.bq = 0; beastDo(f, 'rest'); f.blen = .25; } }
   else if (f.bst === 'rest') { if (t >= f.blen) beastDo(f, 'heel'); }
   else if (f.bst === 'daze') { if (t >= B.daze) beastDo(f, 'heel'); }
 }
-/* What its claws do. A block is worn down as by any prize; a timed block turns it away and leaves the lion, not its owner, reeling. */
+/* ---------- the Storm goddess ----------
+   Her place and what she does lie on her owner like the lion's. A wave is worked out from where and when she sent it, so nothing more has to be sent. */
+const waveAt = (K, t) => max(0, (t - K.at) * K.speed);
+function sendWave(w, f, K, st) { let l = 0; while (l < K.run && beastFloor(w, f, f.bx + sin(f.byaw) * (l + .5), f.bz + cos(f.byaw) * (l + .5)) !== null) l += .25; f.blen = l; beastDo(f, st); w.events.push({ type: 'swell', big: st === 'surge' ? 1 : 0, id: f.id, x: f.bx, y: f.bh, z: f.bz, yaw: f.byaw, len: l }); }
+function washAt(w, f, K, kind) {
+  const s = waveAt(K, f.bu); if (!s || s - K.speed * DT > f.blen) return; const sx = sin(f.byaw), cz = cos(f.byaw);
+  for (const q of w.f) { if (!isEnemy(f, q) || q.st === 'dead' || f.bhit >> q.id & 1) continue; const x = q.x - f.bx, z = q.z - f.bz, on = x * sx + z * cz; if (on < s - 1.1 || on > s + .5 || abs(x * cz - z * sx) > K.wide || q.y - f.bh > K.tall || q.y - f.bh < -.9 || q.inv > 0 || q.st === 'dodge') continue; f.bhit |= 1 << q.id; maul(w, f, q, K, kind, f.byaw); if (f.bst === 'daze') return; }
+}
+function tideTick(w, f, inp) {
+  const B = SPIRIT.tide, own = w.solo >= 0; f.tideT -= DT; f.burnT = 0; if (f.bst === 'storm') f.tideT = max(f.tideT, .1); if (f.tideT <= 0 || f.bhp <= 0) { if (own) f.tideT = DT; else return leaveB(w, f, f.bhp <= 0 ? 'hurt' : 'time'); }
+  const caught = ['held', 'slung', 'toss', 'hold', 'chase', 'stun', 'limit', 'dead'].includes(f.st) || f.iceT > 0, able = !caught && f.st !== 'guard' && !inp.guard && f.noAtk <= 0; let tap = 0, held = 0, go_ = 0;
+  if (able) { tap = inp.light; held = inp.charge; go_ = inp.heavy; } if (!caught) { if (f.st === 'charge') { f.st = 'free'; f.ct = f.full = 0; } inp.light = inp.heavy = inp.charge = 0; f.held = 0; if (f.buf === 'light' || f.buf === 'heavy') f.buf = ''; }
+  const pick = () => { const ok = e => e && isEnemy(f, e) && near(w, f, e) && horiz(e, f) < B.far, q = w.f[inp.target], e = ok(q) ? q : nearest(w, f, B.far); f.bon = e ? e.id : -1; return e; };
+  f.bu += DT; const t = f.bu, idle = f.bst === 'heel' || f.bst === 'glide';
+  if ((held || go_) && (idle || f.bst === 'rest' || f.bst === 'lash' && f.bhit)) { pick(); beastDo(f, 'draw'); f.bheld = held ? 1 : 0; f.bq = 0; w.events.push({ type: 'well', id: f.id }); }
+  else if (tap && ['rest', 'in', 'spout', 'swell', 'surge', 'storm'].includes(f.bst)) f.bq = 4;
+  else if ((tap || f.bq === 4) && f.bst === 'heel' && pick()) { f.bq = 1; f.bstep = 0; beastDo(f, 'glide'); } else if (tap && (f.bst === 'glide' || f.bst === 'lash')) f.bq = min(3, f.bq + 1);
+  if (f.bst === 'heel' && !tap && f.bq) f.bq = 0;
+  if (f.bst === 'heel' && t > B.watch && !held && !go_) { const q = nearest(w, f, B.warn); if (q && !(q.inv > 0) && q.st !== 'stun' && q.st !== 'dodge') { f.bon = q.id; f.bq = 1; f.bstep = 0; beastDo(f, 'glide'); } }
+  const e = prey(w, f), dx = e ? e.x - f.bx : 0, dz = e ? e.z - f.bz : 0, d = hypot(dx, dz), to = e ? atan2(dx, dz) : f.byaw, high = e && e.y - f.bh > 1.15, line = e ? atan2(e.x - f.x, e.z - f.z) : to, rest = l => { beastDo(f, 'rest'); f.blen = l; }, move = (x, z, v) => { const l = hypot(x, z); return l < .05 || pad(w, f, x / l * min(l, v * DT), z / l * min(l, v * DT)); };
+  if (f.bst === 'in') { if (t > .5) beastDo(f, 'heel'); }
+  else if (f.bst === 'heel') {
+    const away = hypot(f.x - f.bx, f.z - f.bz), p = f.grounded ? besideMe(w, f) : null; if (away > B.away || f.grounded && f.st !== 'stun' && (abs(f.y - f.bh) > 1.2 || groundAt(w, f.bx, f.bz, f.bh + .5) === null)) { if (f.grounded) arriveB(w, f); return; }
+    if (p) { const x = p[0] - f.bx, z = p[2] - f.bz, l = hypot(x, z); if (l > .12) move(x, z, min(B.glide * .85, l * 6)); turnB(f, l > 1.6 ? atan2(x, z) : f.yaw, 9); }
+  }
+  else if (f.bst === 'glide') {
+    if (!e || t > 1.3) return beastDo(f, 'heel'); turnB(f, to, 18); if (high && d < 5 && !(e.inv > 0)) { f.well = [e.x, f.bh, e.z]; beastDo(f, 'spout'); w.events.push({ type: 'spout', id: f.id, x: e.x, y: f.bh, z: e.z }); return; }
+    const s = (f.bx - f.x) * cos(line) - (f.bz - f.z) * sin(line) >= 0 ? 1 : -1, a = line + PI - s * B.flank, x = e.x + sin(a) * B.stand - f.bx, z = e.z + cos(a) * B.stand - f.bz; if (!high && (hypot(x, z) < .3 || d < B.stand + .5) || !move(x, z, B.glide)) { if (d < B.reach && !high) { f.bstep = 0; beastDo(f, 'lash'); } else if (!move(dx, dz, B.glide)) beastDo(f, 'heel'); }
+  }
+  else if (f.bst === 'lash') {
+    const C = B.lashes[f.bstep]; if (!f.bhit) { turnB(f, to, 22); if (e && d > B.stand) move(dx, dz, 9); }
+    if (!f.bhit && t >= C.at) { f.bhit = 1; w.events.push({ type: 'lash', id: f.id, n: f.bstep, x: f.bx, y: f.bh, z: f.bz, yaw: f.byaw }); if (e && d < B.reach && abs(e.y - f.bh) < 1.7) maul(w, f, e, C, 'lash', line); if (f.bst === 'daze') return; }
+    if (t >= C.len) { if (f.bq > f.bstep + 1) { f.bstep++; if (f.bstep < 2) beastDo(f, 'lash'); else { f.bq = 0; f.byaw = to; sendWave(w, f, B.swell, 'swell'); } } else { f.bq = 0; rest(.06); } }
+  }
+  else if (f.bst === 'draw') {
+    if (e) turnB(f, to, 14); else turnB(f, f.yaw, 10); if (caught && !go_) return beastDo(f, 'heel'); if (!held) f.bheld = 0; if (t >= B.draw.full && t - DT < B.draw.full) w.events.push({ type: 'brim', id: f.id });
+    if (t >= B.draw.least && !f.bheld || t > B.draw.most) { if (t < B.draw.full || !e || high) return sendWave(w, f, B.surge, 'surge'); f.bstep = 0; f.well = [e.x, e.grounded ? e.y : f.bh, e.z]; beastDo(f, 'storm'); w.events.push({ type: 'maelstrom', id: f.id, x: e.x, y: f.well[1], z: e.z }); }
+  }
+  else if (f.bst === 'swell' || f.bst === 'surge') { const K = B[f.bst]; washAt(w, f, K, f.bst); if ((f.bst === 'swell' || f.bst === 'surge') && t >= K.len) rest(f.bst === 'surge' ? B.rest : .12); }
+  else if (f.bst === 'spout') { const K = B.spout, p = f.well || [f.bx, f.bh, f.bz]; if (!f.bhit && t >= K.at) { f.bhit = 1; if (e && hypot(e.x - p[0], e.z - p[2]) < K.wide && e.y - f.bh < 4.8) maul(w, f, e, K, 'leap', line); if (f.bst === 'daze') return; } if (t >= K.len) rest(.2); }
+  else if (f.bst === 'storm') {
+    const R = B.storm, n = f.bstep, p = f.well || [f.bx, f.bh, f.bz]; turnB(f, atan2(p[0] - f.bx, p[2] - f.bz), 14);
+    if (n === 0) { if (t < R.open || own) { if (own && t > R.open + .35) rest(B.rest); return; } const was = e ? e.dmg : 0; if (e && hypot(e.x - p[0], e.z - p[2]) < R.wide && abs(e.y - p[1]) < .9) maul(w, f, e, B.drown, 'drown', line); if (f.bst === 'daze') return; if (e && e.st === 'stun' && e.dmg > was) f.bstep = 1; else rest(B.rest); return; }
+    if (!e || d > 13) { f.bstep = 0; return rest(B.rest); }
+    if (n < 4) { if (e.st === 'stun') { e.vx = (p[0] - e.x) * 5; e.vz = (p[2] - e.z) * 5; } if (t >= R.bolts[n - 1]) { f.bstep++; w.events.push({ type: 'strike', id: f.id, n: n - 1, on: e.id, x: e.x, y: e.y, z: e.z }); maul(w, f, e, B.strike, 'strike', line); } }
+    else if (n === 4 && t >= R.end) { f.bstep = 5; w.events.push({ type: 'downpour', id: f.id, x: e.x, y: e.y, z: e.z, yaw: line }); maul(w, f, e, B.crash, 'crash', line); }
+    if (f.bst === 'storm' && t >= R.len) { f.bstep = 0; beastDo(f, 'heel'); }
+  }
+  else if (f.bst === 'rest') { if (t >= f.blen) beastDo(f, 'heel'); }
+  else if (f.bst === 'daze') { if (t >= B.daze) beastDo(f, 'heel'); }
+}
+/* What its claws, or her water, do. A block is worn down as by any prize; a timed block turns it away and leaves the lion, not its owner, reeling. */
 function maul(w, f, e, K, kind, dir) {
-  if (w.solo >= 0) return; const at = { x: e.x, y: e.y + 1, z: e.z }; if (e.st === 'dead' || e.st === 'dodge' || e.inv > 0 || walled(w, f, e)) return;
-  if (e.st === 'limit') { w.events.push({ type: 'maul', id: e.id, by: f.id, kind, dmg: damage(w, f, e, K.dmg * .5), dir, v: 0, ...at }); return; }
+  if (w.solo >= 0) return; const say = f.tideT > 0 ? 'soaked' : 'maul', at = { x: e.x, y: e.y + 1, z: e.z }; if (e.st === 'dead' || e.st === 'dodge' || e.inv > 0 || walled(w, f, e)) return;
+  if (e.st === 'limit') { w.events.push({ type: say, id: e.id, by: f.id, kind, dmg: damage(w, f, e, K.dmg * .5), dir, v: 0, ...at }); return; }
   if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) {
     if (w.moves && e.parry > w.t) { e.parry = 0; gain(w, e, RULES.gaugeBlock * 2); f.bq = 0; beastDo(f, 'daze'); w.events.push({ type: 'counter', id: e.id, by: f.id, close: 0, ...at }); return; }
     e.guard -= K.cost || SPIRIT.beast.cost; e.guardWait = RULES.guardWait; damage(w, f, e, K.dmg * PRESS.dmg); e.vx = sin(dir) * 3; e.vz = cos(dir) * 3; if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, hard: 1, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); e.by = f.id; e.byT = 8; w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return;
   }
   if (e.shieldT > 0) { e.shield -= K.dmg * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
-  const aloft = soaring(e), dmg = damage(w, f, e, K.dmg); let v = 0; e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; if (w.melee) { f.duel = e.id; f.duelT = w.t + 2; } gain(w, f, kind === 'claw' || K.hold ? 3 : 6);
+  const aloft = soaring(e), dmg = damage(w, f, e, K.dmg); let v = 0; e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; if (w.melee) { f.duel = e.id; f.duelT = w.t + 2; } gain(w, f, kind === 'claw' || kind === 'lash' || K.hold ? 3 : 6); if (f.tideT > 0) { e.wetT = SPIRIT.tide.wet; e.burnT = 0; }
   if (kind === 'leap') { if (aloft && !e.rage) clip(w, e, f.id); v = K.down; interrupt(e, .55); fling(e, dir, 1, -v); e.driven = 0; }
   else if (K.kb) { v = launchSpeed(K, e.dmg, w.tune, f.surgeT > 0); interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, v, v * K.lift); e.driven = 0; e.inv = RULES.afterLaunch; if (w.melee) hurl(w, f, e); }
-  else { const k = K.hold ? 0 : 2.2; interrupt(e, K.hold ? .62 : .5); e.vx = sin(dir) * k; e.vz = cos(dir) * k; e.driven = 1; }
-  w.events.push({ type: 'maul', id: e.id, by: f.id, kind, dmg, dir, v, ...at });
+  else { const k = K.hold ? 0 : 2.2; interrupt(e, K.hold ? kind === 'drown' ? .8 : .62 : .5); e.vx = sin(dir) * k; e.vz = cos(dir) * k; e.driven = 1; }
+  w.events.push({ type: say, id: e.id, by: f.id, kind, dmg, dir, v, ...at });
 }
 function sendBlades(w, f, e, n) {
   const B = SPIRIT.swords; n = min(n, B.n - w.blades.reduce((k, b) => k + (b.by === f.id), 0)); if (n <= 0) return; for (let i = 0; i < n; i++) w.blades.push({ by: f.id, on: e.id, t: B.fly + i * B.gap, back: B.back }); w.events.push({ type: 'blades', id: f.id, on: e.id, n });
@@ -1097,14 +1157,14 @@ function flyShots(w) {
   if (w.shots.some(s => s.dead)) w.shots = w.shots.filter(s => !s.dead);
 }
 function struck(w, f, e, s) {
-  const K = ORB[s.kind], hurts = s.big ? s.kind === 'ice' ? ORB.power.ice : ORB.power.dmg : K.dmg + (s.n || 0) * ORB.more, at = { x: e.x, y: e.y + 1, z: e.z }, dir = s.yaw, tell = o => w.events.push({ type: 'elem', id: e.id, by: f.id, kind: s.kind, n: s.n || 0, big: s.big || 0, dir, ...at, ...o });
+  const K = ORB[s.kind], wet = e.wetT > 0, W = SPIRIT.tide, hurts = (wet && s.kind === 'bolt' ? W.shock : 1) * (s.big ? s.kind === 'ice' ? ORB.power.ice : ORB.power.dmg : K.dmg + (s.n || 0) * ORB.more), hold = (K.hold || 0) * (wet ? W.cold : 1), at = { x: e.x, y: e.y + 1, z: e.z }, dir = s.yaw, tell = o => w.events.push({ type: 'elem', id: e.id, by: f.id, kind: s.kind, n: s.n || 0, big: s.big || 0, dir, ...at, ...o });
   if (e.st === 'limit') return tell({ dmg: damage(w, f, e, hurts * .5) });
   if (e.st === 'guard' && abs(wrap(dir + PI - e.yaw)) < PI / 2) { e.guard -= s.big ? RULES.blockCost.fin : ORB.guard; e.guardWait = RULES.guardWait; damage(w, f, e, hurts * PRESS.dmg); if (e.guard > 0) { w.events.push({ type: 'block', id: e.id, by: f.id, hard: 1, ...at }); return; } e.store = 0; e.guard = RULES.guardMax / 2; interrupt(e, RULES.breakStun); w.events.push({ type: 'break', id: e.id, by: f.id, ...at }); return; }
   if (e.shieldT > 0) { e.shield -= hurts * w.tune.dmg; if (e.shield <= 0) e.shieldT = 0; w.events.push({ type: e.shieldT > 0 ? 'soak' : 'shieldBreak', id: e.id, by: f.id, ...at }); return; }
   const soar = soaring(e), dealt = damage(w, f, e, hurts); e.by = f.id; e.byT = 8; e.hurtBy = f.id; e.hurtT = 1; const cold = e.iceT, held = e.st === 'stun' ? max(cold, e.shockT) : 0; interrupt(e, max(K.stun, held)); e.iceT = cold; const push = held ? 0 : e.grounded ? 1.6 : 1; /* frozen stays frozen under the next shots, and ten in a row push nobody off */ e.vx = sin(dir) * push; e.vz = cos(dir) * push; e.driven = 1; let took = 0; const hop = [];
-  if (s.kind === 'fire') { e.burnT = K.burn; e.burnBy = f.id; took = 1; }
-  else if (s.kind === 'ice') { if ((e.iceCd <= 0 || s.big) && e.grounded) { took = 1; e.stun = K.hold; e.iceT = K.hold; e.iceCd = K.hold + K.again; e.vx = e.vz = 0; } } // never frozen in the air: that would be a sure fall
-  else if (e.shockCd <= 0) { took = 1; e.stun = e.shockT = K.hold; e.shockCd = K.again; e.vx = e.vz = 0; disarm(w, e, f); let q = null, d = K.jump; for (const o of w.f) if (o !== e && isEnemy(f, o) && !(o.inv > 0) && o.st !== 'limit' && o.shieldT <= 0 && abs(o.y - e.y) < 3 && horiz(o, e) < d) { d = horiz(o, e); q = o; }
+  if (s.kind === 'fire') { if (wet) e.wetT = 0; else { e.burnT = K.burn; e.burnBy = f.id; took = 1; } }
+  else if (s.kind === 'ice') { if ((e.iceCd <= 0 || s.big || wet) && e.grounded) { took = 1; e.wetT = 0; e.stun = hold; e.iceT = hold; e.iceCd = hold + K.again; e.vx = e.vz = 0; } } // never frozen in the air: that would be a sure fall
+  else if (e.shockCd <= 0) { took = 1; e.stun = e.shockT = hold; e.shockCd = K.again; e.vx = e.vz = 0; disarm(w, e, f); let q = null, d = K.jump; for (const o of w.f) if (o !== e && isEnemy(f, o) && !(o.inv > 0) && o.st !== 'limit' && o.shieldT <= 0 && abs(o.y - e.y) < 3 && horiz(o, e) < d) { d = horiz(o, e); q = o; }
     if (q) { hop.push(q.id); const h = damage(w, f, q, hurts * K.share); q.by = f.id; q.byT = 8; if (q.shockCd <= 0) { interrupt(q, K.hold * .6); q.shockT = K.hold * .6; q.shockCd = K.again; } w.events.push({ type: 'elem', id: q.id, by: f.id, kind: 'bolt', from: e.id, took: 1, dmg: h, dir, x: q.x, y: q.y + 1, z: q.z }); } }
   if (s.kind === 'bolt' && soar && !e.rage && (took || s.big)) { clip(w, e, f.id); return tell({ dmg: dealt, took }); }
   if (s.big && s.kind !== 'ice') { const v = launchSpeed(ORB.power, e.dmg, w.tune, f.surgeT > 0); interrupt(e, min(.75, .10 + v * .024)); fling(e, dir, v, v * ORB.power.lift); e.driven = 0; e.inv = RULES.afterLaunch; return tell({ dmg: dealt, took, v }); }
@@ -1119,7 +1179,7 @@ function breaking(w, f, inp) {
 /* One fighter's slot, flames and ice. A tap of any button cracks the ice a little sooner. */
 function orbTick(w, f, inp) {
   if (f.bladeT > 0 && (f.bladeT -= DT) <= 0) { if (w.solo >= 0) f.bladeT = DT; else { f.bladeT = 0; w.events.push({ type: 'sheathe', id: f.id }); } }
-  if (f.beastT > 0) beastTick(w, f, inp);
+  if (f.beastT > 0) beastTick(w, f, inp); else if (f.tideT > 0) tideTick(w, f, inp);
   if (w.solo >= 0) { if (f.slotT > 0) f.slotT -= DT; } else { if (f.slot && (f.slotT -= DT) <= 0) prize(w, f); if (f.fistT > 0 && (f.fistT -= DT) <= 0) fade(w, f); }
   if (f.burnT > 0 && !(w.solo >= 0)) { f.burnT = max(0, f.burnT - DT); f.dmg = min(999, f.dmg + ORB.fire.rate * w.tune.dmg * DT); const k = w.f[f.burnBy]; if (k) k.dealt += ORB.fire.rate * w.tune.dmg * DT; } if (f.iceT <= 0) return;
   if (inp.light || inp.heavy || inp.jump || inp.limit || inp.sign || f.bot && w.rng() < .04) { f.iceT -= ORB.ice.tap; f.stun -= ORB.ice.tap; w.events.push({ type: 'crack', id: f.id }); } f.iceT = max(0, f.iceT - DT); inp.sign = inp.mx = inp.mz = inp.light = inp.heavy = inp.jump = inp.limit = 0;
@@ -1208,7 +1268,7 @@ export function step(w, inputs = {}) {
       if (f.lives > 0 && f.t > R.respawn && !w.over) { comeBack(w, f); f.inv = R.spawnInv; w.events.push({ type: 'spawn', id: f.id }); }
       continue;
     }
-    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'shockT', 'shockCd', 'signT', 'bendT', 'chaseT', 'comboT', 'freshT', 'keepT']) if (f[k] > 0) f[k] -= DT;
+    for (const k of ['inv', 'dodgeCd', 'climbCd', 'chainT', 'bufT', 'byT', 'coyote', 'hurtT', 'noAtk', 'guardWait', 'zapCd', 'shieldT', 'surgeT', 'quickT', 'trapT', 'skyCd', 'iceCd', 'wetT', 'shockT', 'shockCd', 'signT', 'bendT', 'chaseT', 'comboT', 'freshT', 'keepT']) if (f[k] > 0) f[k] -= DT;
     if (f.outT && solo < 0) { beaten(w, f); if (f.st === 'dead') continue; } if (w.orbs) orbTick(w, f, inp); if (f.soarT > 0 || f.clipT > 0) soarTick(w, f); if (solo < 0 && f.boss && f.dmg >= SECOND.at && riser(w, f) && !['held', 'slung', 'toss', 'hold', 'climb', 'leap', 'limit'].includes(f.st) && f.y > isleAt(w, f.x, f.z, f.y).y - .5 && gnd(w, f.x, f.z, f.y) !== null) second(w, f);
     if (w.moves) breaking(w, f, inp);
     if (f.guardWait <= 0 && f.st !== 'guard') f.guard = min(R.guardMax, f.guard + R.guardRefill * DT);
@@ -1453,13 +1513,13 @@ function pickAll(w, f) {
   let on = null, fresh = null;
   for (const i of w.items) if (i.not === f.id && !(i.back > 0) && (i.back !== undefined || hypot(i.x - f.x, i.z - f.z) > 1.7)) i.not = -1;
   for (const i of w.items) if (i.wait <= 0 && !i.gone && hypot(i.x - f.x, i.z - f.z) < 1.1 && abs(i.y - f.y) < 1.3) {
-    if (i.type === 'weapon') { if (i.not === f.id || f.fistT > 0 || f.beastT > 0 || f.st === 'attack' || f.st === 'charge') continue; const uses = i.uses || RULES.uses;
+    if (i.type === 'weapon') { if (i.not === f.id || f.fistT > 0 || pet(f) || f.st === 'attack' || f.st === 'charge') continue; const uses = i.uses || RULES.uses;
       if (f.weapon !== 'none') {
         if (on || f.st !== 'free' || !f.grounded || hypot(f.vx, f.vz) > 2.5 || i.kind === f.weapon && uses <= f.uses) continue; on = i;
         if (f.swapId !== i.id) { f.swapId = i.id; f.swapT = 0; } if ((f.swapT += DT) < RULES.swap) continue; fresh = loose(w, f, i, .3); on = null;
       }
       f.weapon = i.kind; f.blade = i.blade || ''; f.uses = uses; f.chainT = 0; }
-    else if (i.type === 'orb') { if (theirs(w, f, i) || f.slot || (f.shots > 0 || f.fistT > 0 || f.beastT > 0) && w.orbs?.spots) continue; /* throw yours first: the others are for somebody else */ i.gone = 1; openOrb(w, f, i); continue; }
+    else if (i.type === 'orb') { if (theirs(w, f, i) || f.slot || (f.shots > 0 || f.fistT > 0 || pet(f)) && w.orbs?.spots) continue; /* throw yours first: the others are for somebody else */ i.gone = 1; openOrb(w, f, i); continue; }
     else if (i.rise && f.bot || !wants(f, i.kind)) continue; // a prize out of the stone is a person's
     const who = i.type === 'power' ? power(w, f, i.kind) : [f.id];
     i.gone = 1; w.events.push({ type: 'pickup', id: f.id, item: i, swap: fresh ? 1 : 0, who });
@@ -1473,7 +1533,7 @@ export function ko(w, f) {
   const k = f.byT > 0 ? w.f[f.by] : null; if (k) k.kos++;
   f.falls++; if (f.sunk && w.t - f.sunk < 4 && !k) w.sunk = (w.sunk || 0) + 1; if (!w.endless && !f.pal) f.lives--; f.gauge /= 2;
   w.events.push({ type: 'ko', id: f.id, trap: f.trapT > 0 ? 1 : 0, by: k ? k.id : -1, x: f.x, y: f.y, z: f.z });
-  f.outT = 0; Object.assign(f, { st: 'dead', pit: null, t: 0, move: null, vx: 0, vy: 0, vz: 0, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, slot: '', slotT: 0, fistT: 0, soarT: 0, clipT: 0, bladeT: 0, beastT: 0, bst: '', bon: -1, kept: null, el: '', shots: 0, burnT: 0, iceT: 0, shockT: 0 }); /* a spirit you haven't called stays with you */
+  f.outT = 0; Object.assign(f, { st: 'dead', pit: null, t: 0, move: null, vx: 0, vy: 0, vz: 0, weapon: 'none', shieldT: 0, surgeT: 0, quickT: 0, wings: 0, slot: '', slotT: 0, fistT: 0, soarT: 0, clipT: 0, bladeT: 0, beastT: 0, tideT: 0, wetT: 0, bst: '', bon: -1, kept: null, el: '', shots: 0, burnT: 0, iceT: 0, shockT: 0 }); /* a spirit you haven't called stays with you */
   const alive = new Set(w.f.filter(x => x.lives > 0 && !x.pal).map(x => x.team));
   if (!alive.has(f.team) && !w.places.includes(f.team)) { w.places.unshift(f.team); if (w.full && alive.size > 1) w.events.push({ type: 'squadOut', team: f.team, left: alive.size }); }
   if (alive.size <= 1 && !w.over) { if (alive.size && !w.places.includes([...alive][0])) w.places.unshift([...alive][0]); w.over = true; w.winner = alive.size ? [...alive][0] : f.team; w.events.push({ type: 'end' }); }
@@ -1629,15 +1689,18 @@ function think(w, f) {
   if (!f.grounded && f.st === 'free' && e.juggle === f.id && d < 2.4 && abs(e.y - f.y) < 1.8) { o.light = 1; a.plan = 5; return o; }
   if (a.up && e.juggle === f.id && f.grounded && d < 3 && f.st === 'free') { o.jump = 1; o.mx = ux; o.mz = uz; return o; }
 
+  if (f.grounded && f.st === 'free') for (const q of w.f) if (q.tideT > 0 && isEnemy(f, q)) { // a wave is coming, or the floor begins to turn: some jump
+    const K = SPIRIT.tide[q.bst], x = f.x - q.bx, z = f.z - q.bz, on = x * sin(q.byaw) + z * cos(q.byaw); if ((q.bst === 'swell' || q.bst === 'surge') && abs(x * cos(q.byaw) - z * sin(q.byaw)) < K.wide + .4 && on > waveAt(K, q.bu) && on - waveAt(K, q.bu) < 3.2 && rnd() < L.sign * .5) { o.jump = 1; return o; }
+    if (q.bst === 'storm' && !q.bstep && q.well && hypot(f.x - q.well[0], f.z - q.well[2]) < 2.2 && rnd() < L.sign * .4) { o.jump = 1; o.mx = ux; o.mz = uz; return o; } }
   if (f.spirit && f.gauge < 100 && !queue && f.st === 'free' && f.noAtk <= 0 && d < 5 && canCall(w, f) && rnd() < .04) { o.sign = 1; return o; }
-  if (f.beastT > 0 && f.st === 'free' && f.grounded && d < 9) { // the lion does the work: stay out of reach, and send it in
+  if (pet(f) && f.st === 'free' && f.grounded && d < 9) { // the lion does the work: stay out of reach, and send it in
 const k = d < 3.2 ? 1 : d < 5 ? .5 : 0; o.mx = -ux * k + uz * a.side * .7; o.mz = -uz * k - ux * a.side * .7; if (m < 2.6) { o.mx += inX * 1.5; o.mz += inZ * 1.5; }
-    if (f.bst === 'heel' && !queue && e.inv <= 0 && rnd() < .12) { if (e.st === 'stun' || e.st === 'guard' || rnd() < .35) { if (rnd() < .4) o.charge = 1; else o.heavy = 1; } else o.light = 1; } else if (f.bst === 'crouch' && f.bheld) { if (f.bu < SPIRIT.beast.pounce.full + .05) o.charge = 1; } else if (f.bst === 'claw' && f.bq < 3 && rnd() < .15) o.light = 1; return o;
+    if (f.bst === 'heel' && !queue && e.inv <= 0 && rnd() < .12) { if (e.st === 'stun' || e.st === 'guard' || rnd() < .35) { if (rnd() < .4) o.charge = 1; else o.heavy = 1; } else o.light = 1; } else if ((f.bst === 'crouch' || f.bst === 'draw') && f.bheld) { if (f.bu < SPIRIT.beast.pounce.full + .1) o.charge = 1; } else if ((f.bst === 'claw' || f.bst === 'lash') && f.bq < 3 && rnd() < .15) o.light = 1; return o;
   }
   if (f.sign && f.signT <= 0 && f.gauge < 100 && !queue && f.st === 'free' && f.grounded && f.noAtk <= 0 && e.inv <= 0 && e.grounded && abs(e.y - f.y) < 1 && d > SIGNS[f.sign].near && d < SIGNS[f.sign].far && m > (f.sign === 'dash' ? 1.5 : .6) && rnd() < L.sign * (e.st === 'guard' ? 2 : 1)) { o.sign = 1; o.mx = ux; o.mz = uz; a.wait = L.wait[0]; if (f.sign === 'pull') a.wait = 0; return o; }
   if (f.shots > 0 && !queue && f.st === 'free' && f.noAtk <= 0 && e.inv <= 0 && d < 9 && d > .8 && abs(e.y - f.y) < 3 && e.iceT <= 0 && rnd() < .045) { o.light = 1; o.mx = ux * .4; o.mz = uz * .4; return o; }
   // Go for a weapon or power-up when nobody is close.
-  let goal = null; for (const i of w.items) if (!f.weak && i.wait < 1.2 && (i.type === 'orb' && !theirs(w, f, i) && !f.slot && !f.shots && !(f.fistT > 0) && !(f.beastT > 0) || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && !(f.fistT > 0) && !(f.beastT > 0) && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }
+  let goal = null; for (const i of w.items) if (!f.weak && i.wait < 1.2 && (i.type === 'orb' && !theirs(w, f, i) && !f.slot && !f.shots && !(f.fistT > 0) && !pet(f) || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && !(f.fistT > 0) && !pet(f) && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }
   if (goal && (d > 2.6 || goal.q < 2)) { if (goal.i.type !== 'weapon' || f.weapon === 'none' || goal.q > .6) walk(goal.i.x, goal.i.z); if (goal.i.y > f.y + .5 && goal.q < 3 && f.grounded) o.jump = 1; return o; }
 
   if (queue && f.st === 'free' && f.grounded) { // not my turn: wait in front of them, in plain sight, a step back

@@ -44,7 +44,7 @@ function strokes() {
 }
 /* Every arena is built from the one drawn material (toonMat in stage.js), so the brush goes on there, once. */
 { const L = THREE.ShaderLib.toon, put = (k, a, b) => { if (!L[k].includes(a)) throw Error('mood: no ' + a); L[k] = L[k].replace(a, b); };
-  L.uniforms = { ...L.uniforms, moT: { value: strokes() } };
+  L.uniforms = { ...L.uniforms, moT: { value: typeof document === 'undefined' ? null : strokes() } };
   put('vertexShader', '#include <common>', '#include <common>\nvarying vec3 moP, moN;');
   put('vertexShader', '#include <fog_vertex>', `#include <fog_vertex>
   moP = transformed; moN = normal;
