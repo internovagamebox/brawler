@@ -28,8 +28,8 @@ export class Keeper {
   out(k) { if (this.here) this.sql.exec('DELETE FROM phones WHERE h = ?', k); return true; }
 }
 
-/* open(name): that player's Keeper, or something that answers like it. google: other addresses, for the tests. Answers null when the request is not about accounts. */
-export async function account(req, env, open, google = GOOGLE) {
+/* open(name): that player's Keeper, or something that answers like it. google: other addresses, for the tests. gone(who): the account was deleted, so whatever else is kept about it goes too. Answers null when the request is not about accounts. */
+export async function account(req, env, open, google = GOOGLE, gone = () => {}) {
   const u = new URL(req.url), what = u.pathname.match(/^\/account\/(google|back|enter|save|out|delete)$/)?.[1]; if (!what) return new Response('Not found', { status: 404 }); const ready = env.GOOGLE_ID && env.GOOGLE_SECRET, home = to => (to === 'site' ? 'https://' + HOMES[0] : u.origin) + '/#hi=';
   if (what === 'google') {
     const c = u.searchParams.get('c') || '', to = u.searchParams.get('to') === 'site' ? 'site' : ''; if (req.method !== 'GET' || !/^[0-9a-f]{64}$/.test(c)) return new Response('Not from here', { status: 400 }); if (!ready) return go(home(to) + 'off');
@@ -47,5 +47,5 @@ export async function account(req, env, open, google = GOOGLE) {
   let m; try { const t = await req.text(); if (t.length > RULE.size) return say({}, 413); m = JSON.parse(t); } catch { return say({}, 400); } const [who, key] = String((what === 'enter' ? m?.t : m?.k) || '').split('.'); if (!/^[0-9a-f]{40}$/.test(who) || !/^[0-9a-f]{48}$/.test(key || '')) return say({}, 403); const K = open(who), h = await hash(key);
   const pass = async () => shopOn(env) ? { pass: await K.buys('pass', modeOf(env)) } : {};
   if (what === 'enter') { if (!/^[0-9a-f]{64}$/.test(m.v || '')) return say({}, 403); const k = secret(), save = await K.enter(h, await hash(m.v), await hash(k), m.save || {}); return save ? say({ k: who + '.' + k, save, ...await pass() }) : say({}, 403); }
-  if (what === 'save') { const r = await K.keep(h, { save: m.save, all: m.all ? 1 : 0, have: +m.have || 0 }); return r ? say({ ...r, ...await pass() }) : say({}, 403); } if (what === 'out') { await K.out(h); return say({ ok: 1 }); } return await K.erase(h) ? say({ ok: 1 }) : say({}, 403);
+  if (what === 'save') { const r = await K.keep(h, { save: m.save, all: m.all ? 1 : 0, have: +m.have || 0 }); return r ? say({ ...r, ...await pass() }) : say({}, 403); } if (what === 'out') { await K.out(h); return say({ ok: 1 }); } if (!await K.erase(h)) return say({}, 403); await gone(who); return say({ ok: 1 });
 }

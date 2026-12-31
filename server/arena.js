@@ -11,7 +11,7 @@ const { min, max, ceil } = Math, MAPS = ['arena', 'arena', 'tower'], CAST = ['ta
 const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 
 export class Arena {
-  constructor({ code, send, close, may = null, won = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, won, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
+  constructor({ code, send, close, may = null, won = null, came = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, won, came, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
   get here() { return [...this.all.values()].filter(p => p.conn); }
   get seats() { return this.rules ? SEATS : RULE.players; }
   /* Quick fight: the friend who made the link chooses whether the two fight each other or together [owner, Dec 29, 2026]. */
@@ -27,7 +27,7 @@ export class Arena {
     this.n = place; this.teams = []; let id = 0;
     for (const t of teams.slice(0, ROOM.squads)) this.teams.push(t.players.slice(0, ROOM.squad).map(q => this.book(q, t.flag, id++)));
   }
-  book(q, flag, id) { const p = { key: q.key, id, conn: null, flag, look: q.look, fit: q.fit, cape: q.cape, prize: q.prize || '', name: q.name || '', ready: -1, at: '', queue: [], held: null, quiet: 99, seq: 0, said: 0 }; this.all.set(p.key, p); return p; }
+  book(q, flag, id) { const p = { key: q.key, id, conn: null, flag, look: q.look, fit: q.fit, cape: q.cape, prize: q.prize || '', name: q.name || '', by: q.by || '', ready: -1, at: '', queue: [], held: null, quiet: 99, seq: 0, said: 0 }; this.all.set(p.key, p); return p; }
   /* Somebody new for a Fight that is already on: they take over a computer fighter, with the hearts and damage it has, in the first 45 seconds [owner, Dec 30, 2026]. Never a real person's.
      On their own country's team if it has a computer fighter; otherwise a team of computers fights for their country from now on. False: no place, or too late. beside: the friend they came to. */
   late(q) {
@@ -37,7 +37,7 @@ export class Arena {
     const mine = new Map([...this.all.values()].map(p => [p.seat, p])), T = Array.from({ length: Math.max(...this.crew.map(c => c.team)) + 1 }, (_, t) => { const l = w.f.filter(f => f.team === t); return { t, flag: this.crew[l[0].id].flag, real: l.filter(f => mine.has(f.id)), free: l.filter(f => !mine.has(f.id) && f.lives > 0) }; }).filter(t => t.free.length), hearts = t => t.free.reduce((n, f) => n + f.lives, 0);
     const own = T.filter(t => t.flag === q.flag), to = own.find(t => t.real.some(f => mine.get(f.id).key === q.beside)) || own.sort((a, b) => b.real.length - a.real.length)[0] || T.filter(t => !t.real.length).sort((a, b) => hearts(b) - hearts(a))[0]; if (!to) return false;
     const seat = to.free.sort((a, b) => b.lives - a.lives || a.dmg - b.dmg)[0].id, was = this.crew.map(c => JSON.stringify(c)); for (const c of this.crew) if (c.team === to.t) c.flag = q.flag;
-    const { hero } = this.crew[seat]; this.crew[seat] = { team: to.t, flag: q.flag, bot: null, hero: q.look || hero, ...(q.fit ? { fit: q.fit } : {}), ...(q.cape ? { cape: 1 } : {}), ...(q.prize ? { prize: q.prize } : {}), ...(q.name ? { name: q.name } : {}) };
+    const { hero } = this.crew[seat]; this.crew[seat] = { team: to.t, flag: q.flag, bot: null, hero: q.look || hero, ...(q.fit ? { fit: q.fit } : {}), ...(q.cape ? { cape: q.cape } : {}), ...(q.prize ? { prize: q.prize } : {}), ...(q.name ? { name: q.name } : {}) };
     w.f[seat].sign = S.signOf(this.crew[seat].hero); w.f[seat].style = S.styleOf(this.crew[seat].hero);
     const flags = []; for (const c of this.crew) flags[c.team] = c.flag; const tags = tagsOf(flags); for (const c of this.crew) if (tags[c.team]) c.tag = tags[c.team]; else delete c.tag;
     Object.assign(this.book(q, q.flag, id), { seat, late: true, own: new Int32Array(OWN.length), last: 0, ack: 0, fresh: true, low: 99, lowT: 0, again: false });
@@ -51,6 +51,9 @@ export class Arena {
 
   /* A global Fight is won: one more for that country, if a real player of the winning team is still here and took part in it (ranks.js). */
   score() { const t = this.w.winner; if (this.won && this.here.some(p => this.crew[p.seat]?.team === t && p.acts >= RULE.played)) this.won(this.crew.find(c => c.team === t).flag); }
+
+  /* Somebody who came by a friend's link has fought to the end and taken part: the friend is thanked (pals.js). */
+  thank() { for (const p of this.here) if (p.by && p.acts >= RULE.played) { this.came?.(p.by, p.key); p.by = ''; } }
 
   /* ---------- who is here ---------- */
   hello(conn, m, sure) {
@@ -88,7 +91,7 @@ export class Arena {
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
   cast(teams, o, pick) {
-    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: RULE.bot, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: 1 } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
+    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: RULE.bot, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: p.cape } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
   }
   /* A custom room: the host's rules, and the friends in the squads those rules give them. */
   beginRoom() {
@@ -145,7 +148,7 @@ export class Arena {
     else if (this.phase === 'count') { const was = ceil(this.left); this.left -= dt; if (this.left <= 0) this.begin(); else if (ceil(this.left) !== was) this.tell(); }
     else if (this.phase === 'fight' && this.hold > 0) this.hold -= dt;
     else if (this.phase === 'fight') {
-      this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) { this.over = 1; if (this.teams) this.score(); } }
+      this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) { this.over = 1; if (this.teams) this.score(); this.thank(); } }
       if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again || p.seat === undefined)) { // on to the next arena
         if (this.teams) { this.phase = 'done'; for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'done' })); this.close(p.conn, 'done'); } return; }
         for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; this.phase = 'wait'; this.idle = 0; this.tell(); } }

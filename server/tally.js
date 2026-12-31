@@ -1,5 +1,5 @@
 // The daily totals: how many, never who. No address, no id and no time is kept, only a number for each thing on each day.
-const FLAG = /^flag-[a-z]{2}$/, KNOWN = new Set(['open', ...['fight', 'friend', 'custom', 'tour'].flatMap(k => ['start-' + k, 'end-' + k]), ...Array.from({ length: 8 }, (_, i) => ['reach-' + i, 'win-' + i]).flat()]);
+const FLAG = /^flag-[a-z]{2}$/, KNOWN = new Set(['open', 'invite', 'dare-won', ...['fight', 'friend', 'custom', 'tour', 'dare'].flatMap(k => ['start-' + k, 'end-' + k]), ...Array.from({ length: 8 }, (_, i) => ['reach-' + i, 'win-' + i]).flat()]);
 export const HOMES = ['brawler-murex.vercel.app']; // the website may send its totals here too
 /* What a phone sent, as [name, how many]. Anything unknown or silly is dropped, so nobody can fill the list or make up big numbers. */
 export function read(text) { if (typeof text !== 'string' || text.length > 1500) return []; const m = new Map(); for (const l of text.split('\n').slice(0, 40)) { const [k, n] = l.split(' '); if ((KNOWN.has(k) || FLAG.test(k)) && /^\d{1,2}$/.test(n) && +n > 0) m.set(k, Math.min(20, +n)); } return [...m]; }

@@ -1,0 +1,9 @@
+// The page behind a friend's link. A message app reads its title and picture; a person is taken straight on into the game [owner, Dec 31, 2026].
+import { readLink, query, words } from '../site/links.js';
+const safe = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export function card(url) {
+  const u = new URL(url), l = readLink(u.pathname); if (!l) return new Response(null, { status: 302, headers: { Location: '/', 'Cache-Control': 'no-store' } });
+  const { title, text } = words(l), to = query(l), pic = `${u.origin}/card/${l.kind === 'c' ? 'dare-' + (l.stop + 1) : l.look || 'any'}.jpg`, og = { type: 'website', title, description: text, image: pic, 'image:width': 1200, 'image:height': 630, url: u.origin + u.pathname, site_name: 'Brawler World Cup' };
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${safe(title)}</title><meta name="description" content="${safe(text)}">${Object.entries(og).map(([k, v]) => `<meta property="og:${k}" content="${safe(v)}">`).join('')}<meta name="twitter:card" content="summary_large_image"><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;padding:20px;text-align:center;background:#141a3c;color:#fff;font:700 20px system-ui,sans-serif}a{padding:16px 40px;background:#ffd21f;color:#141a3c;text-decoration:none}</style></head><body><p>${safe(title)}</p><a id="go" href="${safe(to)}">Play</a><script src="/go.js"></script></body></html>`;
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+}

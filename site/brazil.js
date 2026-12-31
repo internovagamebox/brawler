@@ -196,5 +196,7 @@ export const BRAZIL = {
 const gone = f => !f.grounded;
 /* Three stars: win; win with every heart left; find all three hidden coins. */
 export const stars = w => [w.winner === 0, w.winner === 0 && w.f[0].falls === 0, w.winner === 0 && w.quest.coins.every(c => c.got)];
+/* Straight to Vento, for a friend's time to beat: every sun is broken, nobody else is left, and you stand on the peak across from him. */
+export function atBoss(w) { const q = w.quest, p = w.f[0], c = champOf(w), I = at(w, 'peak'); q.suns = [0, 0, 0]; q.n = q.leg = 3; q.way = LEGS[3].indexOf('peak'); q.pos = [3, q.way]; q.check = ISLE.peak; for (const f of w.f) if (f.id && f !== c && !f.pal) { f.st = 'dead'; f.lives = 0; } const a = Math.atan2(c.x - I.x, c.z - I.z) || 0, r = hypot(c.x - I.x, c.z - I.z) > 2 ? 3.2 : 6; Object.assign(p, { x: I.x - sin(a) * r, y: I.y, z: I.z - cos(a) * r, yaw: a, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); p.yaw = Math.atan2(c.x - p.x, c.z - p.z); }
 /* The preview's short cut: in the back alley of the town, a few steps from the music, with nobody waiting there. */
 export function skip(w) { const q = w.quest, p = w.f[0], [x, z] = cell(2, 5); q.suns[0] = 0; q.n = q.leg = 1; q.way = 1; q.check = ISLE.town; q.pos = [1, 1]; Object.assign(p, { x, y: TOWN.y, z, yaw: PI / 2, vx: 0, vy: 0, vz: 0, grounded: true, st: 'free' }); const [i, j] = cell(3, 5); for (const f of w.f) if (f.id && hypot(f.x - i, f.z - j) < 1) { f.st = 'dead'; f.lives = 0; } }

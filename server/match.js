@@ -29,7 +29,7 @@ export class Doorman {
   place(p, code, note = '') { const e = this.lobby.enter(p.key, { flag: p.flag, code }); p.note = note || e.note; if (e.room.phase === 'fighting') this.slip(p, e.room, code); else this.tell(e.room); }
   /* The fight server has the last word: it knows which fighters are still up and how long it has been going. A no closes that fight to newcomers, and the next place is tried. */
   async slip(p, r, code) {
-    const { key, flag, look, fit, cape, prize, name } = p, beside = r.squads.find(q => q.players.includes(key)).players.find(k => k !== key) || '', fine = await this.within(() => this.join(r.fight, { key, flag, look, fit, cape, prize, name, beside }));
+    const { key, flag, look, fit, cape, prize, name, by } = p, beside = r.squads.find(q => q.players.includes(key)).players.find(k => k !== key) || '', fine = await this.within(() => this.join(r.fight, { key, flag, look, fit, cape, prize, name, by, beside }));
     if (this.all.get(key) !== p) return; if (!fine) { this.shut(r); return this.place(p, code, code ? 'full' : ''); }
     r.seen.add(key); this.off(p, { t: 'meet', code: r.fight, stay: this.lobby.players.get(key)?.stay || '', late: 1 });
   }
@@ -53,7 +53,7 @@ export class Doorman {
   async start(r) {
     r.booked = true; r.phase = 'booking'; let code; do code = this.lobby.newCode(); while (this.taken.has(code)); this.taken.add(code);
     const list = r.squads.flatMap(q => q.players).map(k => this.all.get(k)).filter(Boolean), n = {}; for (const p of list) if (p.where) n[p.where] = (n[p.where] || 0) + 1;
-    const order = { place: r.id % 3, teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape, prize, name }) => ({ key, look, fit, cape, prize, name })) })) };
+    const order = { place: r.id % 3, teams: r.squads.filter(q => q.players.length).map(q => ({ flag: q.flag, players: q.players.map(k => this.all.get(k)).filter(Boolean).map(({ key, look, fit, cape, prize, name, by }) => ({ key, look, fit, cape, prize, name, by })) })) };
     const near = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; // the fight runs where most of its players are
     const fine = await this.within(async () => { await this.book(code, order, near); return true; });
     if (fine) Object.assign(r, { phase: 'fighting', fight: code, seen: new Set(list.map(p => p.key)), startedAt: this.lobby.t + DOOR.land });

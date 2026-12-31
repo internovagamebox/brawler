@@ -35,7 +35,7 @@ form{background:#fff;border-radius:14px;padding:22px;max-width:420px;display:gri
 </div>
 </main>
 <script>
-const $ = i => document.getElementById(i), STOPS = ['Brazil', 'Mexico', 'Nigeria', 'Egypt', 'Japan', 'England', 'Iceland', 'USA'], KINDS = { fight: 'Quick fight', friend: 'With a friend', custom: 'Own room', tour: 'World Tour' }, names = new Intl.DisplayNames(['en'], { type: 'region' }), own = { en: 'England', sx: 'Scotland', wl: 'Wales' }, name = c => own[c] || names.of(c.toUpperCase());
+const $ = i => document.getElementById(i), STOPS = ['Brazil', 'Mexico', 'Nigeria', 'Egypt', 'Japan', 'England', 'Iceland', 'USA'], KINDS = { fight: 'Quick fight', friend: 'With a friend', custom: 'Own room', tour: 'World Tour', dare: 'A friend’s time' }, names = new Intl.DisplayNames(['en'], { type: 'region' }), own = { en: 'England', sx: 'Scotland', wl: 'Wales' }, name = c => own[c] || names.of(c.toUpperCase());
 let rows = [], span = 7; const dayAt = i => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), num = n => n.toLocaleString('en'), pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const row = (label, bars, say) => { const r = el('div', 'row'), b = el('div', 'bar'); for (const w of bars) { const i = el('i'); i.style.width = w + '%'; b.append(i); } r.append(el('b', '', label), b, el('span', '', say)); return r; };

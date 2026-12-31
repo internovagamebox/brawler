@@ -1,7 +1,7 @@
 // Animation: poses are targets for the hips, spine, hands, feet and weapon; elbows and knees are solved each frame.
 // Attacks run on the fight rules' own clock (wind-up, strike, recovery), so what you see is when it hits.
 import * as THREE from 'three';
-import { FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth } from './heroes.js';
+import { FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth, crewCloth } from './heroes.js';
 
 const { floor, sin, cos, min, max, abs, PI, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -462,7 +462,7 @@ export class Rig {
   }
   makeCape(tex) { // the flag, worn as a short cape: a small cloth of 5 by 7 points, from the shoulders to the seat
     const n = this.cw = 5, m = this.ch = 7, g = new THREE.PlaneGeometry(1, 1, n - 1, m - 1); this.cape = Array.from({ length: n * m }, (_, i) => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.capeFresh = 1;
-    this.capeMesh = new THREE.Mesh(g, clothMat(flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
+    this.capeMesh = new THREE.Mesh(g, clothMat(this.caped === 'crew' || this.caped === 2 ? crewCloth() : flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
     this.capeMesh.matrixAutoUpdate = false; this.capeMesh.frustumCulled = false;
   }
   dispose() { this.capeMesh.geometry.dispose(); this.capeMesh.material.dispose(); this.patch?.material.dispose(); this.back?.children.forEach(m => m.material.dispose()); this.mat.dispose(); this.inkM.dispose(); this.mesh.skeleton.dispose(); }
