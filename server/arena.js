@@ -91,7 +91,7 @@ export class Arena {
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
   cast(teams, o, pick) {
-    return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: this.level, rng: this.rng, ...o }).map(({ p, ...c }, i) => { if (p) p.seat = i; return { ...c, hero: p?.look || pick(i), ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: p.cape } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
+    const mates = {}; return fillTeams(teams.map(l => ({ flag: l[0].flag, seats: l.map(p => ({ p, flag: p.flag, bot: null })) })), { pool: POOL, level: this.level, rng: this.rng, ...o }).map(({ p, ...c }, i, all) => { if (p) p.seat = i; const has = mates[c.team] ||= new Set(all.filter(q => q.team === c.team && q.p).map(q => q.p.look)); let hero = p?.look || pick(i); if (!p) { if (has.has(hero)) hero = CAST.find(k => !has.has(k)) || hero; has.add(hero); } /* nobody gets a computer team-mate who looks like them */ return { ...c, hero, ...(p?.fit ? { fit: p.fit } : {}), ...(p?.cape ? { cape: p.cape } : {}), ...(p?.prize ? { prize: p.prize } : {}), ...(p?.name ? { name: p.name } : {}) }; });
   }
   /* A custom room: the host's rules, and the friends in the squads those rules give them. */
   beginRoom() {
@@ -115,7 +115,7 @@ export class Arena {
   go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', you: p.seat, crew: this.crew, ...(this.rules ? { rules: this.rules } : {}), fall: this.hold, at: this.w.f.map(f => [f.x, f.y, f.z, f.yaw].map(v => Math.round(v * 1000) / 1000)) }); }
   /* The next thing this player's thumbs did. A late one repeats the last; when they pile up, two are joined so nobody falls behind. */
   input(p) {
-    const Q = p.queue; p.low = min(p.low, Q.length); if (++p.lowT > 90) { if (p.low > 2 && Q.length > 1) this.join(Q); p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
+    const Q = p.queue; p.low = min(p.low, Q.length); /* steps that always lie waiting are pure delay: two or more go soon, a single one a little later [Jan 1, 2027] */ if (++p.lowT > 60) { if ((p.low > 1 || p.low && (p.ones = (p.ones || 0) + 1) > 2) && Q.length > 1) { this.join(Q); p.ones = 0; } else if (!p.low) p.ones = 0; p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
     if (Q.length) { p.held = Q.shift(); p.ack = p.held.seq; this.lag.set(p.seat, max(0, min(RULE.late, this.tick - p.held.view))); return p.held; }
     return p.held ? { ...p.held, light: 0, heavy: 0, jump: 0, limit: 0, sign: 0 } : {};
   }

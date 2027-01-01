@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { margin } from './sim.js';
 const { abs, sin, cos, min, max, atan2, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, smooth = k => (k = clamp(k, 0, 1)) * k * (3 - 2 * k);
-export const DROP = { fall: 3.55, cut: 1.0, high: 105, slant: .42, low: 20, land: .55, ready: .55, late: .30 }; // seconds and metres. The view from above lasts 2.5 s [owner, Dec 29, 2026]
+export const DROP = { fall: 3.55, cut: 1.0, high: 105, slant: .42, low: 20, land: .55, ready: .55, late: .30, short: 2.5 }; // seconds and metres. The view from above lasts 2.5 s [owner, Dec 29, 2026]
 const TOTAL = DROP.fall + DROP.land + DROP.ready;
 
 /* The direction to come in from: behind you if that way is clear, otherwise the nearest direction without a platform in it.
@@ -19,8 +19,9 @@ export class SkyDrop {
     this.seeds = Array.from({ length: 26 }, (_, i) => ({ a: i * 2.4, r: 2.3 + (i * 7 % 10) * .42, k: i * .137 % 1, s: .8 + (i * 3 % 5) * .15 }));
   }
   /* who: which fighters come down. The others are already standing at their posts. */
-  start(world, who, done) {
-    this.world = world; this.done = done; this.home = null; this.t = 0; this.on = true; this.hit = new Set(); this.windy = false; this.me = world.f[0]; this.from = new Map();
+  /* left: seconds there are for it. A phone that is a little behind starts further down. live: the fight goes on meanwhile. */
+  start(world, who, done, left = 9, live = false) {
+    this.world = world; this.done = done; this.home = null; this.live = live; this.t = max(0, TOTAL - left); this.on = true; this.hit = new Set(); this.windy = false; this.me = world.f[0]; this.from = new Map();
     const mine = clearWay(world, this.me, this.calm); let n = 0;
     for (const f of world.f) if (who(f)) { const mate = f.id && f.team === this.me.team, k = mate ? n++ : 0; this.from.set(f.id, mate ? { ...mine, late: .10 + .10 * k, side: k % 2 ? -1 : 1 } : { ...(f.id ? clearWay(world, f) : mine), late: f.id ? DROP.late * ((f.id * 5 % 7) / 6 - .35) : 0, side: 0 }); } // your squad comes down beside you, rivals a moment before or after
     this.face = Object.fromEntries([...this.from].map(([id]) => [id, Object.create(world.f[id])])); this.lines.visible = !this.calm;

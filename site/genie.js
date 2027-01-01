@@ -118,6 +118,7 @@ const RAYS = 'vec2 p = u * 2. - 1.; float l = length(p), a = atan(p.y, p.x) / 6.
 const GUST = 'vec2 p = u * 2. - 1.; float l = length(p), a = atan(p.y, p.x), e = 1. - (1. - k) * (1. - k), f = n(vec2(a * 5., l * 7. - k * 9.)); float band = smoothstep(e - .30 * (1. - k) - .05, e, l) * step(l, e); if (band < .25 + f * .45) discard; vec3 o = mix(c, vec3(1., .98, .82), step(.62, band + f * .25)); gl_FragColor = vec4(o, .92 * (1. - smoothstep(.7, 1., k)));';
 const flat = (g, frag, x, y, z, R, c, d, o = {}) => g.fx.shape(new THREE.PlaneGeometry(2, 2), frag, c, d, { order: 4, ...o, tick: m => { m.rotation.x = -PI / 2; m.position.set(x, y, z); m.scale.setScalar(R); } });
 const roar = (g, v, k, r = 1) => { g.snd('unleash', k * .8, v, .6 * r); g.snd('wind', k * .7, v, .8 * r); };
+export const DRAWN = [PILLAR, RAYS, GUST]; // for warm.js
 export const WISHES = new Set(['wish', 'aim', 'slam', 'boom', 'bless', 'smote']);
 export function genieEvent(g, e, f, v, own, mine) {
   const { fx, snd, M, calm } = g, [c, c2, c3] = FLAME, L = v.genie, k = mine ? 1 : own, big = !e.left;

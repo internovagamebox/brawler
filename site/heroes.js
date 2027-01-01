@@ -53,7 +53,7 @@ void main(){
   vN = normalize(mat3(modelMatrix) * objectNormal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform vec3 airC, floorC, lightC, shadeC, edgeC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
+uniform vec3 pal[12]; uniform vec3 sun, glowC; uniform float flash, glow; uniform sampler2D face, skin, bump; uniform float paint; uniform vec4 dye; uniform vec2 faceAt; varying vec3 vN, vV, vW, vP; varying vec2 vUv2; varying float vS, vA, vK; uniform vec3 airC, floorC, lightC, shadeC, edgeC; uniform float rich, fire, fireT, gilt; uniform vec3 fireC[4];
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 ${BURNT}
@@ -61,7 +61,7 @@ void main(){
   /* Painted models run the very same steps as the others, and their picture is blended in with plain sums. */
   float own = step(.5, vK); vec4 skinT = texture2D(skin, vUv2); int s = int(vS + .5); vec3 c = pal[0]; for (int i = 1; i < 12; i++) if (i == s) c = pal[i];
   vec3 k2 = mix(pal[2], pal[3], smoothstep(.4, .6, skinT.b / max(skinT.r + skinT.b, .01))); k2 = mix(vec3(dot(k2, vec3(.3, .59, .11))), k2, .84) * max(skinT.r, skinT.b);
-  vec3 coat = mix(skinT.rgb, k2, step(1.5, vK) * max(smoothstep(.42, .64, (skinT.r - max(skinT.g, skinT.b * .5)) / max(skinT.r, .01)), smoothstep(.08, .34, (skinT.b - max(skinT.r, skinT.g)) / max(skinT.b, .01)))); c = mix(c, coat, own); float made = 1.; // 21: painted cloth in the country's two colours, kept in the picture as pure red and pure blue
+  vec3 coat = mix(skinT.rgb, k2, step(1.5, vK) * max(smoothstep(.42, .64, (skinT.r - max(skinT.g, skinT.b * .5)) / max(skinT.r, .01)), smoothstep(.08, .34, (skinT.b - max(skinT.r, skinT.g)) / max(skinT.b, .01)))); if (dye.a > .5) { float gy = dot(coat, vec3(.3, .59, .11)), cloth2 = step(.90, skinT.a) * (1. - smoothstep(1.44, 1.50, vP.y)); coat = mix(coat, mix(dye.rgb * (gy * 1.9 + .06), vec3(gy), smoothstep(.62, .85, gy) * .7), cloth2 * smoothstep(.05, .16, gy)); } /* the same champion twice in one fight: the second wears other colours. Skin, metal, hair and face stay. */ c = mix(c, coat, own); float made = 1.; // 21: painted cloth in the country's two colours, kept in the picture as pure red and pure blue
   vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
   float l = dot(n, sun) * .5 + .5, e = fwidth(l) * .8 + .004, a = smoothstep(.15, .95, vA); l = l * mix(.55, 1., a) + (a - 1.) * .12;
   bool pen = s == 6 && vA < .02;
@@ -124,7 +124,7 @@ ${BURNT}
 void main(){ if (vF > .5 && burnt(vP)) discard; gl_FragColor = vec4(vC, 1.); }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blank.needsUpdate = true;
 const NOFIRE = { fire: { value: 0 }, fireT: FIRE, fireC: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) } };
-export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide,  uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
+export const toon = (pal, face, skinned = true) => new THREE.ShaderMaterial({ vertexShader: VERT(skinned), fragmentShader: FRAG, side: THREE.FrontSide,  uniforms: { pal: { value: pal }, sun: { value: SUN }, flash: { value: 0 }, glow: { value: 0 }, glowC: { value: C('#ffd84a') }, face: { value: face || blank }, skin: { value: blank }, bump: { value: blank }, paint: { value: 0 }, dye: { value: new THREE.Vector4() }, faceAt: { value: new THREE.Vector2(0, 0) }, gilt: { value: 0 }, ...AIR, ...NOFIRE } });
 export const inkMat = (skinned, pal) => new THREE.ShaderMaterial({ vertexShader: INK_V(skinned), fragmentShader: INK_F, side: THREE.BackSide, uniforms: { pal: { value: pal }, thick: { value: .7 }, pen: PEN, ...NOFIRE } });
 
 
@@ -289,7 +289,7 @@ export function makeHero(look, c1, c2, fit = '', flag = null) {
   let patch = null; if (flag && !kit.whole && !(kit.skin && HERO[look].wear) && !['orbit', 'vento', 'trueno', 'nefra'].includes(look)) { const low = look === 'juno' && !fit; patch = new THREE.Mesh(patchOf(kit, low ? 'R' : 'L', low || fit === 'starter' ? (kit.skin && !fit ? .085 : .10) : look === 'sable' && !fit && kit.skin ? .085 : fit === 'marshal' || fit === 'iron' ? .185 : .15), clothMat(flagCloth(flag), mat.uniforms, true)); patch.frustumCulled = false; by[low ? 'uaR' : 'uaL'].add(patch); }
   let back = null; if (fit === 'ninja' && mat) { back = new THREE.Group(); const p = palette(look, c1, c2, fit), geo = shapeCache.back ||= join(SHAPES.back()); back.add(new THREE.Mesh(geo, toon(p, null, false)), new THREE.Mesh(inkCache.back ||= weld(geo), inkMat(false, p))); back.position.set(.02, .10, -.178); back.rotation.set(0, 0, -.66); by.chest.add(back); }
   let stones = null; if (fit === 'gold') { mat.uniforms.gilt.value = 1; stones = new THREE.Mesh(shapeCache.stones ||= stonesShape(), STONE_M ||= new THREE.MeshBasicMaterial({ vertexColors: true })); stones.position.set(0, .08, HERO[look].fem ? STONES.f : STONES.m); by.chest.add(stones); }
-  const far = (n, off) => { const q = n > 2 || off && near !== tiny ? tiny : n > 1 ? near : n ? mid : g; if (patch) patch.visible = !n; if (stones) stones.visible = !n; shade.visible = n < 2; ink.visible = n < 3; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; }; // 0 close by, 1 a few steps away, 2 in the crowd: no real shadow, 3 far off: no outline either
+  const far = (n, off, plain) => { const q = n > 2 || off && near !== tiny ? tiny : n > 1 ? near : n ? mid : g; if (patch) patch.visible = !n; if (stones) stones.visible = !n; shade.visible = n < 2 && !plain; ink.visible = n < 3; if (mesh.geometry !== q) mesh.geometry = ink.geometry = q; }; // 0 close by, 1 a few steps away, 2 in the crowd: no real shadow, 3 far off: no outline either
   return { root, body, mesh, ink, far, inkM, mat, bones: by, rest, chains: d.chains, look, patch, back, fit };
 }
 

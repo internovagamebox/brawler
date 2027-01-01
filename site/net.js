@@ -2,6 +2,7 @@
 // and when the server's answer comes it starts again from there and repeats the steps the server hasn't seen yet. Everyone else is drawn a moment late, so they move smoothly.
 import * as S from './sim.js';
 import { SEND, TICK, Table, Out, In, PUBLIC, OWN, unpack, pass, put, learn, drift, press, packInput } from './wire.js';
+const KNOCK = ['light', 'heavy', 'jump', 'limit', 'sign', 'guard', 'charge']; // what is sent the moment it is pressed
 const { round, min, max, abs, hypot, floor } = Math, AT = Object.fromEntries(PUBLIC.map(([k], i) => [k, i]));
 /* What your phone shows and sounds by itself the moment you do it, so the server's copy is not played a second time. */
 const MINE = new Set(['windup', 'limit', 'leap', 'save', 'jump', 'opener', 'tuck', 'dodge', 'glide', 'charge', 'charged', 'guard', 'swing', 'land', 'down', 'climb', 'pad', 'crack', 'glow', 'vanish', 'appear', 'bend', 'toss', 'chase', 'flap', 'impale', 'summon', 'growl', 'gleam', 'pounce', 'swipe', 'well', 'brim', 'wish', 'aim', 'slam', 'boom', 'bless', 'lash', 'swell']);
@@ -29,7 +30,7 @@ export class Net {
   go(m) {
     const team = m.crew[m.you].team, back = this.playing && this.n === m.n; this.me = m.you; this.who = i => i === m.you ? 0 : i === 0 ? m.you : i; this.team = t => t === team ? 0 : t === 0 ? team : t;
     const crew = m.crew.map((_, i) => { const c = m.crew[this.who(i)]; return { ...c, team: this.team(c.team), bot: i ? c.bot : null }; }); delete crew[0].hero; delete crew[0].fit;
-    Object.assign(this, { fall: m.fall || 0, at: m.at || [], n: m.n, words: new Table(), pub: null, snaps: [], evs: [], wait: [], seq: 0, batch: [], sent: new Map(), swaps: [], srv: 0, shake: 0, R: 0, ackd: 0, late: [] }); this.words.list = ['']; this.playing = true; if (!back) { this.world = null; this.on.go(crew, m.map, m.n, m.rules); }
+    Object.assign(this, { fall: m.fall || 0, goAt: performance.now(), at: m.at || [], n: m.n, words: new Table(), pub: null, snaps: [], evs: [], wait: [], seq: 0, gone: 0, knock: 0, rush: false, batch: [], sent: new Map(), swaps: [], srv: 0, shake: 0, R: 0, ackd: 0, late: [] }); this.words.list = ['']; this.playing = true; if (!back) { this.world = null; this.on.go(crew, m.map, m.n, m.rules); }
   }
   /* The game has built its world for this fight. */
   begin(w) { this.world = w; w.f.forEach((f, i) => { const a = this.at[this.who(i)]; if (a) [f.x, f.y, f.z, f.yaw] = a; }); w.solo = 0; w.items = []; w.shots = []; w.events.length = 0; this.off = { x: 0, y: 0, z: 0 }; if (this.late.length >= 200) { this.late = []; return this.ws.close(); } for (const b of this.late.splice(0)) this.picture(b); for (const l of this.swaps.splice(0)) this.on.swap?.(l); } // took too long to load: ask for the whole picture again
@@ -64,14 +65,16 @@ export class Net {
   tick(input) {
     const w = this.world, f = w.f[0]; if (!w || !this.pub || w.over) return; drift(w, S); if (this.batch.length >= LINE.ahead) return; // the line is gone: hold still
     const inp = press(input), b = { seq: ++this.seq, inp, wind: f.wind }; this.batch.push(b); if (this.ws.readyState === 1) this.sent.set(b.seq, performance.now()); S.step(w, { 0: { ...inp } });
-    if (this.seq % SEND === 0) this.send();
+    const n = KNOCK.reduce((a, k) => a | (inp[k] ? 1 << KNOCK.indexOf(k) : 0), 0); if (n & ~this.knock) this.rush = true; this.knock = n;
   }
-  send() { const l = this.batch.slice(-SEND); if (this.ws.readyState !== 1 || !l.length) return; const o = new Out(); o.byte(2).count(l[0].seq).count(max(0, round(this.R) - l.length + 1)).count(l.length); for (const b of l) packInput(o, b.inp, i => i < 0 ? -1 : this.who(i)); this.ws.send(o.done()); }
+  /* Once per drawn frame, after its steps. Movement goes out three steps at a time; a press or a block goes out at once. A slow phone, which works out several steps per picture, leaves none of them lying until the next one. */
+  flush() { const left = this.seq - this.gone; if (left >= SEND || left && this.rush) this.send(); }
+  send() { const l = this.batch.filter(b => b.seq > this.gone); this.rush = false; if (this.ws.readyState !== 1 || !l.length) return; this.gone = this.seq; const o = new Out(); o.byte(2).count(l[0].seq).count(max(0, round(this.R) - l.length + 1)).count(l.length); for (const b of l) packInput(o, b.inp, i => i < 0 ? -1 : this.who(i)); this.ws.send(o.done()); }
 
   /* ---------- everyone else, once per drawn frame ---------- */
   frame(dt) {
     const w = this.world; if (!w || !this.playing || !this.snaps?.length || w.over && this.done && !this.wait.length && this.evs.length === 0) return; this.srv += dt * 60;
-    const last = this.snaps.at(-1).tick, want = this.srv - min(14, max(5, 3.5 + this.shake * 2.5)); this.R = this.R && abs(want - this.R) < 20 ? max(this.R, this.R + dt * 60 + (want - this.R) * .08) : want; const R = min(this.R, last + 2);
+    const last = this.snaps.at(-1).tick, want = this.srv - min(14, max(4, 3.5 + this.shake * 2.5)); this.R = this.R && abs(want - this.R) < 20 ? max(this.R, this.R + dt * 60 + (want - this.R) * .08) : want; const R = min(this.R, last + 2);
     let k = this.snaps.length - 1; while (k > 0 && this.snaps[k].tick > R) k--; const a = this.snaps[k], b = this.snaps[k + 1], q = b ? max(0, min(1, (R - a.tick) / (b.tick - a.tick))) : 0, late = max(0, R - a.tick), now = R * TICK;
     for (let i = 1; i < w.f.length; i++) {
       const f = w.f[i], s = this.who(i), A = a.f[s], B = b?.f[s]; put(f, PUBLIC, A, now, this.words, this.who, late); f.pit = f.pit ? S.isleAt(w, f.x, f.z, f.y).pit || null : null;
