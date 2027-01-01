@@ -2,7 +2,7 @@
 // Journey, drum, journey, drum, journey, drum, champion. Each drum has a golden sun above it that only a bounce can reach.
 import { POSTS } from './posts.js';
 import { HUNT, SETS } from './treasures.js';
-import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf, CREW } from './sim.js';
+import { DT, margin, groundAt, isleAt, trapHit, boost, ko, saved, armUp, champOf, crewAt, SHARP } from './sim.js';
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, floor } = Math, wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 /* Every number here is a first guess, to be tuned with real players.
    low, high: how far a drum throws you, plain and with Jump pressed as you land (early, late: the seconds that count). hits: a plain hit cracks a sun once, a timed one twice. */
@@ -51,13 +51,16 @@ export function layout() {
   return { isles: I, pads: [] };
 }
 const TOP = TOWN.y + TOWN.wall;
+/* The kick dancers: all feet, low sweeps, and a roll out of the way instead of a block. */
+const C = crewAt(0), DANCE = dodge => ({ style: 'juno', ways: { dodge, block: 0, low: dodge > .3 ? .6 : .3 } });
 /* Who stands where. post: the island they guard. The champion is always last. */
 export const RIVALS = [
   // Many weak ones first, then fewer who can fight, a quick breather on the climb, one tough guard, then Vento [owner, Dec 31, 2026]. Two lives on the first drum: when one goes, another drops in, never more than three at once.
-  { post: 's2', ...CREW.weak }, { post: 'drum1', ...CREW.weak, lives: 2 }, { post: 'drum1', ...CREW.weak, lives: 2 }, { post: 'drum1', ...CREW.weak, lives: 2 },
-  { post: 'town', at: [3, 5], ...CREW.easy }, { post: 'town', at: [7, 4], ...CREW.easy }, { post: 'drum2', ...CREW.fighter }, { post: 'drum2', ...CREW.fighter },
-  { post: 'l3', ...CREW.weak }, { post: 'car', ...CREW.weak }, { post: 'drum3', ...CREW.guard },
-  { post: 'peak', bot: 'normal', lives: 2, tough: 1.12, zeal: 1.6, champion: true, boss: 'vento' },
+  // The first stop teaches the game: footballers go down at once, the carnival crew comes in a crowd, the kick dancers sweep and roll away, and the chief swings a hammer.
+  { post: 's2', foe: 'ball', ...C.weak }, { post: 'drum1', foe: 'party', ...C.weak, lives: 2 }, { post: 'drum1', foe: 'party2', ...C.weak, lives: 2 }, { post: 'drum1', foe: 'party3', ...C.weak, lives: 2 },
+  { post: 'town', at: [3, 5], foe: 'kick', ...C.easy, ...DANCE(.15) }, { post: 'town', at: [7, 4], foe: 'kick2', ...C.easy, ...DANCE(.15) }, { post: 'drum2', foe: 'kick', ...C.fighter, ...DANCE(.55) }, { post: 'drum2', foe: 'master', ...C.fighter, ...DANCE(.55) },
+  { post: 'l3', foe: 'ball2', ...C.weak }, { post: 'car', foe: 'ball', ...C.weak }, { post: 'drum3', foe: 'chief', ...C.guard },
+  { post: 'peak', bot: 'normal', lives: 2, tough: 1.15, zeal: 1.7, quick: .8, ways: SHARP, champion: true, boss: 'vento' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

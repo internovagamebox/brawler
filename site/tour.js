@@ -1,5 +1,5 @@
 // World Tour: one player against eight nations. No drawing, sound or browser calls here, so a server can run the same rules later.
-import { ROSTER } from './roster.js';
+import { harder } from './sim.js'; import { ROSTER } from './roster.js';
 /* second: hearts for the others, when only the first has `lives`. pals: squadmates beside you. squads: rival squads. per: fighters in each. lives: hearts for each rival. */
 export const HEARTS = 3, SQUADMATE = 'normal';
 export const STOPS = [ // [TEST] every number here is a first guess, to be tuned with real players
@@ -28,7 +28,7 @@ export const HARD = { up: { weak: 'weak', easy: 'normal', normal: 'hard', hard: 
 export const FRAIL = { crew: 1.3, boss: 1.05, /* was 1.15: orbs in the boss fights help you now, so they last a little longer [owner, Dec 31] */ fly: .92 };
 /* The fighters for a stop, you first and your squadmate last. */
 export function lineup(n, mine, flags, { hard = false, pal = false } = {}) {
-  const F = crewOf(n, mine, flags); for (const c of F) if (c.team) { c.frail = c.champion || c.boss ? FRAIL.boss : c.frail || FRAIL.crew; if (!c.champion && !c.boss) c.tough = (c.tough || 1) * FRAIL.fly; } if (hard) for (const c of F) if (c.team) { c.bot = c.champion ? 'hard' : HARD.up[c.bot]; c.zeal = (c.zeal || 1) * HARD.zeal; } if (pal) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: 1, pal: 1 }); return F;
+  const F = crewOf(n, mine, flags); for (const c of F) if (c.team) { c.frail = c.champion || c.boss ? c.frail || FRAIL.boss : c.frail || FRAIL.crew; if (!c.champion && !c.boss) c.tough = (c.tough || 1) * FRAIL.fly; } if (hard) for (const c of F) if (c.team) { c.bot = c.champion ? 'hard' : HARD.up[c.bot]; if (c.ways && c.champion) { c.ways = harder(c.ways); c.quick = Math.max(c.quick, .8); } /* hard fighters hardly wait as it is */ c.zeal = (c.zeal || 1) * HARD.zeal; } if (pal) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: 1, pal: 1 }); return F;
 }
 function crewOf(n, mine, flags) {
   const s = STOPS[n]; if (s.crew) return s.crew(mine, flags[n], HEARTS); const F = [{ team: 0, flag: mine, bot: null, lives: HEARTS }]; for (let i = 0; i < (s.pals || 0); i++) F.push({ team: 0, flag: mine, bot: SQUADMATE, lives: s.lives > 2 ? 2 : s.lives });

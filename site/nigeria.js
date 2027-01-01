@@ -1,7 +1,7 @@
 // Nigeria, the second World Tour stage: the rules only. No drawing, no sound, no browser calls. party.js draws it.
 // Journey, speaker, journey, speaker, journey, speaker, champion. Hit a speaker until every light is on; stop, and the lights go out one by one.
 import { POSTS } from './posts.js';
-import { CREW, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, sharpAt, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -49,7 +49,7 @@ export const RIVALS = [
   { post: 's2', ...CREW.weak }, ...[[3, 3], [5, 3], [4, 5]].map(at => ({ post: 'market', at, plaza: 1, ...CREW.weak, lives: 2 })),
   { post: 'market', at: [1, 5], ...CREW.easy }, { post: 'market', at: [6, 7], ...CREW.easy }, { post: 'toll', ...CREW.fighter }, { post: 'toll', ...CREW.fighter },
   { post: 'b1', ...CREW.weak }, { post: 'b3', ...CREW.weak }, { post: 'sound', ...CREW.guard },
-  { post: 'stage', bot: 'normal', lives: 2, tough: .85, zeal: .7, champion: true, boss: 'zuma' },
+  { post: 'stage', bot: 'normal', lives: 2, tough: 1, zeal: 1.4, quick: .85, ways: sharpAt(2), champion: true, boss: 'zuma' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

@@ -1,7 +1,7 @@
 // Mexico, the third World Tour stage: the rules only. No drawing, no sound, no browser calls. fiesta.js draws it.
 // Three times over: break the piñata, take the key that falls out, carry it to the next lock. Get knocked off your feet and you drop it. The third lock rings the bell and wakes the champion.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, SHARP, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -46,12 +46,16 @@ export function layout() {
   TOWN.plan.forEach((row, j) => { for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? TOWN.step : TOWN.wall; I.push(isle('The Rooftops', x, TOWN.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
   return { isles: I, pads: [] };
 }
+/* Thieves run at you and go for the key. Wrestlers come in swinging, hit slowly and hard, and would rather charge a big one than block. */
+const C = crewAt(1), THIEF = { thief: 1, ways: { rush: .5, wait: [1.2, 2.4] } }, BRAWN = { style: 'rook', ways: { rush: .5, heavy: .45, charge: .5, block: .15, dodge: .1 } };
 /* Who stands where. post: the island they guard. The champion is always last. */
 export const RIVALS = [
-  { post: 's2', ...CREW.weak }, ...crowd('patio'),
-  { post: 'town', at: [5, 3], ...CREW.easy }, { post: 'town', at: [6, 7], ...CREW.easy }, { post: 'garden', ...CREW.fighter }, { post: 'garden', ...CREW.fighter },
-  { post: 'h3', ...CREW.weak }, { post: 'h4', ...CREW.weak }, { post: 'court', ...CREW.guard },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1.05, zeal: 1.7, champion: true, boss: 'trueno' },
+  // Everybody here is after your key: quick thieves who run in and grab it, wrestlers who throw their weight about, and a rider with a sword. The guard has no weapon and needs none.
+  { post: 's2', foe: 'thief', ...C.weak, ...THIEF }, ...crowd('patio').map((c, i) => ({ ...c, foe: ['thief', 'thief2', 'thief3'][i], ...C.weak, lives: 2, ...THIEF })),
+  ...[[5, 3], [3, 5], [6, 7]].map((at, i) => ({ post: 'town', at, foe: ['thief2', 'thief3', 'thief'][i], ...C.weak, ...THIEF })),
+  { post: 'garden', foe: 'wrestler', ...C.fighter, ...BRAWN }, { post: 'garden', foe: 'wrestler2', ...C.fighter, ...BRAWN },
+  { post: 'h3', foe: 'thief', ...C.weak, ...THIEF }, { post: 'h4', foe: 'rider', ...C.easy, weapon: 'sword' }, { post: 'court', foe: 'night', ...C.guard, ...BRAWN, weapon: undefined, ways: { ...BRAWN.ways, block: .5, charge: .7 }, size: 1.2, tough: 1.2 },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.2, zeal: 1.8, quick: .65, ways: { ...SHARP, follow: .95, counter: .5, charge: .45 }, champion: true, boss: 'trueno' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -79,7 +83,7 @@ export const MEXICO = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'plaza'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? .5 : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.thief = c.thief || 0; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? .5 : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
   },
   spot(w, f, k) { const I = w.isles[f.post]; if (f.trio) return trioSpot(I, f.trio); if (f.cell) return cell(...f.cell); if (I.r < 5) return [I.x, I.z]; if (f.champ) return [I.x, I.z - 1]; return [I.x + (k % 2 ? 4 : -4), I.z + 1.6]; },
   open(w) { return [w.isles[w.quest.check]]; },
@@ -171,7 +175,7 @@ export const MEXICO = {
     if (!f.id) return null; const p = w.f[0], q = w.quest, a = f.ai, I = w.isles[f.post], stay = { mx: 0, mz: 0, light: 0, heavy: 0, charge: 0, jump: 0, hold: 0, guard: 0, limit: 0, target: -1 }; if (p.st === 'dead') return f.grounded ? stay : null;
     const d = hypot(p.x - f.x, p.z - f.z), big = I.r > 5, mine = f.champ ? q.leg > 3 : big ? margin(I, p.x, p.z) > -1 && p.y > I.y - 2 && p.y < I.y + 9 : d < 10 && abs(p.y - f.y) < 4 && !this.walled(w, f, p);
     if (!a.awake) { if (mine || f.hurtT > 0 && !f.champ) { a.awake = 1; a.wait = .5; } else return stay; }
-    const K = q.key; if (K && K.by < 0 && !K.home && f.grounded && f.st === 'free' && !f.champ && f.id % 2 && abs(K.y - f.y) < 1 && margin(I, K.x, K.z) > .4) { const dx = K.x - f.x, dz = K.z - f.z, l = hypot(dx, dz) || 1; if (l < 9 && !this.walled(w, f, K)) return { ...stay, mx: dx / l, mz: dz / l }; }
+    const K = q.key; if (K && K.by < 0 && !K.home && f.grounded && f.st === 'free' && !f.champ && (f.thief || f.id % 2) && abs(K.y - f.y) < 1 && margin(I, K.x, K.z) > .4) { const dx = K.x - f.x, dz = K.z - f.z, l = hypot(dx, dz) || 1; if (l < 9 && !this.walled(w, f, K)) return { ...stay, mx: dx / l, mz: dz / l }; }
     if (!mine && f.grounded && groundAt(w, f.x, f.z, f.y) !== null) { if (d > 14) a.awake = 0; const m = margin(I, f.x, f.z), l = hypot(f.x - I.x, f.z - I.z) || 1; if (big && m < 1.4) return { ...stay, mx: -(f.x - I.x) / l, mz: -(f.z - I.z) / l }; return stay; }
     return null;
   },

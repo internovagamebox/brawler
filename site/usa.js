@@ -1,7 +1,7 @@
 // The USA, the World Tour's last stage: the rules only. No drawing, no sound, no browser calls. launch.js draws it.
 // Hold three big buttons to get the rocket ready: at the fuel yard, in the middle of mission control and on top of the launch tower. The third one starts the countdown: be on the rocket before it ends. Then the last fight, on the rocket, all the way up into space.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, ceil } = Math;
@@ -64,7 +64,7 @@ export const RIVALS = [
   ...crowd('yard', .65), { post: 'pad', ...CREW.weak }, { post: 'pad', ...CREW.weak },
   { post: 'rooms', at: [1, 4], ...CREW.easy }, { post: 'rooms', at: [7, 6], ...CREW.easy }, { post: 'base', ...CREW.fighter }, { post: 'base', ...CREW.fighter },
   { post: 'a3', ...CREW.weak }, { post: 'gan', ...CREW.guard },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1.12, zeal: 1.3, champion: true, boss: 'orbit' },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.35, zeal: 2, quick: .45, frail: .9, ways: sharpAt(7), champion: true, boss: 'orbit' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

@@ -1,7 +1,7 @@
 // Iceland, a World Tour stage: the rules only. No drawing, no sound, no browser calls. aurora.js draws it.
 // Take fire from the black beach over cracking ice to the first beacon, melt a way through the ice cave to the second, climb the split glacier to the third, then Freya Storm on the volcano. Each beacon lights a bridge of northern lights.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -64,7 +64,7 @@ export const RIVALS = [
   { post: 'camp', ...CREW.weak }, ...crowd('b1', .5),
   { post: 'cave', at: [1, 4], ...CREW.easy }, { post: 'cave', at: [9, 7], ...CREW.easy }, { post: 'foot', ...CREW.fighter }, { post: 'foot', ...CREW.fighter },
   { post: 'l2', ...CREW.weak }, { post: 'halfA', ...CREW.guard },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1.25, zeal: 1.8, champion: true, boss: 'freya' },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.3, zeal: 1.8, quick: .6, frail: .93, ways: sharpAt(6), champion: true, boss: 'freya' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

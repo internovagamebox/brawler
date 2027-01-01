@@ -1,7 +1,7 @@
 // Egypt, a World Tour stage: the rules only. No drawing, no sound, no browser calls. dunes.js draws it.
 // Pillars and sinking sand to the tomb, find the golden key in one of three chests, get out past the boulders, open the sun door, climb the broken pyramid through the sandstorm, champion.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, round } = Math;
@@ -61,7 +61,7 @@ export const RIVALS = [
   ...crowd('cats', .4),
   { post: 'tomb', at: [2, 1], ...CREW.easy }, { post: 'tomb', at: [9, 5], ...CREW.easy }, { post: 'sun', ...CREW.fighter }, { post: 'sun', ...CREW.fighter },
   { post: 'd1', ...CREW.weak }, { post: 'd2', ...CREW.weak }, { post: 'd3', ...CREW.guard },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1, zeal: 1.2, champion: true, boss: 'nefra' },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.4, zeal: 2, quick: .42, frail: .82, ways: sharpAt(3), champion: true, boss: 'nefra' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

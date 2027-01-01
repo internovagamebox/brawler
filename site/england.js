@@ -1,7 +1,7 @@
 // England, a World Tour stage: the rules only. No drawing, no sound, no browser calls. bigben.js draws it.
 // Buses through the floating streets, over the lifting bridge, wind the clock in the maze of gears, stay a minute on the great dial while the hands sweep, then the champion beside the great bell.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -63,7 +63,7 @@ export const RIVALS = [
   { post: 'st1', ...CREW.weak }, ...crowd('st2'),
   { post: 'works', at: [2, 1], ...CREW.easy }, { post: 'works', at: [9, 7], ...CREW.easy }, { post: 'yard', ...CREW.fighter },
   { post: 'dial', late: 1.5, ...CREW.fighter }, { post: 'dial', late: 20, ...CREW.fighter }, { post: 'dial', late: 38, ...CREW.guard }, { post: 'l3', ...CREW.weak },
-  { post: 'top', bot: 'normal', lives: 2, tough: 1, zeal: 1.2, champion: true, boss: 'sterling' },
+  { post: 'top', bot: 'normal', lives: 2, tough: 1.4, zeal: 2.1, quick: .45, frail: .84, ways: sharpAt(5), champion: true, boss: 'sterling' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 

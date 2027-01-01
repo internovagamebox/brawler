@@ -1,7 +1,7 @@
 // Japan, a World Tour stage: the rules only. No drawing, no sound, no browser calls. neon.js draws it.
 // A thief has the medal. Chase them over the rooftops and the express line, corner them in the neon alleys, catch them on the train, follow them up the tower. On its roof waits Oyama, the thief's master.
 import { POSTS } from './posts.js';
-import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
+import { CREW, sharpAt, harder, mind, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -53,7 +53,7 @@ export const RIVALS = [
   { post: 'a1', ...CREW.weak }, ...crowd('b1'),
   { post: 'town', at: [7, 1], ...CREW.easy }, { post: 'town', at: [9, 6], ...CREW.easy }, { post: 'station', ...CREW.fighter }, { post: 'station', ...CREW.fighter },
   { post: 'stop', ...CREW.weak }, { post: 'r1', ...CREW.weak }, { post: 'r2', ...CREW.guard },
-  { post: 'top', bot: 'hard', lives: 2, tough: 1.25, zeal: 2, champion: true, master: { boss: 'oyama', bot: 'normal', tough: 1, zeal: 1.8 } },
+  { post: 'top', bot: 'hard', lives: 2, tough: 1.25, zeal: 2, champion: true, frail: 1, master: { boss: 'oyama', bot: 'normal', tough: 1.2, zeal: 2, quick: .55, ways: sharpAt(4) } },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -132,7 +132,7 @@ export const JAPAN = {
     else if (!m.cast && see(door, m.reach + .5, 1.1)) { f.hit.add('shop'); s.blink = SHOP.blink; w.events.push({ type: 'shopKnock', id: f.id, x: door[0], y: s.y + 1.2, z: s.z }); }
   },
   /* The thief hands the medal over and is gone: from here the same place in the list is Oyama's, fresh and unhurt. */
-  master(w, c) { const m = RIVALS.at(-1).master; Object.assign(c, { boss: m.boss, bot: this.hard ? 'hard' : m.bot, tough: m.tough * BOSS[m.boss].tough, zeal: m.zeal, weapon: 'none', uses: 0, move: null, dmg: 0, gauge: 0, guard: 100, hurtT: 0, shrug: 0 }); },
+  master(w, c) { const m = RIVALS.at(-1).master; Object.assign(c, { boss: m.boss, bot: this.hard ? 'hard' : m.bot, tough: m.tough * BOSS[m.boss].tough, zeal: m.zeal, brain: mind(this.hard ? { bot: 'hard', ways: harder(m.ways), quick: .8 } : m), weapon: 'none', uses: 0, move: null, dmg: 0, gauge: 0, guard: 100, hurtT: 0, shrug: 0 }); },
   spotOf(w, n) { if (n.k) { const I = at(w, n.k); return [I.x + n.dx, I.y, I.z + n.dz]; } const [x, z] = cell(...(n.c || n.hop)); return [x, TOWN.y, z]; },
   leapTo(w, c, x, y, z, slow = 1) { const G = w.tune.gravity, d = hypot(x - c.x, z - c.z), T = max(.75, min(2.1, d / THIEF.leap * slow, 2.1)); Object.assign(c, { st: 'leap', t: 0, flyT: T + .1, thru: 1, move: null, grounded: false, vx: (x - c.x) / T, vz: (z - c.z) / T, vy: G * T / 2 + (y - c.y) / T, yaw: atan2(x - c.x, z - c.z), ride: 0, dmg: q0(w) ? c.dmg : 0 }); c.y += .01; },
   /* The chase. You can only hit them where they can be caught: in the alleys, on the train, at the stop, and up the tower. */

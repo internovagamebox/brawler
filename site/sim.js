@@ -539,6 +539,14 @@ function wary(w, f, o) {
 export const WEAK = { hp: 24, hits: .55, pay: .4, fly: .42, push: 10, up: 9.5, turns: 2, turn: 3.2 };
 /* The four kinds every stage is made of. Order in every country: one weak, a crowd of three with two lives each (when one goes another drops in), two easy, two who can fight, a breather or two on the climb, one tough guard, the boss. */
 export const CREW = { weak: { bot: 'weak', lives: 1, weak: WEAK.hp, size: .9 }, easy: { bot: 'easy', lives: 1, frail: 1.5, hp: 80 }, fighter: { bot: 'normal', lives: 1, frail: 1.5, hp: 80 }, guard: { bot: 'normal', lives: 2, tough: 1.1, frail: 1.2, hp: 105, zeal: 1.4, weapon: 'hammer', size: 1.14, guard: 1 } };
+/* The same four, a little tougher and quicker at every stop [owner, Jan 1, 2027: the tour must get harder as it goes]. n: 0 for the first. Each country adds what makes its own people different:
+   ways: numbers of BOT that are theirs alone · quick: how much shorter or longer they wait between attacks · style: whose five hits they use. */
+/* A boss plays well, not just fast [owner, Jan 1, 2027: beating a boss nine times in ten is no fun]: finishes combos, answers a block, rolls out of big swings. The measure is how often a computer fighter of middling skill beats them on flat ground: about 6 in 10 at the first stop, and less at every stop after. */
+export const SHARP = { block: .7, dodge: .55, follow: .92, counter: .4, low: .5, rush: .6, react: .12 };
+/* The same, better stop by stop: n is 1 at Mexico and 7 in the USA. In hard mode nobody plays worse than `hard`. */
+export const sharpAt = n => { const k = n / 7, at = (a, b) => a + (b - a) * k; return { block: at(.7, .78), dodge: at(.55, .78), follow: at(.92, .98), counter: at(.4, .62), low: at(.5, .6), rush: at(.6, .75), react: at(.12, .08), charge: at(.3, .5) }; };
+export const harder = ways => Object.fromEntries(Object.entries(ways).map(([k, v]) => [k, k === 'react' ? Math.min(v, BOT.hard[k]) : Math.max(v, BOT.hard[k])]));
+export const crewAt = n => Object.fromEntries(Object.entries(CREW).map(([k, c]) => { const up = 1 + .07 * n; return [k, { ...c, ...(c.weak ? { weak: Math.round(c.weak * up) } : { hp: Math.round(c.hp * up) }), quick: 1 - .04 * n }]; }));
 export const crowd = (post, turn = 0) => [0, 1, 2].map(n => ({ post, ...CREW.weak, lives: 2, trio: n + 1 + turn })); // turn: how far round the ring they stand, to be clear of what is there
 /* A crowd stands in a ring, not on top of each other. */
 export const trioSpot = (I, n) => { const a = n * 2 * PI / 3, r = min(I.r || 99, I.hx || 99, I.hz || 99) * .55; return [I.x + sin(a) * r, I.z + cos(a) * r]; };
@@ -550,6 +558,7 @@ export const BOT = {
   hard: { wait: [.2, .6], heavy: .32, block: .5, dodge: .65, react: .14, follow: .95, charge: .4, low: .5, rush: .35, spike: .5, counter: .25, burst: .9, sign: .1, grab: .5 },
 }; // low: sweeps under a block. rush: runs in swinging. spike, counter, burst: how often a rival takes the chance
 
+export const mind = c => { const L = { ...BOT[c.bot], ...c.ways }; return { ...L, wait: L.wait.map(t => t * (c.quick || 1)) }; };
 const { hypot, atan2, sin, cos, sqrt, min, max, abs, PI, ceil } = Math;
 export const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 const none = () => ({ mx: 0, mz: 0, light: 0, heavy: 0, charge: 0, jump: 0, hold: 0, guard: 0, limit: 0, sign: 0, target: -1 });
@@ -572,7 +581,7 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   w.basePush = w.push; w.shots = []; w.blades = []; w.nextShot = 1; if (stage) { w.orbs = { ...ORB, next: '', last: '', every: 0, boss: 1, ...orbs }; w.orbT = between(w, BOSSORB.first); } else if (orbs) { w.orbs = { ...ORB, ...(w.melee && w.full ? ORB.full : {}), next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
-      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, weak: c.weak || 0, hp: c.hp || c.weak || 0, outT: 0, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero), style: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.style ?? styleOf(c.hero),
+      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, weak: c.weak || 0, hp: c.hp || c.weak || 0, outT: 0, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero), brain: c.ways || c.quick ? mind(c) : null, style: !moves || c.bot && !c.pal && (stage || tour) ? c.foe && c.style || '' : c.style ?? styleOf(c.hero),
       ai: { wait: .8 + rng(), side: rng() < .5 ? 1 : -1, seen: '', guardT: 0, plan: 0, end: 0, on: -1 },
     };
     if (f.pal) beside(w, f, 1.6, 0); else if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
@@ -1636,7 +1645,7 @@ function soarThink(w, f, o, I, m, inX, inZ) {
   return o;
 }
 function think(w, f) {
-  const L = BOT[f.bot], a = f.ai, o = none(), rnd = w.rng; if (f.st === 'dead' || w.over) return o;
+  const L = f.brain || BOT[f.bot], a = f.ai, o = none(), rnd = w.rng; if (f.st === 'dead' || w.over) return o;
   const I = isleAt(w, f.x, f.z, f.y), m = margin(I, f.x, f.z), [inX, inZ] = inland(I, f.x, f.z), out = e => { const [x, z] = inland(isleAt(w, e.x, e.z, e.y), e.x, e.z); return [-x, -z]; };
   if (f.flyT || f.st === 'zip') return o;
   if (f.sky && f.air && skyH(w, f) > 7) { // up in the sky: pick an island in reach and soar down to it
