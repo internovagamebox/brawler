@@ -25,8 +25,8 @@ export class Account {
   keep() { set(this.me); }
   /* What this phone has, stamped with the moment a choice last changed. */
   mine() { const s = this.g.grab(), own = JSON.stringify(s.own); if (own !== this.me.own) { this.me.at = this.me.own || !this.on ? Date.now() : 0; this.me.own = own; this.keep(); } return { ...s, at: this.me.at || 0 }; }
-  /* Whether All-access is theirs travels with every answer. */
-  deal(r) { if (r.pass) this.g.deal(r.pass); }
+  /* Whether All-access is theirs, and how many coins they paid for, travels with every answer. */
+  deal(r) { if (r.pass) this.g.deal(r.pass, r.coins); }
   async ask(what, body) { const r = await fetch(AT + '/' + what, { method: 'POST', body: JSON.stringify(body), credentials: 'omit' }); if (r.status === 403) return { gone: true }; if (!r.ok) throw Error('account ' + r.status); return r.json(); }
   /* ---------- signing in: off to Google and back ---------- */
   async leave() { if (this.going) return; this.going = true; $('acctG').disabled = true; const v = hex(crypto.getRandomValues(new Uint8Array(32))); try { sessionStorage.setItem('brawler-check', v); } catch {} location.assign(AT + '/google?c=' + await hash(v) + (AT.startsWith('http') ? '&to=site' : '')); setTimeout(() => { this.going = false; $('acctG').disabled = false; }, 8000); }
@@ -44,12 +44,12 @@ export class Account {
   body(all) { const s = this.mine(); return { k: this.me.k, all: all || !this.known ? 1 : 0, have: s.log.length, save: this.known ? { ...s, log: s.log.filter(e => !this.known.has(e.id)) } : s }; }
   sync(all) {
     if (this.busy) { this.again = true; return this.busy; } clearTimeout(this.late); const b = this.body(all);
-    return this.busy = (async () => { try { const r = await this.ask('save', b); if (r.gone) { this.me = { owner: this.me.owner }; this.known = null; this.keep(); this.said = 'You were signed out. Your progress is still on this phone.'; this.g.deal({ on: 0 }); return false; } this.deal(r); if (r.save) this.fit(r.save); else { for (const e of b.save.log) this.known?.add(e.id); this.me.saved = Date.now(); this.keep(); } this.fail = false; return true; } catch { this.fail = true; return false; } finally { this.busy = null; this.draw(); if (this.again) { this.again = false; this.soon(300); } } })();
+    return this.busy = (async () => { try { const r = await this.ask('save', b); if (r.gone) { this.me = { owner: this.me.owner }; this.known = null; this.keep(); this.said = 'You were signed out. Your progress is still on this phone.'; this.g.deal({ on: 0 }, 0); return false; } this.deal(r); if (r.save) this.fit(r.save); else { for (const e of b.save.log) this.known?.add(e.id); this.me.saved = Date.now(); this.keep(); } this.fail = false; return true; } catch { this.fail = true; return false; } finally { this.busy = null; this.draw(); if (this.again) { this.again = false; this.soon(300); } } })();
   }
   /* The page is closing: what has not gone yet goes now, without waiting for an answer. */
   last() { if (!this.on || !this.known) return; const b = this.body(); if (!b.save.log.length && this.me.at <= (this.me.saved || 0)) return; const t = JSON.stringify(b); if (t.length < 6e4) try { navigator.sendBeacon(AT + '/save', t); } catch {} }
   async out() { this.said = 'Saving…'; this.draw(); if (this.busy) await this.busy; if (!await this.sync() && this.on) { this.said = 'No connection, so your latest progress is not saved yet. Try again in a moment.'; return this.draw(); } try { if (this.on) await this.ask('out', { k: this.me.k }); } catch {} this.me = {}; try { localStorage.removeItem(KEY); } catch {} this.g.wipe(); location.reload(); }
-  async remove() { if (!this.sure) { this.sure = 1; this.draw(); return; } this.said = 'Deleting…'; this.draw(); try { await this.ask('delete', { k: this.me.k }); this.me = {}; this.known = null; this.g.deal({ on: 0 }); try { localStorage.removeItem(KEY); } catch {} this.said = 'Your account is deleted. Your progress is still on this phone.'; } catch { this.said = 'No connection. Nothing was deleted. Try again.'; } this.sure = 0; this.draw(); }
+  async remove() { if (!this.sure) { this.sure = 1; this.draw(); return; } this.said = 'Deleting…'; this.draw(); try { await this.ask('delete', { k: this.me.k }); this.me = {}; this.known = null; this.g.deal({ on: 0 }, 0); try { localStorage.removeItem(KEY); } catch {} this.said = 'Your account is deleted. Your progress is still on this phone.'; } catch { this.said = 'No connection. Nothing was deleted. Try again.'; } this.sure = 0; this.draw(); }
   /* ---------- the sheet ---------- */
   open() { this.sure = 0; this.from = document.activeElement; $('acct').hidden = false; this.draw(); $('acctX').focus({ preventScroll: true }); }
   shut() { $('acct').hidden = true; this.said = ''; this.back = this.why = ''; $('acctC').textContent = 'Copy the link'; this.sure = 0; this.from?.focus?.({ preventScroll: true }); }

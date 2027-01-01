@@ -3,7 +3,7 @@
 import { cleanName } from './names.js'; import { LIST } from './flags-data.js';
 const LAND = new Set(LIST.map(l => l[0])), KINDS = ['won', 'test', 'spent', 'used', 'prize'], int = (v, m) => Number.isInteger(v) && Math.abs(v) <= m, text = (v, n) => typeof v === 'string' ? v.replace(/[<>&"]/g, '').slice(0, n) : '', name = v => typeof v === 'string' && /^[a-z]{1,16}$/.test(v) ? v : '';
 export const MOST = 6000;
-/* What anyone sends is checked piece by piece, and anything odd is left out. There are no payments yet, so no entry may add bought coins. */
+/* What anyone sends is checked piece by piece, and anything odd is left out. No entry may add bought coins: those are only what server/buy.js says. */
 const entry = e => e && typeof e.id === 'string' && /^[\w-]{1,60}$/.test(e.id) && KINDS.includes(e.kind) && int(e.won, 1e5) && int(e.bought, 1e5) && e.bought <= 0 ? { id: e.id, won: e.won, bought: e.bought, at: Number.isFinite(e.at) ? e.at : 0, why: text(e.why, 60), kind: e.kind, ...(name(e.item) && int(e.n, 1) ? { item: e.item, n: e.n } : {}), ...(e.gift ? { gift: 1 } : {}) } : null;
 const tour = t => { if (!t || !/^[\w]{1,16}$/.test(t.id) || !Array.isArray(t.flags) || ![8, 9].includes(t.flags.length) || !t.flags.every(f => LAND.has(f)) || !Array.isArray(t.done) || t.done.length !== 8 || !int(t.at, 7) || t.at < 0) return null; const lost = {}; for (let i = 0; i < 8; i++) if (int(t.lost?.[i], 1e4) && t.lost[i] > 0) lost[i] = t.lost[i]; return { id: t.id, flags: [...t.flags], at: t.at, done: t.done.map(d => !!d), tries: int(t.tries, 1e6) ? Math.max(0, t.tries) : 0, ...(Object.keys(lost).length ? { lost } : {}) }; };
 const made = v => typeof v === 'string' && /^[@\w.:,-]{0,200}$/.test(v) ? v : '';

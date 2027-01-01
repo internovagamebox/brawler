@@ -45,7 +45,7 @@ export async function account(req, env, open, google = GOOGLE, gone = () => {}) 
   }
   const from = req.headers.get('Origin') || '', host = URL.canParse(from) ? new URL(from).host : ''; if (req.method !== 'POST' || host !== u.host && !HOMES.includes(host) || +(req.headers.get('Content-Length') || 0) > RULE.size) return new Response(null, { status: 403 }); const say = (d, status = 200) => Response.json(d, { status, headers: { 'Access-Control-Allow-Origin': from, Vary: 'Origin', 'Cache-Control': 'no-store' } });
   let m; try { const t = await req.text(); if (t.length > RULE.size) return say({}, 413); m = JSON.parse(t); } catch { return say({}, 400); } const [who, key] = String((what === 'enter' ? m?.t : m?.k) || '').split('.'); if (!/^[0-9a-f]{40}$/.test(who) || !/^[0-9a-f]{48}$/.test(key || '')) return say({}, 403); const K = open(who), h = await hash(key);
-  const pass = async () => shopOn(env) ? { pass: await K.buys('pass', modeOf(env)) } : {};
+  const pass = async () => shopOn(env) ? { pass: await K.buys('pass', modeOf(env)), coins: await K.buys('coins', modeOf(env)) } : {};
   if (what === 'enter') { if (!/^[0-9a-f]{64}$/.test(m.v || '')) return say({}, 403); const k = secret(), save = await K.enter(h, await hash(m.v), await hash(k), m.save || {}); return save ? say({ k: who + '.' + k, save, ...await pass() }) : say({}, 403); }
   if (what === 'save') { const r = await K.keep(h, { save: m.save, all: m.all ? 1 : 0, have: +m.have || 0 }); return r ? say({ ...r, ...await pass() }) : say({}, 403); } if (what === 'out') { await K.out(h); return say({ ok: 1 }); } if (!await K.erase(h)) return say({}, 403); await gone(who); return say({ ok: 1 });
 }

@@ -23,7 +23,7 @@ export const ITEMS = { // [TEST] prices are first guesses
   ring: { name: 'Ring Champ', fit: 1, price: 600, about: 'A ring jacket and the title belt.' },
   titan: { name: 'Titan Unit', fit: 1, price: 600, about: 'Heavy space armour, sealed from helmet to boots.' },
 };
-const KEY = 'brawler-wallet', KINDS = ['won', 'bought', 'test'];
+const KEY = 'brawler-wallet', KINDS = ['won', 'test'];
 export const onPhone = { load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }, deal(d) { try { if (d) localStorage.setItem('brawler-pass', JSON.stringify(d)); return JSON.parse(localStorage.getItem('brawler-pass')); } catch { return d || null; } } };
 const good = e => e && typeof e.id === 'string' && Number.isInteger(e.won) && Number.isInteger(e.bought);
 export class Wallet {
@@ -35,17 +35,18 @@ export class Wallet {
   }
   /* A big Fight is over for this player. Their first few don't count towards how strong they are: those were easier. place: their team's, 1 to 8. */
   fought({ place = 8, kos = 0, dealt = 0 } = {}) { const n = this.xp?.n || 0, s = this.xp?.s ?? 50, now = (8 - Math.max(1, Math.min(8, place || 8))) / 7 * 45 + Math.min(30, kos * 10) + Math.min(25, dealt / 12); this.xp = { n: n + 1, s: n < FRESH ? s : Math.round((s + (now - s) * .25) * 10) / 10 }; this.save(); }
-  /* All-access is sold for money: then only what the server says counts, never the coins. deal: { cash, country, pass: { on, how, until } } */
+  /* All-access is sold for money: then only what the server says counts, never the coins. deal: { cash, country, coins, pass: { on, how, until } } */
   strike(d) { this.deal = { ...this.deal, ...d }; this.store.deal?.(this.deal); if (this.cape === true && !this.owns('cape')) { this.cape = false; this.save(); } if (d.pass?.on && !this.cape && !this.deal.worn) { this.deal.worn = 1; this.store.deal?.(this.deal); this.put_on('cape'); } }
   save() { this.saved = this.store.save({ v: 1, log: this.log, ...(this.xp ? { xp: this.xp } : {}), cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
-  get bought() { return this.sum('bought'); }
+  /* Coins paid for with money live on the server, which says how many there were; the list here only holds what was spent of them. Never below none: after a payment was returned, or going from the test shop to the real one. */
+  get bought() { return Math.max(0, (this.deal.coins || 0) + this.sum('bought')); }
   get coins() { return this.won + this.bought; }
   has(id) { return this.log.some(e => e.id === id); }
   /* Every entry has its own id: the same win or the same payment arriving twice counts once. */
   put(e) { if (this.has(e.id)) return false; this.log.push({ won: 0, bought: 0, at: this.now(), ...e }); this.save(); return true; }
-  add(id, amount, kind, why) { if (!KINDS.includes(kind) || !Number.isInteger(amount) || amount <= 0) return false; return this.put({ id, why, kind, [kind === 'bought' ? 'bought' : 'won']: amount }); }
+  add(id, amount, kind, why) { if (!KINDS.includes(kind) || !Number.isInteger(amount) || amount <= 0) return false; return this.put({ id, why, kind, won: amount }); }
   count(item) { return this.log.reduce((t, e) => t + (e.item === item ? e.n : 0), 0); }
   /* A boss you have beaten once is yours to play as, for good. */
   unlock(boss) { return this.put({ id: 'boss-' + boss, why: 'Beat ' + ROSTER[boss].name, kind: 'prize', item: boss, n: 1 }); }

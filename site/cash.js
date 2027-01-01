@@ -2,7 +2,7 @@
 // The card is typed on Stripe's own page. Only our server, after asking Stripe, says that it is yours (server/buy.js).
 import { FULL, priceIn, dollars, less, sold } from './prices.js'; import { STOPS } from './tour.js'; import { url } from './packs.js'; import { GLOW } from './creator.js'; import { inApp } from './account.js';
 const $ = id => document.getElementById(id), KEY = 'brawler-buy';
-const get = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } }, set = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} };
+export const get = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } }; export const set = v => { try { v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch {} };
 /* The price as words and pictures: crossed out only where somebody really pays less than the full price. */
 export const tag = c => { const p = priceIn(c); return p < FULL ? `<s aria-hidden="true">${dollars(FULL)}</s><b>${dollars(p)}</b>` : `<b>${dollars(p)}</b>`; };
 /* What the payment page says when it sends the player back: paid, or changed their mind. Read and wiped from the address at once. */
@@ -20,10 +20,10 @@ export class Cash {
   /* Asks once whether All-access is sold for money here. No answer: it stays as this phone last knew it. */
   async start() {
     try { const r = await fetch('/buy/shop'); if (r.ok) this.shop = await r.json(); } catch {} const w = this.g.wallet, on = this.shop ? !!this.shop.on : !!w.deal.cash; this.country = this.shop?.country || w.deal.country || ''; w.strike({ cash: on, country: this.country }); this.g.draw();
-    const was = get(); const A = this.g.account(); if (!on || !was || !cameBack && !was.sign) return; if (!cameBack && !A.on) { if (!A.entering) set(null); return; } this.g.put(was); this.open(); if (was.sign) A.shut(); if (cameBack === 'paid') return this.settle(was.t); set(null); if (cameBack) { this.said = 'Nothing was taken. You can buy it whenever you like.'; this.draw(); }
+    const was = get(); const A = this.g.account(); if (!on || !was || !cameBack && !was.sign) return; if (!cameBack && !A.on) { if (!A.entering) set(null); return; } if (was.pack) return this.till.back(was, cameBack); this.g.put(was); this.open(); if (was.sign) A.shut(); if (cameBack === 'paid') return this.settle(was.t); set(null); if (cameBack) { this.said = 'Nothing was taken. You can buy it whenever you like.'; this.draw(); }
   }
   /* Signed in on the way to buying: back to the price. */
-  signed() { const was = get(); if (was?.sign) { this.g.put(was); this.open(); this.g.account().shut(); } }
+  signed() { const was = get(); if (was?.sign && was.pack) return this.till.back(was, ''); if (was?.sign) { this.g.put(was); this.open(); this.g.account().shut(); } }
   open() { this.said = ''; $('cashF').innerHTML ||= STOPS.slice(1).filter(s => s.boss).map(s => `<i style="--c:${GLOW[s.boss]}"><img alt="" src="${url('art/card-' + s.boss + '.webp')}"></i>`).join(''); $('cash').hidden = false; $('cashC').hidden = true; this.draw(); (this.g.wallet.owns('pass') ? $('cashG') : $('cashB')).focus({ preventScroll: true }); }
   shut() { $('cash').hidden = true; if (!this.busy) set(null); this.g.draw(); }
   draw() {
@@ -33,7 +33,7 @@ export class Cash {
     const M = $('cashM'); M.textContent = this.said; M.hidden = !M.textContent;
   }
   say(t) { this.said = t; this.busy = false; this.draw(); }
-  async ask(what, m = {}) { const A = this.g.account(), r = await fetch('/buy/' + what, { method: 'POST', body: JSON.stringify({ k: A.me.k, ...m }) }); if (r.status === 403) { A.sync(); return { why: 'who' }; } const a = await r.json(); if (a.pass) { this.g.wallet.strike({ pass: a.pass }); this.g.draw(); } return a; }
+  async ask(what, m = {}) { const A = this.g.account(), r = await fetch('/buy/' + what, { method: 'POST', body: JSON.stringify({ k: A.me.k, ...m }) }); if (r.status === 403) { A.sync(); return { why: 'who' }; } const a = await r.json(); if (a.pass) { this.g.wallet.strike({ pass: a.pass, ...(a.coins >= 0 ? { coins: a.coins } : {}) }); this.g.draw(); } return a; }
   /* It belongs to an account, so signing in comes first. Then you see the price once more before anything is paid. */
   signIn() { set({ ...this.g.where(), sign: 1 }); const A = this.g.account(); A.said = inApp() ? '' : 'Sign in first, so All-access is yours on every phone.'; A.open(); }
   async buy() {
