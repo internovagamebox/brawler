@@ -1,0 +1,16 @@
+// What a changed phone may put into its account, and what an honest one must never lose: node tests/fair.mjs
+import { fair, BEST } from '../server/fair.js'; import { tidy } from '../site/saves.js'; import { Wallet, ITEMS } from '../site/wallet.js'; import { STOPS, reward } from '../site/tour.js'; import { ROSTER } from '../site/roster.js';
+let bad = 0; const ok = (n, c, x = '') => { bad += !c; console.log((c ? 'ok   ' : 'FAIL ') + n, x); }, left = (log, was = null, real = false) => fair(tidy({ log }), was, real).log, e = o => ({ won: 0, bought: 0, at: 1, why: 'x', ...o });
+const shelf = () => { let d = null; return { load: () => d, save: v => (d = JSON.parse(JSON.stringify(v)), true), deal: () => null }; };
+{ // everything an honest player can do, in the real wallet
+  const w = new Wallet(shelf()); for (let t = 0; t < 12; t++) for (let n = 0; n < 8; n++) w.add(`tour-h${t}-${n}-0`, reward(n, 3, t > 1, t % 2 === 1).total, 'won', 'World Tour stop'); w.put({ id: 'champion', why: 'Won the World Tour', kind: 'prize' }); w.put({ id: 'champion-hard', why: 'Won', kind: 'prize' });
+  for (const s of STOPS) if (s.boss && ROSTER[s.boss]) w.unlock(s.boss); w.thank(); w.find('br-1'); w.add('test-1', 500, 'test', 'Test coins'); const gift = w.buy('rook'); for (const k in ITEMS) w.buy(k); w.strike({ coins: 900 }); w.buy('life'); w.useLife();
+  const all = tidy({ log: w.log }).log; ok('an honest player loses nothing', gift && all.length === w.log.length && left(w.log).length === w.log.length, `${left(w.log).length} of ${w.log.length}: ` + w.log.filter(q => !left(w.log).some(p => p.id === q.id)).map(q => q.id)); ok('and what the account already has is never judged again', left([e({ id: 'old', kind: 'spent', won: -1, item: 'ninja', n: 1 })], { log: [{ id: 'old' }] }).length === 1);
+}
+ok('a win bigger than any stop pays is left out', !left([e({ id: 'a', kind: 'won', won: BEST + 1 }), e({ id: 'b', kind: 'won', won: 1e5 })]).length, 'best ' + BEST);
+ok('coins under another name are left out', !left([e({ id: 'a', kind: 'prize', won: 9000 }), e({ id: 'b', kind: 'spent', won: 9000, item: 'cape', n: 1 }), e({ id: 'c', kind: 'used', won: 9000 })]).length);
+ok('nothing comes free or cheap', !left([e({ id: 'a', kind: 'won', won: 10, item: 'titan', n: 1 }), e({ id: 'b', kind: 'prize', item: 'titan', n: 1 }), e({ id: 'c', kind: 'spent', won: -1, item: 'titan', n: 1 }), e({ id: 'd', kind: 'used', item: 'laser', n: 1 }), e({ id: 'g', kind: 'spent', item: 'crew', n: 1 })]).length);
+ok('one free hero, and only for a champion', !left([e({ id: 'a', kind: 'spent', item: 'rook', n: 1, gift: 1 })]).length && left([e({ id: 'champion', kind: 'prize' }), e({ id: 'a', kind: 'spent', item: 'rook', n: 1, gift: 1 }), e({ id: 'b', kind: 'spent', item: 'juno', n: 1, gift: 1 })]).length === 2);
+ok('test coins stop when the shop takes real money', left([e({ id: 't', kind: 'test', won: 500 })]).length === 1 && !left([e({ id: 't', kind: 'test', won: 500 })], null, true).length);
+ok('odd names are no items', !left([e({ id: 'a', kind: 'prize', item: 'constructor', n: 1 }), e({ id: 'b', kind: 'spent', item: 'valueof', n: 1 })]).length);
+console.log(bad ? bad + ' FAILED' : 'All fair checks passed'); process.exit(bad ? 1 : 0);
