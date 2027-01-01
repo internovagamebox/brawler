@@ -3,6 +3,7 @@
 import { write, FACES } from './maker.js'; import { rgb, hasFit } from './heroes.js';
 const person = s => { const [build, skin, face, hair, dye, extra, eye] = s.split('-'); return write({ build, skin: +skin, face: FACES.findIndex(q => q[1] === face), hair, dye: +dye, extra, eye: +eye }); };
 const foe = (who, fit, pal) => ({ look: person(who), fit, pal });
+const NINJA = (cloth, dark, trim, second = '#f4f0ff') => ({ 2: cloth, 3: trim, 4: dark, 5: '#15161f', 9: second, 10: dark, 11: dark }); // the colour says what they throw
 const GREEN = '#119a4e', YELLOW = '#ffd21f';
 export const FOES = {
   brazil: {
@@ -38,6 +39,21 @@ export const FOES = {
     raid2: foe('f-5-sharp-braids-0-none-0', 'silk', { 2: '#1b8f96', 3: '#f2c04a', 4: '#f0e6cf', 5: '#6b4532', 9: '#fff6e0', 10: '#116068' }),
     tomb: foe('m-6-bold-none-0-none-0', 'iron', { 0: '#86553c', 2: '#1f3f9c', 3: '#f2bf45', 4: '#efe6d0', 5: '#6b4532', 7: '#f6c64a', 8: '#ffdf7a', 9: '#f2bf45', 10: '#152c70', 11: '#a06a1a' }),
     shadow: foe('f-4-sharp-straight-0-none-0', 'ninja', { 2: '#1b1c26', 3: '#f2bf45', 4: '#15161f', 5: '#15161f', 9: '#f2bf45', 10: '#12131b', 11: '#3a2f1a' }),
+  },
+  japan: {
+    green: foe('m-1-sharp-spikes-0-none-0', 'ninja', NINJA('#1f8f4a', '#15693a', '#c8f56a')),
+    green2: foe('f-2-warm-straight-0-none-0', 'ninja', NINJA('#1f8f4a', '#15693a', '#c8f56a')),
+    red: foe('f-1-gentle-straight-0-none-0', 'ninja', NINJA('#c8262f', '#8e1a28', '#ffd24a')),
+    blue: foe('m-2-bold-fade-0-none-0', 'ninja', NINJA('#2467d6', '#1a4798', '#8fe8ff')),
+    yellow: foe('f-2-warm-bun-0-none-0', 'ninja', NINJA('#f0b41c', '#c08412', '#2b2430', '#2b2430')),
+    black: foe('m-1-sharp-spikes-5-none-0', 'ninja', NINJA('#22232f', '#191a24', '#e8323c', '#ffffff')),
+  },
+  england: {
+    ball: foe('f-1-warm-straight-3-none-0', 'starter', { 2: '#f6f7fb', 3: '#d8232f', 4: '#24336e', 5: '#15161f', 9: '#d8232f', 10: '#c9cede' }),
+    ball2: foe('m-5-gentle-fade-0-none-0', 'starter', { 2: '#d8232f', 3: '#ffffff', 4: '#f2f4f8', 5: '#15161f', 9: '#ffffff', 10: '#9a1822' }),
+    guard: foe('m-1-bold-fade-0-none-0', 'guard', {}),
+    night: foe('f-5-sharp-fade-0-none-0', 'guard', { 2: '#24336e', 3: '#e0242f', 4: '#1b1d2b', 9: '#ffffff', 10: '#182350' }),
+    knight: foe('m-2-bold-waves-2-none-0', 'iron', { 2: '#d8dee9', 3: '#c8283f', 4: '#6b7488', 5: '#4a5060', 7: '#eef3fa', 9: '#c8283f', 10: '#aab4c6', 11: '#6b4532' }),
   },
 };
 /* A statue: every colour turns to sandstone, and back to what it was when they wake. */

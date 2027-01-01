@@ -1,7 +1,7 @@
 // Japan, a World Tour stage: the rules only. No drawing, no sound, no browser calls. neon.js draws it.
 // A thief has the medal. Chase them over the rooftops and the express line, corner them in the neon alleys, catch them on the train, follow them up the tower. On its roof waits Oyama, the thief's master.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, harder, mind, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
+import { crewAt, sharpAt, harder, mind, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -48,11 +48,13 @@ export function layout() {
   TOWN.plan.forEach((row, j) => { for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? TOWN.step : TOWN.wall; I.push(isle('The Shop Roofs', x, TOWN.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
   return { isles: I, pads: [] };
 }
-/* Who stands where. The thief is the champion, and always last. */
+/* Who stands where. The thief is the champion, and always last.
+   Japan is the ninjas [owner, Jan 1, 2027]: green ones are weak and come in groups; blue throws ice, red fire, yellow lightning, three at a time, then they must come close; black is the guard, fast, with a sword. */
+const C = crewAt(4), GREEN = { style: 'sable', ways: { rush: .25, dodge: .15 } }, NINJA = (foe, shoot) => ({ foe, shoot, style: 'sable', ways: { dodge: .25, rush: .2 } }), PAIR = { zeal: 1.35, ways: { dodge: .4, rush: .4, follow: .8, block: .3 } };
 export const RIVALS = [
-  { post: 'a1', ...CREW.weak }, ...crowd('b1'),
-  { post: 'town', at: [7, 1], ...CREW.easy }, { post: 'town', at: [9, 6], ...CREW.easy }, { post: 'station', ...CREW.fighter }, { post: 'station', ...CREW.fighter },
-  { post: 'stop', ...CREW.weak }, { post: 'r1', ...CREW.weak }, { post: 'r2', ...CREW.guard },
+  { post: 'a1', foe: 'green', ...C.weak, ...GREEN }, ...['green', 'green2', 'green'].map((foe, n) => ({ post: 'b1', trio: n + 1, foe, ...C.weak, lives: 2, ...GREEN })),
+  { post: 'town', at: [7, 1], ...C.easy, ...NINJA('blue', 'ice') }, { post: 'town', at: [9, 6], ...C.easy, ...NINJA('yellow', 'bolt') }, { post: 'station', ...C.fighter, ...NINJA('red', 'fire'), ...PAIR }, { post: 'station', ...C.fighter, ...NINJA('blue', 'ice'), ...PAIR },
+  ...['green', 'green2'].map(foe => ({ post: 'stop', foe, ...C.weak, ...GREEN })), { post: 'r1', foe: 'green', ...C.weak, ...GREEN }, { post: 'r2', foe: 'black', ...C.guard, weapon: 'sword', size: 1.02, tough: 1.1, style: 'sable', quick: .68, ways: { dodge: .6, rush: .65, follow: .9, block: .3 } },
   { post: 'top', bot: 'hard', lives: 2, tough: 1.25, zeal: 2, champion: true, frail: 1, master: { boss: 'oyama', bot: 'normal', tough: 1.2, zeal: 2, quick: .55, ways: sharpAt(4) } },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];

@@ -1,7 +1,7 @@
 // England, a World Tour stage: the rules only. No drawing, no sound, no browser calls. bigben.js draws it.
 // Buses through the floating streets, over the lifting bridge, wind the clock in the maze of gears, stay a minute on the great dial while the hands sweep, then the champion beside the great bell.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, sharpAt, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -58,11 +58,13 @@ export function layout() {
 }
 /* Lays the two halves of the road at an angle. */
 const lift = (I, a) => { for (const i of I) if (i.leaf) { const B = BRIDGE; i.y = B.y + sin(a) * i.d; i.z = B.z + i.leaf * (B.n * B.slat - cos(a) * i.d); i.hz = B.slat / 2 * cos(a) + .02; } };
-/* Who stands where. late: they drop on to the dial once you have been there that long. The champion is always last. */
+/* Who stands where. late: they drop on to the dial once you have been there that long. The champion is always last.
+   England is the wall [owner, Jan 1, 2027]: after the footballers come royal guards who block nearly everything, so throw them or sweep low, and a knight who is slow and hard to shift. */
+const C = crewAt(5), WALL = { size: 1.04, ways: { block: .7, counter: .25, dodge: 0, follow: .6 } }, KICK = { style: 'juno' };
 export const RIVALS = [
-  { post: 'st1', ...CREW.weak }, ...crowd('st2'),
-  { post: 'works', at: [2, 1], ...CREW.easy }, { post: 'works', at: [9, 7], ...CREW.easy }, { post: 'yard', ...CREW.fighter },
-  { post: 'dial', late: 1.5, ...CREW.fighter }, { post: 'dial', late: 20, ...CREW.fighter }, { post: 'dial', late: 38, ...CREW.guard }, { post: 'l3', ...CREW.weak },
+  { post: 'st1', foe: 'ball', ...C.weak, ...KICK }, ...['ball', 'ball2', 'ball'].map((foe, n) => ({ post: 'st2', trio: n + 1, foe, ...C.weak, lives: 2, ...KICK })),
+  { post: 'works', at: [2, 1], foe: 'guard', ...C.easy, ...WALL }, { post: 'works', at: [9, 7], foe: 'night', ...C.easy, ...WALL }, { post: 'yard', foe: 'guard', ...C.easy, ...WALL }, { post: 'yard', foe: 'night', ...C.easy, ...WALL },
+  { post: 'dial', late: 1.5, foe: 'night', ...C.fighter, ...WALL, frail: 1.8 }, { post: 'dial', late: 20, foe: 'guard', ...C.fighter, ...WALL, frail: 1.8 }, { post: 'dial', late: 38, foe: 'knight', ...C.guard, style: 'rook', size: 1.16, tough: 1.5, quick: 1.15, ways: { block: .45, counter: .15, dodge: 0, rush: .1 } }, { post: 'l3', foe: 'ball2', ...C.weak, ...KICK },
   { post: 'top', bot: 'normal', lives: 2, tough: 1.4, zeal: 2.1, quick: .45, frail: .84, ways: sharpAt(5), champion: true, boss: 'sterling' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
