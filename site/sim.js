@@ -634,7 +634,7 @@ export function groundAt(w, x, z, y = 99) {
   for (const i of w.isles) { if (i.state === 'gone' || margin(i, x, z) < 0) continue; if (y >= -.4) g = 0; for (const p of i.plats) if (hypot(x - p.x, z - p.z) <= p.r && y >= p.h - .4 && (g === null || p.h > g)) g = p.h; break; }
   return g;
 }
-export const isEnemy = (a, b) => a !== b && a.team !== b.team && b.st !== 'dead';
+export const isEnemy = (a, b) => a !== b && a.team !== b.team && b.st !== 'dead' && !b.stone; // stone: a statue, until it wakes
 export function nearest(w, f, range) {
   let best = null, bd = range;
   for (const e of w.f) if (isEnemy(f, e) && near(w, f, e)) { const d = horiz(e, f); if (d < bd) { bd = d; best = e; } }

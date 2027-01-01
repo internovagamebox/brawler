@@ -25,7 +25,24 @@ export const FOES = {
     rider: foe('m-2-warm-waves-0-none-0', 'marshal', { 2: '#1f2030', 3: '#d9a441', 4: '#1f2030', 5: '#14151c', 7: '#3b2a1e', 8: '#f2bf45', 9: '#f6f0e2', 10: '#14151c', 11: '#6b4532' }),
     night: foe('m-4-sharp-none-0-none-0', 'ring', { 2: '#22232f', 3: '#f2bf45', 4: '#15161f', 5: '#f2bf45', 9: '#f2bf45', 10: '#111219' }),
   },
+  nigeria: {
+    ball: foe('m-6-bold-fade-0-none-0', 'starter', { 0: '#80503a', 2: '#109a50', 3: '#ffffff', 4: '#f2f4f8', 5: '#14151c', 9: '#ffffff', 10: '#0b6a38' }),
+    ball2: foe('m-6-warm-fade-0-none-0', 'starter', { 0: '#8a5840', 2: '#f2f4f8', 3: '#109a50', 4: '#109a50', 5: '#14151c', 9: '#109a50', 10: '#b9c2cf' }),
+    dance: foe('f-6-warm-braids-0-none-0', 'silk', { 0: '#86553c', 2: '#e85a1c', 3: '#2a50c8', 4: '#2a2b58', 5: '#14151c', 9: '#ffd23a', 10: '#a83a10' }),
+    dance2: foe('f-6-gentle-braids-0-none-0', 'silk', { 0: '#7c4d37', 2: '#8a2ac0', 3: '#ffc928', 4: '#3a1458', 5: '#14151c', 9: '#3fe0c8', 10: '#5a1a80' }),
+    door: foe('m-6-bold-none-0-none-0', 'marshal', { 0: '#80503a', 2: '#17181f', 3: '#17181f', 4: '#17181f', 5: '#0f1018', 7: '#17181f', 8: '#f2bf45', 9: '#23252f', 10: '#101118', 11: '#0f1018' }),
+    chief: foe('m-6-sharp-coils-0-none-0', 'silk', { 0: '#8a5840', 2: '#f4f1e6', 3: '#0f8a48', 4: '#e6e0d0', 5: '#6b4532', 9: '#0f8a48', 10: '#c9c2ae' }),
+  },
+  egypt: {
+    raid: foe('m-4-sharp-turban-9-none-0', 'silk', { 1: '#d9a441', 2: '#c9a468', 3: '#7a3b22', 4: '#6b5138', 5: '#3b2a1e', 9: '#efe2c2', 10: '#9a7a48' }),
+    raid2: foe('f-5-sharp-braids-0-none-0', 'silk', { 2: '#1b8f96', 3: '#f2c04a', 4: '#f0e6cf', 5: '#6b4532', 9: '#fff6e0', 10: '#116068' }),
+    tomb: foe('m-6-bold-none-0-none-0', 'iron', { 0: '#86553c', 2: '#1f3f9c', 3: '#f2bf45', 4: '#efe6d0', 5: '#6b4532', 7: '#f6c64a', 8: '#ffdf7a', 9: '#f2bf45', 10: '#152c70', 11: '#a06a1a' }),
+    shadow: foe('f-4-sharp-straight-0-none-0', 'ninja', { 2: '#1b1c26', 3: '#f2bf45', 4: '#15161f', 5: '#15161f', 9: '#f2bf45', 10: '#12131b', 11: '#3a2f1a' }),
+  },
 };
+/* A statue: every colour turns to sandstone, and back to what it was when they wake. */
+const ROCK = ['#b79a6c', '#a88b5f', '#b2956a', '#c6aa7a', '#a98d61', '#9c8157', '#b79a6c', '#c0a474', '#cbb084', '#c6aa7a', '#94794f', '#8d734b'];
+export const petrify = (rig, on) => { const p = rig.mat.uniforms.pal.value; if (on) { rig.was = p.map(c => c.clone()); p.forEach((c, i) => c.copy(rgb(ROCK[i]))); } else if (rig.was) { p.forEach((c, i) => c.copy(rig.was[i])); rig.was = null; } };
 const BY = new Map(Object.values(FOES).flatMap(c => Object.values(c)).map(f => [f.look, f]));
 export const foeOf = look => BY.get(look) || null;
 /* Puts the colours on. */

@@ -1,7 +1,7 @@
 // Nigeria, the second World Tour stage: the rules only. No drawing, no sound, no browser calls. party.js draws it.
 // Journey, speaker, journey, speaker, journey, speaker, champion. Hit a speaker until every light is on; stop, and the lights go out one by one.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, sharpAt, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -44,11 +44,16 @@ export function layout() {
   MARKET.plan.forEach((row, j) => { for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? MARKET.roofs.a : MARKET.wall; I.push(isle('The Rooftops', x, MARKET.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
   return { isles: I, pads: [] };
 }
-/* Who stands where. post: the island they guard. The champion is always last. */
+/* Who stands where. post: the island they guard; off: where on it. The champion is always last.
+   Nigeria is the crowd [owner, Jan 1, 2027]: the most people of any stop, nearly all of them weak. Footballers kick, dancers are quick and slip away, bouncers are slow and push hard. The chief's guard does not stand alone. */
+const C = crewAt(2), BALL = { style: 'juno', ways: { follow: .5, low: .25 } }, MOVE = { style: 'sable', size: .92, ways: { dodge: .3, follow: .5 } }, DOOR = { style: 'rook', size: 1.08, ways: { block: .25, charge: .35, dodge: 0 } };
 export const RIVALS = [
-  { post: 's2', ...CREW.weak }, ...[[3, 3], [5, 3], [4, 5]].map(at => ({ post: 'market', at, plaza: 1, ...CREW.weak, lives: 2 })),
-  { post: 'market', at: [1, 5], ...CREW.easy }, { post: 'market', at: [6, 7], ...CREW.easy }, { post: 'toll', ...CREW.fighter }, { post: 'toll', ...CREW.fighter },
-  { post: 'b1', ...CREW.weak }, { post: 'b3', ...CREW.weak }, { post: 'sound', ...CREW.guard },
+  { post: 's2', foe: 'ball', ...C.weak, ...BALL }, ...[[3, 3], [5, 3], [4, 5]].map((at, i) => ({ post: 'market', at, plaza: 1, foe: ['ball', 'ball2', 'dance'][i], ...C.weak, lives: 2, ...(i < 2 ? BALL : MOVE) })),
+  { post: 'market', at: [1, 5], foe: 'dance2', ...C.weak, ...MOVE }, { post: 'market', at: [3, 7], foe: 'ball', ...C.weak, ...BALL }, { post: 'market', at: [6, 7], foe: 'ball2', ...C.weak, ...BALL },
+  ...[[3, 4.4, 'door'], [-5, -4.4, 'door'], [-1, 4.4, 'dance'], [4, -4.4, 'ball'], [0, -4.4, 'dance2']].map(([x, z, foe]) => ({ post: 'toll', off: [x, z], foe, ...(foe === 'door' ? { ...C.easy, ...DOOR } : { ...C.weak, ...(foe[0] === 'b' ? BALL : MOVE) }) })),
+  { post: 'b1', foe: 'ball', ...C.weak, ...BALL }, { post: 'b3', foe: 'dance', ...C.weak, ...MOVE },
+  { post: 'sound', off: [-4.6, 3], foe: 'dance', ...C.weak, ...MOVE }, { post: 'sound', off: [4.6, 3], foe: 'dance2', ...C.weak, ...MOVE },
+  { post: 'sound', foe: 'chief', ...C.guard, tough: 1, frail: 1.35, hp: 100, style: 'rook', size: 1.18, ways: { block: .5, counter: .15 } },
   { post: 'stage', bot: 'normal', lives: 2, tough: 1, zeal: 1.4, quick: .85, ways: sharpAt(2), champion: true, boss: 'zuma' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -72,9 +77,9 @@ export const NIGERIA = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'park'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.plaza = c.plaza; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = c.post === 'toll' || c.post === 'rB' ? PI / 2 : f.champ || c.post === 'sound' ? (f.champ ? PI : 0) : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.plaza = c.plaza; f.off = c.off; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = c.post === 'toll' || c.post === 'rB' ? PI / 2 : f.champ || c.post === 'sound' ? (f.champ ? PI : 0) : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
   },
-  spot(w, f, k) { const I = w.isles[f.post]; if (f.cell) return cell(...f.cell); if (I.key === 'toll') return [I.x + (k % 2 ? 3 : -5), I.z + (k % 2 ? 4.4 : -4.4)]; if (I.key === 'rB') return [I.x - 5, I.z - 3.2]; if (I.r < 5) return [I.x, I.z]; if (f.champ) return [I.x, I.z]; return [I.x + (k % 2 ? 4 : -4), I.z + 1]; },
+  spot(w, f, k) { const I = w.isles[f.post]; if (f.cell) return cell(...f.cell); if (f.off) return [I.x + f.off[0], I.z + f.off[1]]; if (I.key === 'toll') return [I.x + (k % 2 ? 3 : -5), I.z + (k % 2 ? 4.4 : -4.4)]; if (I.key === 'rB') return [I.x - 5, I.z - 3.2]; if (I.r < 5) return [I.x, I.z]; if (f.champ) return [I.x, I.z]; return [I.x + (k % 2 ? 4 : -4), I.z + 1]; },
   open(w) { return [w.isles[w.quest.check]]; },
   back(w, f, place) {
     const q = w.quest, I = w.isles[f.id ? f.post : q.check]; let x = I.x, z = I.z; if (f.id) [x, z] = this.spot(w, f, f.id + floor(w.t)); else if (I.key === 'park') z -= 4; else if (I.key === 'market') [x, z] = q.n ? [PLAZA[0] - 2.4, PLAZA[1] + 2.4] : cell(1, 1); else if (I.key === 'toll') { x += 8.4; z += 4.4; } else if (I.key === 'sound') { x -= 3; z += 6; } else if (I.key === 'stage') { x -= 4; z -= 4.5; }

@@ -1,7 +1,7 @@
 // Egypt, a World Tour stage: the rules only. No drawing, no sound, no browser calls. dunes.js draws it.
 // Pillars and sinking sand to the tomb, find the golden key in one of three chests, get out past the boulders, open the sun door, climb the broken pyramid through the sandstorm, champion.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, sharpAt, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, round } = Math;
@@ -56,11 +56,15 @@ export function layout() {
   TOMB.plan.forEach((r, j) => { const row = HUNT.on && j === BLIND.j ? r.slice(0, BLIND.i) + '.' + r.slice(BLIND.i + 1) : r; for (const m of row.matchAll(/#+|a/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j), h = m[0] === 'a' ? TOMB.step : TOMB.wall; I.push(isle('The Tomb Roof', x, TOMB.y + h, z, { hx: n * CELL / 2, hz: CELL / 2, thick: h, house: 1, low: m[0] === 'a' ? 1 : 0 })); } });
   return { isles: I, pads: [] };
 }
-/* Who stands where. post: the island they guard. The champion is always last. */
+/* Who stands where. post: the island they guard. The champion is always last.
+   Egypt is the ambush [owner, Jan 1, 2027]: few people, each worth more. Raiders hit and run. The tomb's guards are statues, nobody's target, until the key leaves its chest (`wakes`); they block a lot, so throw them or sweep low. The shadow guard is fast, with a sword. */
+const C = crewAt(3), RAID = { style: 'sable', ways: { rush: .3, dodge: .2, react: .35 } }, TOMBS = { foe: 'tomb', ...C.easy, hp: 62, size: 1.06, ways: { block: .6, counter: .2, dodge: 0, follow: .7 } };
+export const WAKE = { gap: .5, near: 15, shake: .7 }; // seconds after the key before the first one moves, and between one and the next; how near; how long each takes to shake the stone off
 export const RIVALS = [
-  ...crowd('cats', .4),
-  { post: 'tomb', at: [2, 1], ...CREW.easy }, { post: 'tomb', at: [9, 5], ...CREW.easy }, { post: 'sun', ...CREW.fighter }, { post: 'sun', ...CREW.fighter },
-  { post: 'd1', ...CREW.weak }, { post: 'd2', ...CREW.weak }, { post: 'd3', ...CREW.guard },
+  ...['raid', 'raid2'].map((foe, n) => ({ post: 'cats', trio: n + 1.4, foe, ...C.weak, lives: 2, ...RAID })),
+  ...[[3, 2], [6, 5], [1, 5]].map((at, n) => ({ post: 'tomb', at, stone: 1 + n, ...TOMBS })),
+  { post: 'sun', foe: 'raid', ...C.fighter, ...RAID, weapon: 'sword' }, { post: 'sun', foe: 'tomb', ...C.fighter, ways: { block: .6, counter: .3 }, size: 1.06 },
+  { post: 'd2', foe: 'raid2', ...C.weak, ...RAID }, { post: 'd3', foe: 'shadow', ...C.guard, weapon: 'sword', size: 1.02, tough: 1.15, style: 'sable', quick: .7, ways: { dodge: .6, rush: .6, follow: .9, block: .3 } },
   { post: 'top', bot: 'normal', lives: 2, tough: 1.4, zeal: 2, quick: .42, frail: .82, ways: sharpAt(3), champion: true, boss: 'nefra' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -85,7 +89,7 @@ export const EGYPT = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'oasis'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI / 2 : I.key === 'sun' ? PI / 2 : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.stone = c.stone ? 1 : 0; f.order = c.stone; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI / 2 : I.key === 'sun' ? PI / 2 : PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
   },
   spot(w, f, k) { const I = w.isles[f.post]; if (f.trio) return trioSpot(I, f.trio); if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z]; if (I.hx) return [I.x + 2.6, I.z - 1.6]; return [I.x + (k % 2 ? 3.8 : -3.8), I.z + 1]; },
   open(w) { return [w.isles[w.quest.check]]; },
@@ -120,11 +124,16 @@ export const EGYPT = {
     }
     for (const c of q.coins) if (!c.got && !c.shut && up && hypot(c.x - p.x, c.z - p.z) < 1.1 && abs(c.y - p.y) < 1.8) { c.got = 1; ev('coin', { key: c.key, x: c.x, y: c.y, z: c.z, n: q.coins.filter(c => c.got).length }); }
     for (const b of q.pads) if (q.n >= b.need && q.n < 2 && p.grounded && p.st === 'free' && abs(p.y - b.y) < .3 && hypot(p.x - b.x, p.z - b.z) < 1.05) this.launch(w, p, b, ev);
-    this.sands(w, q, stood && here, ev); this.chests(w, q, p, ev); if (q.shop) this.blind(w, q, p, ev); this.boulder(w, q, p, ev); this.scarabs(w, q, p, ev); this.storm(w, q, p, stood && here, ev);
+    this.sands(w, q, stood && here, ev); this.chests(w, q, p, ev); this.wakes(w, q, p, ev); if (q.shop) this.blind(w, q, p, ev); this.boulder(w, q, p, ev); this.scarabs(w, q, p, ev); this.storm(w, q, p, stood && here, ev);
     if (q.n === 1 && up) { const d = doorAt(w); if (hypot(d.x - p.x, d.z - p.z) < 2 && abs(d.y - p.y) < 1.6) { q.n = q.leg = 2; q.rise[2] = 0; q.windT = 3.4; q.check = ISLE.sun; ev('door', d); for (const e of w.f) if (e.id && e.post === ISLE.sun) e.lives = min(e.lives, 1); this.arm(p); } }
     /* off the pyramid is a fall, even with the tomb below: nobody should have to walk the whole way again */
     const line = q.leg > 3 ? TOP - 5 : q.check === ISLE.d2 ? 13 : q.check === ISLE.sun ? SUN - 2.15 : -99, champ = champOf(w); if (!w.over) for (const f of q.leg > 3 ? [p, champ] : [p]) if (f.st !== 'dead' && f.y < line && !f.flyT) { if (f.wings) saved(w, f); else ko(w, f); }
     if (!champ.lives && champ.st === 'dead' && !w.over) { for (const f of w.f) if (f.team) { f.lives = 0; f.st = 'dead'; } w.over = true; w.winner = 0; w.places = [0, 1]; ev('end', {}); }
+  },
+  /* The key is out: the statues near you wake one after another, the nearest first. The rest wake when you come near. */
+  wakes(w, q, p, ev) {
+    if (!q.n || w.over || p.st === 'dead' || (q.wakeT -= DT) > 0) return; const f = w.f.filter(f => f.stone && hypot(f.x - p.x, f.z - p.z) < WAKE.near && abs(f.y - p.y) < 4).sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0];
+    if (f) { f.stone = 0; f.woke = w.t; q.wakeT = WAKE.gap; f.yaw = atan2(p.x - f.x, p.z - f.z); ev('wake', { id: f.id, x: f.x, y: f.y, z: f.z }); }
   },
   /* Pillars come up one after another out of the clouds. */
   rise(w, q) { for (const n of [1, 2]) { if (q.rise[n] < 0) continue; q.rise[n] += DT; let k = 0; for (const [key, need] of RISERS) if (need === n) { const I = at(w, key), u = min(1, max(0, (q.rise[n] - k++ * RISE.gap) / RISE.time)); if (q.leg > 3 && (key === 'p4' || key === 'p5')) { I.y -= 13 * DT; continue; } I.y = I.base - RISE.from * (1 - u) ** 3; if (u >= 1 && I.state === 'gone') I.state = 'safe'; } } },
@@ -141,7 +150,7 @@ export const EGYPT = {
     if (!q.n && inTomb(p) && p.st !== 'dead') q.look += DT; const swing = ['attack', 'dive'].includes(p.st); if (!p.armed || !swing) p.rang = 0; if (!swing || w.over) return; const c = q.chests.find(c => !c.open && hypot(c.x - p.x, c.z - p.z) < CHEST.reach && abs(c.y - p.y) < 1.6); if (!c) return; const to = atan2(c.x - p.x, c.z - p.z);
     if (!p.armed) { if (!w.f.some(e => e.team && e.st !== 'dead' && hypot(e.x - p.x, e.z - p.z) < 2.4 && abs(e.y - p.y) < 2)) p.yaw = to; return; } // with nobody else close, a swing turns to the chest
     if (p.rang || cos(p.yaw - to) < .2) return; p.rang = 1; c.open = 1; const o = { n: c.n, x: c.x, y: c.y, z: c.z };
-    if (c.n === q.keyAt) { q.n = q.leg = 1; q.rise[1] = 0; q.ballT = 1.6; at(w, 'gate').state = 'gone'; ev('gold', o); return; }
+    if (c.n === q.keyAt) { q.n = q.leg = 1; q.rise[1] = 0; q.ballT = 5; q.wakeT = WAKE.gap; at(w, 'gate').state = 'gone'; ev('gold', o); return; }
     if (!q.wrong++) { q.item('power', 'repair', c.x, c.y, c.z + (c.n ? 0 : 1.7)); ev('chest', o); } else { q.bugs = { x: c.x, y: c.y, z: c.z, t: 0, bite: .7 }; ev('scarabs', o); }
   },
   /* The hollow wall. Any hit does it, from the dead end; every other wall in the tomb answers with a dull thud. */
@@ -178,6 +187,7 @@ export const EGYPT = {
   think(w, f) {
     if (!f.id) return null; const p = w.f[0], q = w.quest, a = f.ai, I = w.isles[f.post], stay = { mx: 0, mz: 0, light: 0, heavy: 0, charge: 0, jump: 0, hold: 0, guard: 0, limit: 0, target: -1 }; if (p.st === 'dead') return f.grounded ? stay : null;
     const d = hypot(p.x - f.x, p.z - f.z), maze = I.key === 'tomb', mine = f.champ ? q.leg > 3 : maze ? d < 10 && abs(p.y - f.y) < 3 && !this.walled(w, f, p) : margin(I, p.x, p.z) > -1 && p.y > I.y - 2 && p.y < I.y + 9;
+    if (f.stone) return stay; if (f.order && !a.awake) { if (q.n && w.t - f.woke > WAKE.shake) { a.awake = 1; a.wait = .2; } else return stay; }
     if (!a.awake) { if (mine || f.hurtT > 0 && !f.champ) { a.awake = 1; a.wait = .5; } else return stay; }
     if (!mine && f.grounded && groundAt(w, f.x, f.z, f.y) !== null) { if (d > 14) a.awake = 0; const l = hypot(f.x - I.x, f.z - I.z) || 1; if (!maze && margin(I, f.x, f.z) < 1.3) return { ...stay, mx: -(f.x - I.x) / l, mz: -(f.z - I.z) / l }; return stay; }
     if (q.wind.st === 'blow' && f.grounded && f.st === 'free' && margin(I, f.x + sin(q.wind.a) * 1.6, f.z + cos(q.wind.a) * 1.6) < .3) return { ...stay, mx: -sin(q.wind.a), mz: -cos(q.wind.a) }; return null; // near the edge in a storm, they lean into it
