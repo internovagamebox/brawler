@@ -9,6 +9,12 @@ export function where(ua, touch = 0) {
   if (ios) return app ? 'ios-app' : /CriOS/.test(ua) ? 'ios-chrome' : /FxiOS|EdgiOS|OPiOS|OPT\//.test(ua) ? 'ios-other' : 'ios-safari';
   if (/Android/.test(ua)) return app ? 'android-app' : /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox/.test(ua) ? 'firefox' : 'android'; return 'computer';
 }
+/* Inside another app's own browser? Opened from the home screen, an iPhone leaves the word Safari out as well, and that is not an app. */
+export const inApp = (ua = navigator.userAgent, touch = navigator.maxTouchPoints, home = navigator.standalone === true) => !home && where(ua, touch).endsWith('-app');
+/* Copies a line of text. Some apps' browsers refuse the new way and still allow the old one. */
+export async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {} const t = document.createElement('textarea'), was = document.activeElement; t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.append(t); t.select(); t.setSelectionRange(0, text.length); let done = false; try { done = document.execCommand('copy'); } catch {} t.remove(); was?.focus?.({ preventScroll: true }); return done;
+}
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H5v12h14V9h-3M12 15V3M8 6.500 12 2.500l4 4"/></svg>', PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 8v8M8 12h8"/></svg>', DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M12 5v0M12 12v0M12 19v0"/></svg>', LINES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const ADD = ['Tap Add to Home Screen', PLUS, 'Scroll down the list if you do not see it.'], LAST = ['Tap Add', '', 'Your coins and wins come with you.'];
 export const STEPS = {
@@ -52,7 +58,7 @@ export class Install {
     $('homeG').hidden = !one && !app; $('homeG').textContent = app ? 'Copy the link' : 'Add it now'; $('homeD').hidden = one || app; $('home').hidden = false; $(one || app ? 'homeG' : 'homeD').focus({ preventScroll: true });
   }
   async go() {
-    if (this.at.endsWith('-app')) { const a = location.origin + location.pathname + this.link(); try { await navigator.clipboard.writeText(a); $('homeG').textContent = 'Copied'; } catch { $('homeP').textContent = 'Open this in your browser: ' + location.host; } return; }
+    if (this.at.endsWith('-app')) { const a = location.origin + location.pathname + this.link(); if (await copy(a)) $('homeG').textContent = 'Copied'; else $('homeP').textContent = 'Open this in your browser: ' + location.host; return; }
     const o = this.offer; window.homeOffer = null; this.shut(); try { await o?.prompt(); } catch {}
   }
   shut() { if ($('home').hidden) return; $('home').hidden = true; this.g.snd('tap'); this.from?.focus?.({ preventScroll: true }); }

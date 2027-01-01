@@ -1,7 +1,7 @@
 // England, a World Tour stage: the rules only. No drawing, no sound, no browser calls. bigben.js draws it.
 // Buses through the floating streets, over the lifting bridge, wind the clock in the maze of gears, stay a minute on the great dial while the hands sweep, then the champion beside the great bell.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -60,9 +60,9 @@ export function layout() {
 const lift = (I, a) => { for (const i of I) if (i.leaf) { const B = BRIDGE; i.y = B.y + sin(a) * i.d; i.z = B.z + i.leaf * (B.n * B.slat - cos(a) * i.d); i.hz = B.slat / 2 * cos(a) + .02; } };
 /* Who stands where. late: they drop on to the dial once you have been there that long. The champion is always last. */
 export const RIVALS = [
-  { post: 'st1', bot: 'easy', lives: 1 }, { post: 'st2', bot: 'normal', lives: 1 }, { post: 'p2', bot: 'easy', lives: 1 },
-  { post: 'works', at: [2, 1], bot: 'easy', lives: 1 }, { post: 'works', at: [6, 3], bot: 'normal', lives: 1 }, { post: 'works', at: [9, 7], bot: 'normal', lives: 1 }, { post: 'yard', bot: 'normal', lives: 1 },
-  { post: 'dial', late: 1.5, bot: 'normal', lives: 1 }, { post: 'dial', late: 20, bot: 'normal', lives: 1 }, { post: 'dial', late: 38, bot: 'normal', lives: 1 }, { post: 'l3', bot: 'normal', lives: 1 },
+  { post: 'st1', ...CREW.weak }, ...crowd('st2'),
+  { post: 'works', at: [2, 1], ...CREW.easy }, { post: 'works', at: [9, 7], ...CREW.easy }, { post: 'yard', ...CREW.fighter },
+  { post: 'dial', late: 1.5, ...CREW.fighter }, { post: 'dial', late: 20, ...CREW.fighter }, { post: 'dial', late: 38, ...CREW.guard }, { post: 'l3', ...CREW.weak },
   { post: 'top', bot: 'normal', lives: 2, tough: 1, zeal: 1.2, champion: true, boss: 'sterling' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -90,9 +90,9 @@ export const ENGLAND = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'lawn'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.cell = c.at; f.late = c.late || 0; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI / 2 : PI; f.arms = c.weapon; if (f.arms) { f.weapon = f.arms; f.uses = 99; } if (f.late) { f.st = 'dead'; f.t = 0; }
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.champ = c.champion ? 1 : 0; f.cell = c.at; f.late = c.late || 0; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI / 2 : PI; f.arms = c.weapon; if (f.arms) { f.weapon = f.arms; f.uses = 99; } if (f.late) { f.st = 'dead'; f.t = 0; }
   },
-  spot(w, f, k) { const I = w.isles[f.post]; if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z + 2.5]; if (f.late) { const p = w.f[0], a = p ? atan2(I.x - p.x, I.z - p.z) : 0; return [I.x + sin(a) * 4.5, I.z + cos(a) * 4.5]; } if (I.key === 'l3') return [I.x, I.z]; return [I.x + (k % 2 ? 1.7 : -1.7), I.z + 1]; },
+  spot(w, f, k) { const I = w.isles[f.post]; if (f.trio) return trioSpot(I, f.trio); if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z + 2.5]; if (f.late) { const p = w.f[0], a = p ? atan2(I.x - p.x, I.z - p.z) : 0; return [I.x + sin(a) * 4.5, I.z + cos(a) * 4.5]; } if (I.key === 'l3') return [I.x, I.z]; return [I.x + (k % 2 ? 1.7 : -1.7), I.z + 1]; },
   open(w) { return [w.isles[w.quest.check]]; },
   back(w, f, place) {
     const q = w.quest, I = w.isles[f.id ? f.post : q.check]; let x = I.x, z = I.z; if (f.id) [x, z] = this.spot(w, f, f.id); else if (I.key === 'works') [x, z] = cell(5, 1); else { const [dx, dz] = { lawn: [0, -4], st2: [2, -2], p1: [2, -1], yard: [-1, -1], dial: [0, -5.6], l3: [0, 0], top: [5.4, -5] }[I.key]; x += dx; z += dz; }

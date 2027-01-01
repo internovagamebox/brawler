@@ -1,7 +1,7 @@
 // Nigeria, the second World Tour stage: the rules only. No drawing, no sound, no browser calls. party.js draws it.
 // Journey, speaker, journey, speaker, journey, speaker, champion. Hit a speaker until every light is on; stop, and the lights go out one by one.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -46,8 +46,9 @@ export function layout() {
 }
 /* Who stands where. post: the island they guard. The champion is always last. */
 export const RIVALS = [
-  { post: 's2', bot: 'easy', lives: 1 }, { post: 'market', at: [1, 5], bot: 'easy', lives: 1 }, { post: 'market', at: [6, 7], bot: 'easy', lives: 1 }, { post: 'market', at: [3, 3], bot: 'normal', lives: 1, plaza: 1 }, { post: 'market', at: [5, 5], bot: 'easy', lives: 2, plaza: 1 },
-  { post: 'rB', bot: 'easy', lives: 1 }, { post: 'toll', bot: 'normal', lives: 2 }, { post: 'toll', bot: 'easy', lives: 2 }, { post: 'b3', bot: 'easy', lives: 1 }, { post: 'sound', bot: 'normal', lives: 2 }, { post: 'sound', bot: 'normal', lives: 2 },
+  { post: 's2', ...CREW.weak }, ...[[3, 3], [5, 3], [4, 5]].map(at => ({ post: 'market', at, plaza: 1, ...CREW.weak, lives: 2 })),
+  { post: 'market', at: [1, 5], ...CREW.easy }, { post: 'market', at: [6, 7], ...CREW.easy }, { post: 'toll', ...CREW.fighter }, { post: 'toll', ...CREW.fighter },
+  { post: 'b1', ...CREW.weak }, { post: 'b3', ...CREW.weak }, { post: 'sound', ...CREW.guard },
   { post: 'stage', bot: 'normal', lives: 2, tough: .85, zeal: .7, champion: true, boss: 'zuma' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -154,7 +155,7 @@ export const NIGERIA = {
   /* Rivals wait at their posts until you come close. Returns null to fight as usual. */
   think(w, f) {
     if (!f.id) return null; const p = w.f[0], q = w.quest, a = f.ai, I = w.isles[f.post], stay = { mx: 0, mz: 0, light: 0, heavy: 0, charge: 0, jump: 0, hold: 0, guard: 0, limit: 0, target: -1 }; if (p.st === 'dead') return f.grounded ? stay : null;
-    const d = hypot(p.x - f.x, p.z - f.z), big = I.r > 5 || I.key === 'toll' || I.key === 'rB', mine = f.plaza ? inPlaza(p.x, p.z) && p.y < I.y + 4 : big ? margin(I, p.x, p.z) > -1 && p.y > I.y - 2 && p.y < I.y + 9 : d < 10 && abs(p.y - f.y) < 4 && !this.walled(w, f, p);
+    const d = hypot(p.x - f.x, p.z - f.z), big = I.r > 5 || I.key === 'toll' || I.key === 'rB', mine = f.plaza ? (inPlaza(p.x, p.z) || d < 4 && !this.walled(w, f, p)) && p.y < I.y + 4 : big ? margin(I, p.x, p.z) > -1 && p.y > I.y - 2 && p.y < I.y + 9 : d < 10 && abs(p.y - f.y) < 4 && !this.walled(w, f, p);
     if (!a.awake) { if (f.champ ? q.leg > 3 : mine || f.hurtT > 0) { a.awake = 1; a.wait = .5; } else return stay; }
     if (!mine && f.grounded && groundAt(w, f.x, f.z, f.y) !== null) { if (d > 14) a.awake = 0; const m = margin(I, f.x, f.z), l = hypot(f.x - I.x, f.z - I.z) || 1; if (big && m < 1.4) return { ...stay, mx: -(f.x - I.x) / l, mz: -(f.z - I.z) / l }; return stay; }
     if (f.champ && f.grounded && f.st === 'free' && q.waves.some(v => { const r = hypot(f.x - v.x, f.z - v.z) - v.r; return r > 0 && r < 2.4 && !v.told; }) && (f.id + q.waves.length + floor(w.t)) % 2) return { ...stay, jump: 1 }; return null; // the champion hears it coming about half the time

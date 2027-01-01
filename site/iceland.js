@@ -1,7 +1,7 @@
 // Iceland, a World Tour stage: the rules only. No drawing, no sound, no browser calls. aurora.js draws it.
 // Take fire from the black beach over cracking ice to the first beacon, melt a way through the ice cave to the second, climb the split glacier to the third, then Freya Storm on the volcano. Each beacon lights a bridge of northern lights.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -61,9 +61,9 @@ export function layout() {
 }
 /* Who stands where. The champion is always last. */
 export const RIVALS = [
-  { post: 'camp', bot: 'easy', lives: 1 }, { post: 'b1', bot: 'normal', lives: 1 }, { post: 'b1', bot: 'easy', lives: 1 },
-  { post: 'cave', at: [1, 4], bot: 'easy', lives: 1 }, { post: 'cave', at: [7, 4], bot: 'normal', lives: 1 }, { post: 'cave', at: [9, 7], bot: 'normal', lives: 1 }, { post: 'cave', at: [5, 7], bot: 'normal', lives: 1 },
-  { post: 'foot', bot: 'normal', lives: 1 }, { post: 'halfA', bot: 'normal', lives: 1 }, { post: 'halfA', bot: 'normal', lives: 1 },
+  { post: 'camp', ...CREW.weak }, ...crowd('b1', .5),
+  { post: 'cave', at: [1, 4], ...CREW.easy }, { post: 'cave', at: [9, 7], ...CREW.easy }, { post: 'foot', ...CREW.fighter }, { post: 'foot', ...CREW.fighter },
+  { post: 'l2', ...CREW.weak }, { post: 'halfA', ...CREW.guard },
   { post: 'top', bot: 'normal', lives: 2, tough: 1.25, zeal: 1.8, champion: true, boss: 'freya' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -91,9 +91,9 @@ export const ICELAND = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'beach'); place(f, B.x, 0, B.z - 4); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI : PI; f.arms = c.weapon; if (f.arms) { f.weapon = f.arms; f.uses = 99; }
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.champ = c.champion ? 1 : 0; f.cell = c.at; const [x, z] = this.spot(w, f, i); place(f, x, I.y, z); f.grounded = true; f.yaw = f.champ ? PI : PI; f.arms = c.weapon; if (f.arms) { f.weapon = f.arms; f.uses = 99; }
   },
-  spot(w, f, k) { const I = w.isles[f.post]; if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z + 2.5]; if (I.key === 'halfA') return [k % 2 ? -4 : -11, I.z]; if (I.key === 'foot') return [I.x - 1, I.z + 2.4]; return [I.x + (k % 2 ? 1.7 : -1.7), I.z + 1]; },
+  spot(w, f, k) { const I = w.isles[f.post]; if (f.trio) return trioSpot(I, f.trio); if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z + 2.5]; if (I.key === 'halfA') return [k % 2 ? -4 : -11, I.z]; if (I.key === 'foot') return [I.x + (k % 2 ? 1.6 : -1.8), I.z + (k % 2 ? 1 : 2.4)]; return [I.x + (k % 2 ? 1.7 : -1.7), I.z + 1]; },
   open(w) { return [w.isles[w.quest.check]]; },
   back(w, f, place) {
     const q = w.quest, I = w.isles[f.id ? f.post : q.check]; let x = I.x, z = I.z; if (f.id) [x, z] = this.spot(w, f, f.id); else if (I.key === 'cave') [x, z] = cell(5, 1); else { const [dx, dz] = { beach: [0, -4], camp: [.6, -1.8], b1: [-1.4, 1.4], foot: [1.4, -1.4], l2: [.6, .2], halfA: [-7.6, 0], top: [0, -5.6] }[I.key]; x += dx; z += dz; }

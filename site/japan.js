@@ -1,7 +1,7 @@
 // Japan, a World Tour stage: the rules only. No drawing, no sound, no browser calls. neon.js draws it.
 // A thief has the medal. Chase them over the rooftops and the express line, corner them in the neon alleys, catch them on the train, follow them up the tower. On its roof waits Oyama, the thief's master.
 import { POSTS } from './posts.js';
-import { DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
+import { CREW, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, BOSS, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -50,8 +50,9 @@ export function layout() {
 }
 /* Who stands where. The thief is the champion, and always last. */
 export const RIVALS = [
-  { post: 'b1', bot: 'easy', lives: 1 }, { post: 'b1', bot: 'normal', lives: 1 }, { post: 'b2', bot: 'normal', lives: 1 }, { post: 'town', at: [7, 1], bot: 'easy', lives: 1 }, { post: 'town', at: [3, 4], bot: 'normal', lives: 1 }, { post: 'town', at: [9, 6], bot: 'normal', lives: 1 },
-  { post: 'station', bot: 'normal', lives: 1 }, { post: 'station', bot: 'normal', lives: 1 }, { post: 'r1', bot: 'normal', lives: 1 }, { post: 'r1', bot: 'normal', lives: 1 }, { post: 'r2', bot: 'normal', lives: 1 },
+  { post: 'a1', ...CREW.weak }, ...crowd('b1'),
+  { post: 'town', at: [7, 1], ...CREW.easy }, { post: 'town', at: [9, 6], ...CREW.easy }, { post: 'station', ...CREW.fighter }, { post: 'station', ...CREW.fighter },
+  { post: 'stop', ...CREW.weak }, { post: 'r1', ...CREW.weak }, { post: 'r2', ...CREW.guard },
   { post: 'top', bot: 'hard', lives: 2, tough: 1.25, zeal: 2, champion: true, master: { boss: 'oyama', bot: 'normal', tough: 1, zeal: 1.8 } },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
@@ -82,13 +83,13 @@ export const JAPAN = {
   },
   start(w, f, i, place) {
     if (!i) { const B = at(w, 'garden'); place(f, B.x, 0, B.z - 5); f.grounded = true; f.yaw = 0; this.arm(f); return; }
-    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.champ = c.champion ? 1 : 0; f.cell = c.at; const G = at(w, 'garden'), [x, z] = f.champ ? [G.x, G.z + 4.5] : this.spot(w, f, i); place(f, x, f.champ ? 0 : I.y, z); f.grounded = true; f.yaw = PI;
+    const c = RIVALS[i - 1], I = at(w, c.post); f.post = ISLE[c.post]; f.trio = c.trio || 0; f.champ = c.champion ? 1 : 0; f.arms = c.weapon; f.cell = c.at; const G = at(w, 'garden'), [x, z] = f.champ ? [G.x, G.z + 4.5] : this.spot(w, f, i); place(f, x, f.champ ? 0 : I.y, z); f.grounded = true; f.yaw = PI; if (c.weapon) { f.weapon = c.weapon; f.uses = 99; }
   },
-  spot(w, f, k) { const I = w.isles[f.post]; if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z]; return [I.x + (k % 2 ? 2.6 : -2.6), I.z + (k % 2 ? 1 : -1)]; },
+  spot(w, f, k) { const I = w.isles[f.post]; if (f.trio) return trioSpot(I, f.trio); if (f.cell) return cell(...f.cell); if (f.champ) return [I.x, I.z]; return [I.x + (k % 2 ? 2.6 : -2.6), I.z + (k % 2 ? 1 : -1)]; },
   open(w) { return [w.isles[w.quest.check]]; },
   back(w, f, place) {
     const q = w.quest, I = w.isles[f.id ? f.post : q.check]; let x = I.x, z = I.z; if (f.id) [x, z] = this.spot(w, f, f.id + floor(w.t)); else if (I.key === 'town') [x, z] = cell(5, 1); else { const [dx, dz] = { garden: [0, -5], b1: [-2, -2], station: [3, -.6], stop: [2, -.6], r2: [2, 1], top: [5, -5] }[I.key]; x += dx; z += dz; }
-    place(f, x, I.y + (I.key === 'town' ? 2.6 : 4.4), z); f.grounded = false; f.ride = 0; if (!f.id) { this.arm(f); const t = this.target(w); f.yaw = I.key === 'town' ? 0 : atan2(t.x - x, t.z - z); } else f.yaw = atan2(I.x - x, I.z - z);
+    place(f, x, I.y + (I.key === 'town' ? 2.6 : 4.4), z); f.grounded = false; f.ride = 0; if (!f.id) { this.arm(f); const t = this.target(w); f.yaw = I.key === 'town' ? 0 : atan2(t.x - x, t.z - z); } else { f.yaw = atan2(I.x - x, I.z - z); if (f.arms) { f.weapon = f.arms; f.uses = 99; } }
   },
   /* A shop or the tower stands between two fighters. */
   walled(w, a, b) {

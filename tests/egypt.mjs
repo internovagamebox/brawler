@@ -18,7 +18,7 @@ const hit = (w, n) => { const f = w.f[0], c = w.quest.chests[n]; for (let k = 0;
 /* across a pillar or a deck in the storm: stand and block while it blows, go when it is calm */
 const calm = w => { const s = w.quest.wind; for (let k = 0; k < 400 && (s.st !== 'off' || w.quest.windT < 1.4); k++) step(w, { ...none(), guard: s.st === 'blow' ? 1 : 0 }); wait(w, .1); };
 const climb = (w, L) => { for (const k of L) { calm(w); if (!to(w, k, { near: /^p/.test(k) ? .9 : 2.6 })) { console.log('     stuck before', k, where(w)); return false; } } return true; };
-{ const w = mk(), p = w.f[0], lost = w.f.filter(f => S.groundAt(w, f.x, f.z, f.y + .1) === null || abs(S.groundAt(w, f.x, f.z, f.y + .1) - f.y) > .1); ok('twelve rivals, all standing on something', w.f.length === 13 && !lost.length, lost.map(f => f.id).join());
+{ const w = mk(), p = w.f[0], lost = w.f.filter(f => S.groundAt(w, f.x, f.z, f.y + .1) === null || abs(S.groundAt(w, f.x, f.z, f.y + .1) - f.y) > .1); ok('eleven rivals, all standing on something', w.f.length === 12 && !lost.length, lost.map(f => f.id).join());
   ok('about twenty platforms', w.isles.filter(i => i.key).length >= 20); for (let i = 0; i < 1200; i++) step(w); ok('nobody comes for you at the oasis', p.dmg === 0 && p.lives === 3); ok('the champion waits at the top', !w.f.at(-1).ai.awake && abs(w.f.at(-1).y - B.TOP) < .2); }
 for (const n of [0, 1, 2]) { const w = mk(1), q = w.quest, p = w.f[0]; ev = {}; q.keyAt = n;
   ok(`key in chest ${n + 1}: oasis to the cat court`, walk(w, ['c1', 'c2', 'cats']) && q.check === B.ISLE.cats, where(w)); ok('over the sinking sand into the tomb', to(w, 'q1') && to(w, 'q2') && go(w, ...C(5, .2), { y: B.TOMB.y, near: .8 }) && q.check === B.ISLE.tomb, where(w));

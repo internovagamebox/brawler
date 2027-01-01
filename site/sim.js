@@ -340,6 +340,17 @@ function solids(w, f, px, py, pz) {
 const SKIN = { side: .4, wall: .6, post: .38, long: .95, ease: 5 }, skin = f => f.st === 'down' || f.st === 'stun' && !f.grounded ? SKIN.long : SKIN.wall;
 /* How far inside an island's edge a point is; negative when outside. */
 const solid = (i, x, z) => { const dx = x - i.x, dz = z - i.z; if (i.hx) return min(i.hx - abs(dx), i.hz - abs(dz)); const d = hypot(dx, dz); return i.hole ? min(i.r - d, d - i.hole) : i.r - d; };
+/* Where a climb ends: .8 in from the rim, and beside any wall that stands there. Nothing when a wall stands right on the rim, for there is no floor to stand on. */
+function rimSpot(w, R, y, x, z) {
+  const walls = w.stage ? w.isles.filter(h => h !== R && (h.house || h.wall || h.half) && h.state !== 'gone' && h.y > y + .4 && h.y - (h.thick || SPIRE.thick) < y + SPIRE.tall) : []; let tx = x, tz = z;
+  for (let n = 0; n < 3; n++) for (const h of walls) { const m = margin(h, tx, tz); if (m > -SKIN.wall) { const [a, b] = inland(h, tx, tz); tx -= a * (m + SKIN.wall); tz -= b * (m + SKIN.wall); } }
+  return margin(R, tx, tz) > .1 && walls.every(h => margin(h, tx, tz) < -SKIN.side) ? { tx, tz } : null;
+}
+/* Climbs up over a rim. With no room up there they kick off the wall instead, with their jumps back, to try somewhere else. */
+function scale(w, f, R, y, nx, nz, m) {
+  const to = rimSpot(w, R, y, f.x + nx * (.8 - m), f.z + nz * (.8 - m)); if (!to) { if (f.kickT > w.t) return; Object.assign(f, { vy: max(f.vy, 9), jumps: 0, climbCd: .5, kickT: w.t + 3 }); return; }
+  Object.assign(f, { st: 'climb', t: 0, cx: f.x, cy: f.y, cz: f.z, cb: y, ...to, vx: 0, vy: 0, vz: 0, move: null, inv: max(f.inv, .32), yaw: atan2(nx, nz) }); w.events.push({ type: 'climb', id: f.id });
+}
 /* An open vault counts as an edge too. */
 const toPit = (q, x, z) => max(abs(x - q.x), abs(z - q.z)) - q.h;
 export function margin(i, x, z) { const m = solid(i, x, z); return i.pit ? min(m, toPit(i.pit, x, z)) : m; }
@@ -526,6 +537,11 @@ function wary(w, f, o) {
 
 /* World Tour stages: many weak rivals first, then fewer and tougher ones, then the boss [owner, Dec 31, 2026]. A weak one goes flying after a combo's worth of hits, wherever they stand; the others have a breaking point too (hp), so a fight between walls ends as well. hits: how hard they hit. pay: how much of the usual Limit Break charge beating them gives. fly: how long they are in the air. turn: how long two of them hold the floor while the rest wait. */
 export const WEAK = { hp: 24, hits: .55, pay: .4, fly: .42, push: 10, up: 9.5, turns: 2, turn: 3.2 };
+/* The four kinds every stage is made of. Order in every country: one weak, a crowd of three with two lives each (when one goes another drops in), two easy, two who can fight, a breather or two on the climb, one tough guard, the boss. */
+export const CREW = { weak: { bot: 'weak', lives: 1, weak: WEAK.hp, size: .9 }, easy: { bot: 'easy', lives: 1, frail: 1.5, hp: 80 }, fighter: { bot: 'normal', lives: 1, frail: 1.5, hp: 80 }, guard: { bot: 'normal', lives: 2, tough: 1.1, frail: 1.2, hp: 105, zeal: 1.4, weapon: 'hammer', size: 1.14, guard: 1 } };
+export const crowd = (post, turn = 0) => [0, 1, 2].map(n => ({ post, ...CREW.weak, lives: 2, trio: n + 1 + turn })); // turn: how far round the ring they stand, to be clear of what is there
+/* A crowd stands in a ring, not on top of each other. */
+export const trioSpot = (I, n) => { const a = n * 2 * PI / 3, r = min(I.r || 99, I.hx || 99, I.hz || 99) * .55; return [I.x + sin(a) * r, I.z + cos(a) * r]; };
 export const BOT = {
   weak: { wait: [1.6, 3], heavy: .06, block: 0, dodge: 0, react: .6, follow: .2, charge: 0, low: 0, rush: .06, spike: 0, counter: 0, burst: 0, sign: 0, grab: 0 },
   still: { wait: [9, 9], heavy: 0, block: 0, dodge: 0, react: 1, follow: 0, charge: 0 },
@@ -1416,10 +1432,9 @@ export function step(w, inputs = {}) {
     } else if (was && f.vy <= 0 && g !== null && f.y - g < .15) { f.y = g; f.vy = 0; }
     else { if (was && f.vy <= 0) f.coyote = .1; f.grounded = false; }
 
-    const R1 = w.stage && !f.grounded && !aloft && f.vy < 0 && m >= .1 ? w.isles.find(i => i !== I && !i.wall && i.drum === undefined && i.state !== 'gone' && f.y < i.y - .45 && f.y > i.y - 2.1 && abs(margin(i, f.x, f.z) + .42) < .52) : null; if (R1 && (f.st === 'free' || f.st === 'leap') && f.climbCd <= 0) { const [ax, az] = inland(R1, f.x, f.z), n = margin(R1, f.x, f.z); if (inp.mx * ax + inp.mz * az > .2) { Object.assign(f, { st: 'climb', t: 0, cx: f.x, cy: f.y, cz: f.z, cb: R1.y, tx: f.x + ax * (.8 - n), tz: f.z + az * (.8 - n), vx: 0, vy: 0, vz: 0, move: null, inv: max(f.inv, .32), yaw: atan2(ax, az) }); w.events.push({ type: 'climb', id: f.id }); } } // any rim beside you, such as a roof
+    const R1 = w.stage && !f.grounded && !aloft && f.vy < 0 && m >= .1 ? w.isles.find(i => i !== I && !i.wall && i.drum === undefined && i.state !== 'gone' && f.y < i.y - .45 && f.y > i.y - 2.1 && abs(margin(i, f.x, f.z) + .42) < .52) : null; if (R1 && (f.st === 'free' || f.st === 'leap') && f.climbCd <= 0) { const [ax, az] = inland(R1, f.x, f.z), n = margin(R1, f.x, f.z); if (inp.mx * ax + inp.mz * az > .2) scale(w, f, R1, R1.y, ax, az, n); } // any rim beside you, such as a roof
     if (!f.grounded && !aloft && !f.pit && !I.wall && f.vy < 0 && (f.st === 'free' || f.st === 'leap') && f.climbCd <= 0 && m < .1 && m > -.95 && f.y < B - .45 && f.y > B - 2.1 && inp.mx * nx + inp.mz * nz > -.4) {
-      Object.assign(f, { st: 'climb', t: 0, cx: f.x, cy: f.y, cz: f.z, cb: B, tx: f.x + nx * (.8 - m), tz: f.z + nz * (.8 - m), vx: 0, vy: 0, vz: 0, move: null, inv: max(f.inv, .32), yaw: atan2(nx, nz) });
-      w.events.push({ type: 'climb', id: f.id });
+      scale(w, f, I, B, nx, nz, m);
     }
     if (w.stage && f.grounded && I.state !== 'gone' && margin(I, f.x, f.z) > .6) (f.stood ||= [0, 0, 0]).splice(0, 3, f.x, f.y, f.z);
     if (solo < 0) pickUp(w, f); if (f.grounded) ride(w, f, I);
