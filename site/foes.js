@@ -4,6 +4,7 @@ import { write, FACES } from './maker.js'; import { rgb, hasFit } from './heroes
 const person = s => { const [build, skin, face, hair, dye, extra, eye] = s.split('-'); return write({ build, skin: +skin, face: FACES.findIndex(q => q[1] === face), hair, dye: +dye, extra, eye: +eye }); };
 const foe = (who, fit, pal) => ({ look: person(who), fit, pal });
 const NINJA = (cloth, dark, trim, second = '#f4f0ff') => ({ 2: cloth, 3: trim, 4: dark, 5: '#15161f', 9: second, 10: dark, 11: dark }); // the colour says what they throw
+const AGENT = { 2: '#1a1b24', 3: '#0c0c12', 4: '#181922', 5: '#101016', 6: '#08080c', 9: '#f8f9ff', 10: '#2c2e3c' }, ARMY = { 2: '#7f8a4a', 3: '#c2b27c', 4: '#7f8a4a', 5: '#2a2a22', 7: '#9aa08a', 10: '#47522c', 11: '#565c38' };
 const GREEN = '#119a4e', YELLOW = '#ffd21f';
 export const FOES = {
   brazil: {
@@ -47,6 +48,18 @@ export const FOES = {
     blue: foe('m-2-bold-fade-0-none-0', 'ninja', NINJA('#2467d6', '#1a4798', '#8fe8ff')),
     yellow: foe('f-2-warm-bun-0-none-0', 'ninja', NINJA('#f0b41c', '#c08412', '#2b2430', '#2b2430')),
     black: foe('m-1-sharp-spikes-5-none-0', 'ninja', NINJA('#22232f', '#191a24', '#e8323c', '#ffffff')),
+  },
+  iceland: {
+    isle: foe('m-0-warm-waves-4-none-0', 'wool', {}),
+    isle2: foe('f-1-gentle-straight-4-none-0', 'wool', { 2: '#2a7fa8', 3: '#f4f6fb', 4: '#37405c', 9: '#ffffff', 10: '#9be8ff' }),
+    viking: foe('m-0-bold-waves-3-beard-0', 'iron', { 2: '#7a4a2c', 3: '#d9c9a8', 4: '#4a3a30', 5: '#33261e', 7: '#b9c4d2', 9: '#d9c9a8', 10: '#5a3520', 11: '#3b2619' }),
+    raider: foe('f-0-sharp-braids-5-none-0', 'iron', { 2: '#8fd6f2', 3: '#ffffff', 4: '#41608f', 5: '#2b3f66', 7: '#e6f6ff', 9: '#ffffff', 10: '#5aa6cc', 11: '#41608f' }),
+  },
+  usa: { // the agents' suits and the soldiers' uniforms are made for them (suit and army in tools/sculpt.py): no badge, no flag, no real agency or unit
+    crew: foe('m-5-bold-locs-0-none-0', 'starter', { 2: '#7b3fd0', 3: '#ffd23a', 4: '#3b5a92', 5: '#f0f0f5', 7: '#e2e6f0', 9: '#f6f6fb', 10: '#54289a', 11: '#20202b' }),
+    crew2: foe('m-1-gentle-waves-3-none-0', 'starter', { 2: '#ff7a2a', 3: '#1c1d28', 4: '#3c4052', 5: '#f0f0f5', 9: '#1c1d28', 10: '#c0540e', 11: '#20202b' }),
+    agent: foe('m-1-sharp-fade-0-none-0', 'suit', AGENT), agent2: foe('f-6-bold-bun-0-none-0', 'suit', AGENT),
+    army: foe('m-3-bold-fade-0-none-0', 'army', ARMY), army2: foe('f-5-bold-fade-0-none-0', 'army', ARMY),
   },
   england: {
     ball: foe('f-1-warm-straight-3-none-0', 'starter', { 2: '#f6f7fb', 3: '#d8232f', 4: '#24336e', 5: '#15161f', 9: '#d8232f', 10: '#c9cede' }),

@@ -1,7 +1,7 @@
 // The USA, the World Tour's last stage: the rules only. No drawing, no sound, no browser calls. launch.js draws it.
 // Hold three big buttons to get the rocket ready: at the fuel yard, in the middle of mission control and on top of the launch tower. The third one starts the countdown: be on the rocket before it ends. Then the last fight, on the rocket, all the way up into space.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, sharpAt, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor, ceil } = Math;
@@ -59,11 +59,13 @@ export function layout() {
   ROOMS.plan.forEach((row, j) => { for (const m of row.matchAll(/#+/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j); I.push(isle('Mission Control Roof', x, ROOMS.y + ROOMS.wall, z, { hx: n * CELL / 2, hz: CELL / 2, thick: ROOMS.wall, house: 1 })); } const g = row.indexOf('g'); if (g >= 0) { const [x, z] = cell(g, j); put('gate', 'Blast Door', x, ROOMS.y + ROOMS.wall, z, { hx: CELL / 2, hz: CELL / 2, thick: ROOMS.wall, wall: 1 }); } });
   return { isles: I, pads: [] };
 }
-/* Who stands where. The champion is always last. */
+/* Who stands where. The champion is always last.
+   The USA is a mix of everything [owner, Jan 1, 2027]: a street crew, weak and in groups; agents in black suits and dark glasses, always in pairs, who block and step aside; and two soldiers in front of the rocket, one with a stun gun and one with a hammer. */
+const C = crewAt(7), AGENT = { style: 'sable', ways: { block: .5, dodge: .45, counter: .3, follow: .8 } };
 export const RIVALS = [
-  ...crowd('yard', .65), { post: 'pad', ...CREW.weak }, { post: 'pad', ...CREW.weak },
-  { post: 'rooms', at: [1, 4], ...CREW.easy }, { post: 'rooms', at: [7, 6], ...CREW.easy }, { post: 'base', ...CREW.fighter }, { post: 'base', ...CREW.fighter },
-  { post: 'a3', ...CREW.weak }, { post: 'gan', ...CREW.guard },
+  ...['crew', 'crew2', 'crew'].map((foe, n) => ({ post: 'yard', trio: n + 1.65, foe, ...C.weak, lives: 2 })), { post: 'pad', foe: 'crew', ...C.weak }, { post: 'pad', foe: 'crew2', ...C.weak },
+  { post: 'rooms', at: [1, 4], foe: 'agent', ...C.easy, ...AGENT }, { post: 'rooms', at: [7, 6], foe: 'agent2', ...C.easy, ...AGENT }, { post: 'base', foe: 'agent', ...C.fighter, ...AGENT }, { post: 'base', foe: 'agent2', ...C.fighter, ...AGENT },
+  { post: 'a3', foe: 'crew2', ...C.weak }, { post: 'gan', foe: 'army2', ...C.easy, hp: 60, weapon: 'gun', ways: { dodge: .3 } }, { post: 'gan', foe: 'army', ...C.guard, style: 'rook', size: 1.1, tough: .95, frail: 1.45, ways: { block: .35, dodge: .15 } },
   { post: 'top', bot: 'normal', lives: 2, tough: 1.35, zeal: 2, quick: .45, frail: .9, ways: sharpAt(7), champion: true, boss: 'orbit' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];

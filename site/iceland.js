@@ -1,7 +1,7 @@
 // Iceland, a World Tour stage: the rules only. No drawing, no sound, no browser calls. aurora.js draws it.
 // Take fire from the black beach over cracking ice to the first beacon, melt a way through the ice cave to the second, climb the split glacier to the third, then Freya Storm on the volcano. Each beacon lights a bridge of northern lights.
 import { POSTS } from './posts.js';
-import { CREW, sharpAt, crowd, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
+import { crewAt, sharpAt, trioSpot, DT, margin, isleAt, groundAt, trapHit, ko, saved, champOf } from './sim.js';
 import { BRAZIL } from './brazil.js';
 import { HUNT, SETS } from './treasures.js';
 const { hypot, atan2, sin, cos, min, max, abs, PI, floor } = Math;
@@ -59,11 +59,13 @@ export function layout() {
   CAVE.plan.forEach((row, j) => { for (const m of row.matchAll(/#+/g)) { const n = m[0].length, [x, z] = cell(m.index + (n - 1) / 2, j); I.push(isle('The Ice Cave Roof', x, CAVE.y + CAVE.wall, z, { hx: n * CELL / 2, hz: CELL / 2, thick: CAVE.wall, house: 1 })); } for (const m of row.matchAll(/[ig]/g)) { const [x, z] = cell(m.index, j); put(m[0] === 'g' ? 'gate' : 'ice' + I.filter(i => i.ice).length, 'Thin Ice', x, CAVE.y + CAVE.wall, z, { hx: CELL / 2, hz: CELL / 2, thick: CAVE.wall, wall: 1, ice: m[0] === 'g' ? 0 : 1 }); } });
   return { isles: I, pads: [] };
 }
-/* Who stands where. The champion is always last. */
+/* Who stands where. The champion is always last.
+   Iceland is danger from a distance [owner, Jan 1, 2027]: after the islanders come raiders who throw ice and back away until their hand is empty, so close in, block or dodge; the vikings in front of them are big and slow, with a hammer. */
+const C = crewAt(6), RAIDER = { foe: 'raider', shoot: 'ice', far: 1, ways: { dodge: .3, rush: .15 } }, VIKING = { foe: 'viking', style: 'rook', size: 1.1, ways: { block: .35, counter: .15, dodge: 0 } };
 export const RIVALS = [
-  { post: 'camp', ...CREW.weak }, ...crowd('b1', .5),
-  { post: 'cave', at: [1, 4], ...CREW.easy }, { post: 'cave', at: [9, 7], ...CREW.easy }, { post: 'foot', ...CREW.fighter }, { post: 'foot', ...CREW.fighter },
-  { post: 'l2', ...CREW.weak }, { post: 'halfA', ...CREW.guard },
+  { post: 'camp', foe: 'isle', ...C.weak }, ...['isle2', 'isle', 'isle2'].map((foe, n) => ({ post: 'b1', trio: n + 1.5, foe, ...C.weak, lives: 2 })),
+  { post: 'cave', at: [1, 4], ...C.easy, ...RAIDER }, { post: 'cave', at: [9, 7], ...C.easy, ...RAIDER }, { post: 'foot', ...C.fighter, ...RAIDER }, { post: 'foot', ...C.fighter, ...VIKING },
+  { post: 'l2', foe: 'isle', ...C.weak }, { post: 'halfA', ...C.easy, ...RAIDER, hp: 60 }, { post: 'halfA', ...C.guard, ...VIKING, size: 1.16, tough: 1.15 },
   { post: 'top', bot: 'normal', lives: 2, tough: 1.3, zeal: 1.8, quick: .6, frail: .93, ways: sharpAt(6), champion: true, boss: 'freya' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];

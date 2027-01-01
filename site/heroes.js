@@ -196,7 +196,7 @@ const SHADE = new THREE.MeshBasicMaterial();
 const store = {}; const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 /* Each hero, head, hairstyle and outfit is its own file in site/parts/, fetched when somebody on screen needs it. An outfit comes in two builds, and only the one that fits is fetched. */
 const raws = {}, keep1 = f => again => fetchPart('parts/' + f + '.js', again).then(d => { Object.assign(raws, d); });
-export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight', 'gold', 'titan'];
+export const FIT_NAMES = ['starter', 'marshal', 'silk', 'iron', 'ring', 'ninja', 'gi', 'guard', 'wool', 'flight', 'gold', 'titan', 'suit', 'army'];
 for (const k of [...LOOKS, ...BOSSES]) pack(k, BOSSES.includes(k) ? 420 : 215, again => fetchPart('parts/hero-' + k + '.js', again).then(d => { raws[k] = d[k]; store[k] = build(d[k]); }), true);
 export const GEAR = ['gun', 'katana', 'hammer', 'sword']; for (const k of GEAR) pack('gear-' + k, 50, again => fetchPart('parts/gear-' + k + '.js', again).then(arm)); // weapons anyone can hold
 for (const b of 'mf') { pack('head-' + b, 37, keep1('head-' + b)); for (const f of FIT_NAMES) pack(f + '_' + b, 150, keep1('fit-' + f + '-' + b)); }
@@ -210,7 +210,7 @@ export const hasFit = (fit, look) => !!fit && !!raws[fit + (HERO[look].fem ? '_f
 const T3 = { p: Int16Array, n: Int8Array, sa: Uint8Array, uv: Uint8Array, bi: Uint8Array, bw: Uint8Array, f: Uint16Array, sn: Int8Array, uv16: Uint16Array }, WIDE = { p: 3, n: 3, sa: 2, uv: 2, bi: 4, bw: 4, sn: 3, uv16: 2 };
 const open = d => { const o = { head: d.head }; for (const k in T3) if (d[k]) o[k] = typeof d[k] === 'string' ? new T3[k](raw(d[k])) : d[k]; return o; };
 /* the head stretches of the hero, then the outfit's body, with the bones numbered again */
-const HATS = new Set(['guard', 'wool', 'flight']);
+const HATS = new Set(['guard', 'wool', 'flight', 'army']);
 function put(head, body, map, hat) {
   const H = open(head), B = open(body), o = {}, nv = H.head.reduce((a, r) => a + r[1] - r[0], 0), nf = H.head.reduce((a, r) => a + r[3] - r[2], 0);
   if (H.uv16) { B.sn = B.n; B.uv16 = Uint16Array.from(B.uv, (q, i) => (i % 2 && (q || B.uv[i - 1]) ? 1 - q / 255 : q / 255) * 65535); } // a painted head on a sculpted outfit

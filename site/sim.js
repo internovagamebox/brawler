@@ -42,7 +42,7 @@ export const ORB = {
   fists: 10, // seconds the golden fists last
 };
 /* Orbs in a World Tour boss fight [owner, Dec 31, 2026: "add the power ups to the fight so it has variation and an element of unpredictability"]. One at a time, any prize but the one before it. first, then gap: seconds until the next, drawn again each time. grace: how long it is yours alone; after that the boss may go for it. The boss never gets wings from one. [TEST] */
-/* Rivals in the World Tour who throw an element themselves [owner, Jan 1, 2027: Japan's ninjas]: a few plain shots, then they must come close until the next lot. The glow in their hand says which it is. first, rest: seconds until the first lot, and between lots. Never a growing or a power shot, and lightning never takes your weapon. [TEST] */
+/* Rivals in the World Tour who throw an element themselves [owner, Jan 1, 2027: Japan's ninjas]: a few plain shots, then they must come close until the next lot. The glow in their hand says which it is. far: backs away from you until their hand is empty. first, rest: seconds until the first lot, and between lots. Never a growing or a power shot, and lightning never takes your weapon. [TEST] */
 export const THROWS = { n: 3, first: .8, rest: 5.5 };
 export const BOSSORB = { first: [3, 6], gap: [5, 10], warn: 1.2, grace: 3.5, clear: [3.6, 11] };
 export const ELEMENTS = ['fire', 'ice', 'bolt'];
@@ -583,7 +583,7 @@ export function createWorld({ fighters, lives = 3, tune = DEFAULT_TUNE, endless 
   w.basePush = w.push; w.shots = []; w.blades = []; w.nextShot = 1; if (stage) { w.orbs = { ...ORB, next: '', last: '', every: 0, boss: 1, ...orbs }; w.orbT = between(w, BOSSORB.first); } else if (orbs) { w.orbs = { ...ORB, ...(w.melee && w.full ? ORB.full : {}), next: '', ...orbs }; w.orbT = w.orbs.first; }
   fighters.forEach((c, i) => {
     const a = i / fighters.length * 2 * PI, f = {
-      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, weak: c.weak || 0, hp: c.hp || c.weak || 0, outT: 0, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero), brain: c.ways || c.quick ? mind(c) : null, shoot: c.bot && c.shoot || '', loadT: THROWS.first, style: !moves || c.bot && !c.pal && (stage || tour) ? c.foe && c.style || '' : c.style ?? styleOf(c.hero),
+      id: i, team: c.team, flag: c.flag, bot: c.bot || null, lives: c.lives || lives, most: c.lives || lives, boss: BOSS[c.boss] && !w.full ? c.boss : '', pal: c.pal ? 1 : 0, shrug: 0, shrugT: 0, tough: (c.tough || 1) * (BOSS[c.boss] && !w.full ? BOSS[c.boss].tough : 1), zeal: c.zeal || 1, frail: c.frail || 1, weak: c.weak || 0, hp: c.hp || c.weak || 0, outT: 0, kos: 0, falls: 0, dealt: 0, limits: 0, gauge: 0, sign: !moves || c.bot && !c.pal && (stage || tour) ? '' : c.sign ?? signOf(c.hero), brain: c.ways || c.quick ? mind(c) : null, shoot: c.bot && c.shoot || '', far: c.far ? 1 : 0, loadT: THROWS.first, style: !moves || c.bot && !c.pal && (stage || tour) ? c.foe && c.style || '' : c.style ?? styleOf(c.hero),
       ai: { wait: .8 + rng(), side: rng() < .5 ? 1 : -1, seen: '', guardT: 0, plan: 0, end: 0, on: -1 },
     };
     if (f.pal) beside(w, f, 1.6, 0); else if (stage) stage.start(w, f, i, place); else if (tall && w.full) perchSpot(w, fighters, f, i); else if (w.full) startSpot(w, fighters, f, i); else if (tall && tour) { const I = w.isles[tour.floor || 0], squads = fighters.at(-1).team + 1, n = w.f.filter(q => q.team === f.team).length, b = f.team / squads * 2 * PI + (n - .5) * .3; place(f, I.x + sin(b) * 5.8, I.y, I.z + cos(b) * 5.8); f.grounded = true; f.yaw = b + PI + 1.3; } else if (tall) { const h = [1, 0, 2, 0, 1, 2, 0, 1][f.team % 8], n = w.f.filter(q => q.team === f.team).length, b = f.team * 2.4 + n * .3 + (h ? .8 : 0), d = h ? 5.6 : 6; place(f, sin(b) * d, w.isles[h].y, cos(b) * d); f.grounded = true; f.yaw = atan2(-f.x, -f.z) + (h ? 1.4 : 0); } else { const d = full ? 5 : 6.5; place(f, sin(a) * d, 0, cos(a) * d); f.yaw = atan2(-f.x, -f.z); } f.inv = 1; if (!stage && c.weapon && c.weapon !== 'none') { f.weapon = c.weapon; f.uses = RULES.uses; } w.f.push(f);
@@ -823,10 +823,12 @@ function holding(w, f, inp) {
   const x = e.x, y = e.y, z = e.z; const out = armsLength(w, f); e.x = f.x + sin(f.yaw) * out; e.z = f.z + cos(f.yaw) * out; e.y = f.y; e.yaw = f.yaw + PI; e.vx = e.vz = e.vy = 0; e.inv = max(e.inv, DT * 2); if (w.tall || w.stage) solids(w, e, x, y, z); e.grounded = groundAt(w, e.x, e.z, e.y + .1) !== null; // held out over the edge, they are off the ground
   if (away) leapUp(w, f);
 }
+/* Is a body standing here inside the thickness of a floor, a roof or a wall? */
+const inside = (w, x, y, z) => w.isles.some(C => C.state !== 'gone' && y < C.y - .4 && y + SPIRE.tall > C.y - (C.thick || SPIRE.thick) && margin(C, x, z) > -SKIN.side);
 /* Where the two would meet: over solid ground, or brought back in over it from just past the edge. Null when there is nobody to go after. */
 export function chaseTo(w, f) {
   const e = w.f[f.chase]; if (!(f.chaseT > 0) || !e || !isEnemy(f, e) || e.st !== 'stun' || e.grounded) return null; const E = spy(w, f, e), d = horiz(E, f); if (d > CHASE.reach || abs(E.y - f.y) > CHASE.reach || walled(w, f, e)) return null;
-  const a = d > .3 ? atan2(E.x - f.x, E.z - f.z) : f.yaw; for (let k = 0; k <= min(CHASE.back, d); k += .5) { const x = E.x - sin(a) * k, z = E.z - cos(a) * k, g = groundAt(w, x, z, max(E.y, f.y) + .2); if (g !== null) return { x, z, y: max(E.y, g + CHASE.high), a }; } return null;
+  const a = d > .3 ? atan2(E.x - f.x, E.z - f.z) : f.yaw; for (let k = 0; k <= min(CHASE.back, d); k += .5) { const x = E.x - sin(a) * k, z = E.z - cos(a) * k, g = groundAt(w, x, z, max(E.y, f.y) + .2); const y = max(E.y, g + CHASE.high); if (g !== null && !inside(w, x, y, z)) return { x, z, y, a }; } return null;
 }
 function flyAfter(w, f) {
   const p = chaseTo(w, f); if (!p) return false; const e = w.f[f.chase];
@@ -839,10 +841,10 @@ function chasing(w, f, inp) {
   const C = CHASE, e = w.f[f.grab], own = w.solo >= 0; f.vx = f.vy = f.vz = 0; if (inp.light || inp.heavy) f.taps = 1;
   if (f.step === 4 && hypot(inp.mx, inp.mz) > .35) f.yaw += wrap(atan2(inp.mx, inp.mz) - f.yaw) * min(1, 14 * DT); // the stick says which way they bounce
   if (!own && (!e || e.st !== 'held' || e.grab !== f.id)) { if (e && e.grab === f.id) unhand(w, e, f); Object.assign(f, { grab: -1, st: 'free', move: null }); return; }
-  if (!f.step) { const k = min(1, f.t / C.fly), s = 1 - (1 - k) ** 2, x = f.x, y = f.y, z = f.z; f.x = f.cx + (f.tx - f.cx) * s; f.y = f.cy + (f.cb - f.cy) * s; f.z = f.cz + (f.tz - f.cz) * s; if (w.tall) solids(w, f, x, y, z); }
+  if (!f.step) { const k = min(1, f.t / C.fly), s = 1 - (1 - k) ** 2, x = f.x, y = f.y, z = f.z; f.x = f.cx + (f.tx - f.cx) * s; f.y = f.cy + (f.cb - f.cy) * s; f.z = f.cz + (f.tz - f.cz) * s; if (w.tall || w.stage) solids(w, f, x, y, z); }
   if (!own) {
     const out = C.gap, k = f.step ? 1 : min(1, DT / max(DT, C.fly - f.t)), x = f.tx + sin(f.yaw) * out, z = f.tz + cos(f.yaw) * out, bx = groundAt(w, x, z, f.cb) === null ? 0 : 1, px = e.x, py = e.y, pz = e.z;
-    e.x += ((bx ? x : f.x) - e.x) * k; e.y += (f.cb + .1 - e.y) * k; e.z += ((bx ? z : f.z) - e.z) * k; e.yaw = f.yaw + PI; e.vx = e.vy = e.vz = 0; e.inv = max(e.inv, DT * 2); if (w.tall && f.step) solids(w, e, px, py, pz);
+    e.x += ((bx ? x : f.x) - e.x) * k; e.y += (f.cb + .1 - e.y) * k; e.z += ((bx ? z : f.z) - e.z) * k; e.yaw = f.yaw + PI; e.vx = e.vy = e.vz = 0; e.inv = max(e.inv, DT * 2); if ((w.tall || w.stage) && f.step) { solids(w, e, px, py, pz); if (inside(w, e.x, e.y, e.z)) { e.x = px; e.z = pz; } } // in a corner, one wall must not push them into the next
   }
   const L = comboOf(f, 'air'), strikes = i => { Object.assign(f, { step: i, t: 0, kind: 'light', idx: i - 1, set: 'air', move: L[i - 1], armed: 0, taps: 0 }); }, slam = () => Object.assign(f, { step: 4, t: 0, kind: 'chase', move: null, armed: 0 });
   if (!f.step) { if (f.t >= C.fly) strikes(1); return; }
@@ -1761,6 +1763,7 @@ const k = d < 3.2 ? 1 : d < 5 ? .5 : 0; o.mx = -ux * k + uz * a.side * .7; o.mz 
     if (!(f.genieT > 0) && f.bst === 'heel' && !queue && e.inv <= 0 && rnd() < .12) { if (e.st === 'stun' || e.st === 'guard' || rnd() < .35) { if (rnd() < .4) o.charge = 1; else o.heavy = 1; } else o.light = 1; } else if ((f.bst === 'crouch' || f.bst === 'draw') && f.bheld) { if (f.bu < SPIRIT.beast.pounce.full + .1) o.charge = 1; } else if ((f.bst === 'claw' || f.bst === 'lash') && f.bq < 3 && rnd() < .15) o.light = 1; return o;
   }
   if (f.sign && f.signT <= 0 && f.gauge < 100 && !queue && f.st === 'free' && f.grounded && f.noAtk <= 0 && e.inv <= 0 && e.grounded && abs(e.y - f.y) < 1 && d > SIGNS[f.sign].near && d < SIGNS[f.sign].far && m > (f.sign === 'dash' ? 1.5 : .6) && rnd() < L.sign * (e.st === 'guard' ? 2 : 1)) { o.sign = 1; o.mx = ux; o.mz = uz; a.wait = L.wait[0]; if (f.sign === 'pull') a.wait = 0; return o; }
+  if (f.far && f.shots > 0 && f.st === 'free' && d < 5 && m > 1.6 && abs(e.y - f.y) < 3) { o.mx = -ux * .8; o.mz = -uz * .8; if (e.inv <= 0 && rnd() < .05) { o.light = 1; o.mx = ux * .2; o.mz = uz * .2; } return o; } // keeps away while there is something left to throw
   if (f.shots > 0 && !queue && f.st === 'free' && f.noAtk <= 0 && e.inv <= 0 && d < 9 && d > .8 && abs(e.y - f.y) < 3 && e.iceT <= 0 && rnd() < .045) { o.light = 1; o.mx = ux * .4; o.mz = uz * .4; return o; }
   // Go for a weapon or power-up when nobody is close.
   let goal = null; for (const i of w.items) if (!f.weak && i.wait < 1.2 && (i.type === 'orb' && !theirs(w, f, i) && !f.slot && !f.shots && !(f.fistT > 0) && !pet(f) || i.type === 'power' && wants(f, i.kind) && !(i.kind === 'repair' && f.dmg < 25) || i.type === 'weapon' && !f.boss && !(f.fistT > 0) && !pet(f) && i.not !== f.id && (f.weapon === 'none' || f.uses <= RULES.worn && d > 4 && (i.uses || RULES.uses) > f.uses + 5)) && on(w, I, i)) { const q = hypot(i.x - f.x, i.z - f.z); if (q < d + 1.5 && q < 9 && (!goal || q < goal.q)) goal = { i, q }; }

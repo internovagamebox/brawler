@@ -525,7 +525,46 @@ def gold(h):  # the prize for all 24 treasures: a champion's golden armour. A su
             for u in (1, -1): h.lock('gold' if (i + (u > 0)) % 2 else 'metal', 'head', [tuple(P(b, o, y * u) * V(m, 1, 1)) for b, o, y in ((a, .001, .001), (a - .14, .010, .013), (a - .30, .016, .024))], .0145, .0045, ('p', 0, 1.70, -.014), 5, 4, lambda t: (.45 + .75 * np.sin(np.pi * min(1, t * 1.1))) * (1 - .8 * max(0, t - .7) / .3))
     h.add('metal', lambda p: ell(hp(p), P(0, .006, .004), (.015, .020, .008)) * HS, (-.04, 1.66, .06), (.04, 1.80, .18), 90, ['head'], .0045, False)
 
-FITS = dict(gold=gold, flight=flight, wool=wool, gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
+def suit(h):  # a plain dark suit: jacket over a white shirt and a tie, long trousers over dress shoes, bare hands, dark glasses [the USA's agents wear it. No badge and no agency]
+    F = h.fem; h.parts = [q if not (q[0] == 'sdf' and q[2] is hand) else q[:1] + ('skin',) + q[2:] for q in h.parts]
+    open_ = lambda p: np.where(p[:, 2] > 0, .008 + np.clip(p[:, 1] - 1.155, 0, 1) * .255 + np.clip(1.07 - p[:, 1], 0, 1) * .42, -1) - np.abs(p[:, 0])
+    flare = lambda p: .024 + .030 * np.clip(1.00 - p[:, 1], 0, .2) / .14
+    def coat(p): d = np.minimum(torso(p, F, .024), smax(leg(p, .020, .2), p[:, 1] - 1.0, .02)); return smax(smax(smax(d - np.clip(1.0 - p[:, 1], 0, .2) * .10, .815 - p[:, 1], .008), open_(p), .006), p[:, 1] - 1.474, .012)
+    h.add('cream', lambda p: smax(smax(torso(p, F, .012), .95 - p[:, 1], .01), np.maximum(p[:, 1] - 1.478, .0 - p[:, 2]), .010), LO, HI, 620, TOR + ['neck'], .0065)
+    h.add('c1', coat, (-.30, .78, -.20), (.30, 1.56, .22), 1900, TOR + ['neck', 'thL', 'thR'], .0062); body_pens(h, 'c1', coat, low=False); s = sleeves(h, 'c1', .016, .93, 1100); arm_pens(h, 'c1', s, False); bracer(h, .93, .985, 'cream', .009, 200)
+    lap = lambda p: smax(torso(p, F, .032), np.maximum(np.abs(np.abs(p[:, 0]) - .034 - np.clip(p[:, 1] - 1.155, 0, 1) * .285) - .006 - np.clip(p[:, 1] - 1.155, 0, .17) * .17, np.maximum(np.maximum(1.165 - p[:, 1], p[:, 1] - 1.445), .015 - p[:, 2])), .004); h.add('c1dark', lap, LO, HI, 560, TOR, .0052)
+    h.add('c1dark', lambda p: smax(cone(p, V(0, 1.43, -.020), V(0, 1.500, -.016), .080, .070), np.maximum(np.maximum(1.440 - p[:, 1], p[:, 1] - 1.500), p[:, 2] - .012), .006), (-.12, 1.41, -.12), (.12, 1.53, .06), 260, ['neck', 'chest'], .0055)
+    h.add('cream', lambda p: smax(cone(p, V(0, 1.44, -.018), V(0, 1.515, -.012), .068, .060), np.maximum(1.445 - p[:, 1], p[:, 1] - 1.512 - .05 * np.clip(-p[:, 2], 0, .1)), .005), (-.1, 1.42, -.11), (.1, 1.54, .09), 300, ['neck', 'chest'], .0052)
+    tie = lambda p: np.maximum(smax(torso(p, F, .021), np.abs(p[:, 0]) - np.interp(p[:, 1], [1.10, 1.16, 1.42, 1.44], [.019, .025, .012, .012]), .004), np.maximum(np.maximum(1.10 - p[:, 1], p[:, 1] - 1.452), .01 - p[:, 2])); h.add('c2', tie, LO, HI, 260, TOR, .005)
+    z = zat(lambda p: torso(p, F, .018), 0, 1.44); h.add('c2', lambda p, z=z: ell(p, V(0, 1.452, z + .002), (.019, .020, .013)), (-.04, 1.42, z - .04), (.04, 1.49, z + .04), 90, ['chest', 'neck'], .0045, False)
+    for y in (1.128, 1.045): z = zat(coat, .018, y); h.add('sole', lambda p, y=y, z=z: ell(p, V(.018, y, z), (.0105, .0105, .006)), (-.01, y - .02, z - .02), (.045, y + .02, z + .02), 60, TOR, .004, False)
+    z = zat(lambda p: torso(p, F, .024), .088, 1.345); h.add('cream', lambda p, z=z: box(p, V(.090, 1.345, z - .002), (.024, .009, .010), .003, rot(0, .35, .08)), (.05, 1.32, z - .05), (.13, 1.37, z + .04), 60, ['chest'], .004, False)
+    low = lambda p: path(mir(p), [((.124, .52, .012), .090), ((.134, .30, -.006), .083), ((.142, .10, -.014), .077)], .05); h.add('cloth', lambda p: smax(low(p) - .003 * np.sin(p[:, 1] * 60), np.maximum(.070 + .10 * np.clip(-p[:, 2], -.1, .05) - p[:, 1], p[:, 1] - .50), .008), (-.27, .03, -.14), (.27, .55, .14), 900, ['shL', 'shR', 'ftL', 'ftR'], .0065)
+    for m in (1, -1): h.ink('cloth', low, [(m * .136, .46, .13), (m * .138, .30, .13), (m * .144, .12, .13)], .0034, ['shL', 'shR'], False)
+    E = lambda p: np.abs(p[:, 0]); eye = lambda p: np.maximum(np.maximum(np.abs(E(p) - .040 * HS) - .033 * HS, np.abs(hp(p)[:, 1] - 1.655) - .0165 + .09 * np.clip(E(p) - .05, 0, 1)), .03 - p[:, 2])
+    h.add('sole', lambda p: smax(smax(head(p, F) - .013, -(head(p, F) - .001), .003), np.minimum(eye(p), np.maximum(np.abs(hp(p)[:, 1] - 1.664) - .0045, .0 - p[:, 2])), .004), (-.15, 1.60, -.02), (.15, 1.75, .18), 700, ['head'], .0042)
+
+def army(h):  # a soldier: a camouflage jacket and trousers, a vest with pouches, knee pads, high boots and a round helmet [the USA's. No flag and no unit]
+    F = h.fem; n = lambda p: np.sin(p[:, 0] * 31 + 2.1 * np.sin(p[:, 1] * 19 + 1)) + np.sin(p[:, 1] * 37 + 1.9 * np.sin(p[:, 2] * 27 + p[:, 0] * 13)) + .8 * np.sin(p[:, 2] * 33 + p[:, 1] * 15 + 2)
+    def camo(slot, f, lo, hi, tris, bones, up):  # patches lying on the cloth
+        h.add(slot, lambda p: np.maximum(f(p) - .0028, (up - n(p)) * .012), lo, hi, tris, bones, .0068, False)
+        h.add('c1dark', lambda p: np.maximum(f(p) - .0028, (up + n(p + .3)) * .012), lo, hi, tris, bones, .0068, False)
+    J_ = lambda p: smax(smax(torso(p, F, .024), .895 - p[:, 1], .012), p[:, 1] - 1.470, .012); h.add('c1', J_, LO, HI, 1000, TOR + ['neck'], .0068); s = sleeves(h, 'c1', .020, .90, 1000); arm_pens(h, 'c1', s, False); camo('c2', s, (-.64, .95, -.16), (.64, 1.53, .16), 420, ARM, 1.15); bracer(h, .84, .92, 'c1dark', .027, 220)
+    L = lambda p: smax(smax(leg(p, .007), p[:, 1] - .92, .01), .36 - p[:, 1], .01); camo('c2', L, (-.29, .30, -.16), (.29, 1.0, .16), 420, LEG, 1.15)
+    v = lambda p: smax(smax(smax(torso(p, F, .040), -cone(mir(p), SH + V(.012, 0, 0), SH + V(.06, -.02, 0), .078, .085), .012), 1.045 - p[:, 1], .010), np.maximum(p[:, 1] - 1.452, 1.452 - .30 * np.clip(.115 - np.abs(p[:, 0]), 0, .1) * 3 - 9), .010); neckhole = lambda p: smax(v(p), .088 - np.hypot(p[:, 0], (p[:, 1] - 1.485) * .9), .008); h.add('strap', neckhole, LO, HI, 1000, TOR, .0065)
+    for y in (1.335, 1.285): h.add('leather', lambda p, y=y: smax(torso(p, F, .0445), np.abs(p[:, 1] - y) - .0075, .003), LO, HI, 260, TOR, .0055, False)
+    for x in (-.092, 0, .092):
+        z = zat(neckhole, x, 1.16); h.add('strap', lambda p, x=x, z=z: box(p, V(x, 1.145, z + .010), (.039, .058, .024), .010, rot(0, x * 4.2, 0)), (x - .07, 1.07, z - .06), (x + .07, 1.23, z + .06), 150, ['chest', 'spine'], .0055); h.add('leather', lambda p, x=x, z=z: box(p, V(x, 1.183, z + .012), (.041, .020, .026), .008, rot(0, x * 4.2, 0)), (x - .07, 1.14, z - .06), (x + .07, 1.23, z + .06), 110, ['chest', 'spine'], .0055)
+    h.add('strap', lambda p: box(p, V(0, 1.290, -.165), (.112, .135, .050), .026), (-.15, 1.12, -.25), (.15, 1.46, -.08), 360, ['chest', 'spine'], .007); belt(h, .985, .024, 'leather', e=.038, tris=360); h.add('metal', lambda p: box(p, V(0, .985, .144), (.028, .020, .010), .005), (-.06, .94, .10), (.06, 1.03, .17), 70, ['hips'], .005)
+    h.add('c1', lambda p: np.hypot(np.hypot(p[:, 0], p[:, 2] + .012) - .078, (p[:, 1] - 1.484) * .8) - .017, (-.13, 1.44, -.14), (.13, 1.53, .11), 320, ['chest', 'neck'], .0055)
+    h.add('strap', lambda p: smax(ell(mir(p), V(.124, .520, .075), (.064, .072, .046)), .045 - p[:, 2], .01), (-.22, .42, .02), (.22, .62, .15), 300, ['shL', 'shR', 'thL', 'thR'], .006); h.add('leather', lambda p: smax(leg(p, .011, .5), np.abs(p[:, 1] - .520) - .010, .004), (-.26, .49, -.14), (.26, .55, .15), 260, ['shL', 'shR'], .006)
+    hi = lambda p: path(mir(p), [((.142, .12, -.02), .066), ((.138, .27, -.014), .077), ((.132, .40, -.004), .090)], .03); h.add('leather', lambda p: smax(hi(p), np.maximum(.13 - p[:, 1], p[:, 1] - .395), .008), (-.27, .10, -.14), (.27, .42, .13), 520, ['shL', 'shR', 'ftL', 'ftR'], .0065)
+    for y in (.17, .22, .27, .32): h.ink('leather', hi, [(.105, y, .12), (.140, y + .008, .12), (.175, y, .11)], .0036, ['shL', 'shR', 'ftL', 'ftR'])
+    O_, R_ = V(0, 1.716, -.016), V(.143, .140, .158); rim = lambda p: 1.712 - .16 * np.clip(.02 - hp(p)[:, 2], 0, .3) - .035 * np.clip(np.abs(hp(p)[:, 0]) - .09, 0, 1) - hp(p)[:, 1]; shell = lambda p, e=0.: smax(ell(hp(p), O_, R_ + e), rim(p), .010) * HS
+    h.add('c1', shell, (-.20, 1.56, -.24), (.20, 1.96, .20), 1300, ['head'], .006); camo('c2', shell, (-.21, 1.56, -.25), (.21, 1.97, .21), 300, ['head'], 1.0)
+    h.add('strap', lambda p: smax(ell(hp(p), O_, R_ + .008), np.abs(rim(p) + .016) - .012, .006) * HS, (-.22, 1.58, -.26), (.22, 1.84, .22), 520, ['head'], .0058); h.add('strap', lambda p: smax(smax(head(p, F) - .010, -(head(p, F) - .001), .003), np.abs(p[:, 2] - .030 - (1.70 - p[:, 1]) * .14) - .0085, .003), (-.16, 1.42, -.03), (.16, 1.72, .14), 380, ['head'], .0045)
+
+FITS = dict(suit=suit, army=army, gold=gold, flight=flight, wool=wool, gi=gi, guard=guard, marshal=marshal, silk=silk, iron=iron, ring=ring, ninja=ninja)
 def fit(name):  # name: marshal_m or marshal_f
     n, s = name.split('_'); h = Hero(name, s == 'f'); n == 'gi' or common(h, face=False); FITS[n](h); return h
 
