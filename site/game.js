@@ -327,7 +327,7 @@ function orbEvent(e, f, v, live, mine) {
   else if (e.type === 'dim') for (const s of 'LR') { const p = v.rig.toWorld(V3.copy(v.rig.hand[s]), V3); fx.spark(p.x, p.y, p.z, { n: 9, c: AURUM, sp: 6, dir: 0, up: 1.4, w: .08, life: .5 }); }
   else if (e.type === 'cast') throwFx(e, f, v, live); else if (e.type === 'elem') strikeFx(e, v, mine);
   else if (e.type === 'fizzle') { const [c, c2] = EL[e.kind]; fx.puff(e.x, e.y, e.z, { n: 6, c: [c, c2], s: .18, sp: 2.4, up: .8, life: .35 }); fx.spark(e.x, e.y, e.z, { n: 7, c: [c, c2], sp: 6, life: .25 }); }
-  else if (e.type === 'crack') { fx.spark(v.x, v.y + 1.2, v.z, { n: 6, c: ['#ffffff', '#8fe3ff'], sp: 6, w: .1, len: .04, life: .3 }); if (e.id === 0) snd('break', .5, v, 1.9); }
+  else if (e.type === 'iceCrack') { fx.spark(v.x, v.y + 1.2, v.z, { n: 6, c: ['#ffffff', '#8fe3ff'], sp: 6, w: .1, len: .04, life: .3 }); if (e.id === 0) snd('break', .5, v, 1.9); }
 }
 /* The golden fists: a faceted gauntlet of light on each hand with an ink line round it, a glow that breathes, and a flicker in the last seconds. */
 const AURUM = ['#ffc21a', '#fff0a0', '#ff8a1c'], KNUCKLE = (() => { // an armoured fist, pointing along +z: the hand, four knuckles, the thumb and a flared cuff
@@ -1313,8 +1313,9 @@ export function frame(dt) {
   if (!paused() && mode !== 'shop') cull(); warmUp(); keepShaders(); if (SAFE > 7) strip(); if (mode === 'shop') drawShop3d(dt); else { if (booth.held) boothArm(''); const low = mode === 'play' && gfx.now.name === 'Low'; gl.shadowMap.autoUpdate = !low; if (low && (shadeN ^= 1)) gl.shadowMap.needsUpdate = true; /* on Low the shadows are redrawn for every second picture */ gl.info.render.frame++; /* three.js skips the bones if it handled them under this number, which the shadows just did: every second picture had the bodies one step late, and their capes and weapons ahead of them */ const at = readout && performance.now(); gl.render(scene, cam); if (readout) readout.draw = performance.now() - at; } if (SAFE < 7) overlay(paused() ? 0 : dt);
 }
 let readout = null, shadeN = 0; if (location.hash === '#speed') import('./speed.js').then(m => { readout = m.speed({ gl, gfx, mode: () => mode }); });
+let upset = 0; /* one thing that goes wrong is dropped, so the picture never stands still over it [Tomi's phone froze in Brazil, Jan 1, 2027] */
 function loop(t) {
-  if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); const began = performance.now(); lag = raw; frame(dt); lag = 0; readout?.(raw, performance.now() - began);
+  if (window.stopLoop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016; last = t; const dt = min(raw, .1) * (view ? view.speed : 1); const began = performance.now(); lag = raw; try { frame(dt); upset = 0; } catch (e) { world.events.length = 0; if (!upset++) { count('fault'); setTimeout(() => { throw e; }); } } lag = 0; readout?.(raw, performance.now() - began);
   frames++; fpsT += raw; if (fpsT >= 1) { const fps = frames / fpsT; if (++beats % 8 === 0 || beats < 7) step(`${mode} ${round(fps)} fps ${gl.info.memory.textures} pics ${gl.info.memory.geometries} shapes ${gl.info.programs.length} painters ${gl.info.render.calls} calls ${sizes} sizes`); if (pick.fps) $('fps').textContent = round(fps) + ' fps, ' + gfx.label; if (raw < .5 && (mode === 'play' || view)) gfx.tick(fps); frames = 0; fpsT = 0; }
 }
 /* Everything a fight can show is drawn once before the fight (warm.js). Calls, orbs and weapons made here are kept and never shown. */
