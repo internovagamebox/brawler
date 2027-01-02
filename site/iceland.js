@@ -117,7 +117,7 @@ export const ICELAND = {
     const next = q.beacons[q.n], far = ['b1', 'cave', 'halfA'].map(k => PATH.indexOf(k))[q.n]; if (q.n && q.at < far - (q.n > 1 ? 6 : 0)) return q.n > 1 ? to('foot', inCave(p) ? 'The way out has melted. Follow the lights' : 'Follow the lights to the glacier') : { ...pt({ x: cell(5, 0)[0], y: CAVE.y, z: cell(5, 0)[1] }, 'Follow the lights to the ice cave') };
     if (!q.flame.on) return pt(this.source(w), 'Take fire from the flames', 2.4); if (hypot(next.x - p.x, next.z - p.z) < 6 && abs(next.y - p.y) < 3) return { ...pt(next, 'Light the beacon', 3.4), speaker: 1 };
     if (q.n === 1) return q.look > 40 ? pt(next, 'The beacon is in the middle', 3.4) : { x: p.x, y: p.y, z: p.z, hide: 1, say: 'Fire melts the thin ice. Find the beacon' };
-    if (q.n > 1) { const i = max(PATH.indexOf('foot'), q.at) + 1; if (i > far) return pt(next, 'Jump the snowballs', 3.4); if (PATH[i] === 'l1') return pt(q.geysers[0], 'Stand on the hot spring', 1.6); return to(PATH[i], PATH[i][0] === 'r' ? 'Jump when the glacier closes' : 'Climb before the flame goes out'); } return to(PATH[q.at + 1], 'Carry the fire. Thin ice breaks');
+    if (q.n > 1) { const i = max(PATH.indexOf('foot'), q.at) + 1; if (i > far) return pt(next, 'Jump the snowballs', 3.4); if (PATH[i] === 'l1') return pt(q.geysers[0], 'Stand on the hot spring', 1.6); return to(PATH[i], PATH[i][0] === 'r' ? 'Jump when the glacier closes' : 'Climb before the flame goes out'); } return to(PATH[min(q.at + 1, PATH.length - 1)], 'Carry the fire. Thin ice breaks');
   },
   step(w) {
     const q = w.quest, p = w.f[0], ev = (type, o) => w.events.push({ type, ...o }); if (!w.over) q.t += DT;
