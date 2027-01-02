@@ -1,9 +1,9 @@
-// Paying for All-access and coins with real money, through Stripe [owner, Dec 30, 2026]. The card is typed on Stripe's own page. We never see it.
+// Paying for the two passes and coins with real money, through Stripe [owner, Dec 30, 2026]. The card is typed on Stripe's own page. We never see it.
 // What somebody bought is written here, in their account, and only after Stripe itself says it was paid. A phone's word is never enough.
-// No refunds from the game [owner, Dec 30, 2026]. If the money goes back anyway (from Stripe's own site, or by a bank), All-access switches off.
+// No refunds from the game [owner, Dec 30, 2026]. If the money goes back anyway (from Stripe's own site, or by a bank), the pass switches off.
 // Switched on by one setting: STRIPE_KEY (secret). A key that starts with sk_test_ means pretend money; what was bought in a test never counts once the real shop opens. TEST_CODES (secret, optional): free unlocks for testers.
-import { BASE, PACKS, packIn, priceIn, sold } from '../site/prices.js';
-export const SHOP = { reuse: 36e5, tries: 10, late: 300 };
+import { BASE, PACKS, champIn, packIn, priceIn, sold, upIn } from '../site/prices.js';
+export const SHOP = { reuse: 30e5, tries: 10, late: 300 };
 const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), hash = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s))), CS = /^cs_[A-Za-z0-9_]{10,120}$/, PI = /^pi_[A-Za-z0-9_]{6,80}$/;
 const same = async (a, b) => await hash(String(a)) === await hash(String(b)); // compares fingerprints, so the time it takes tells nothing
 const KEY = /^[sr]k_(test|live)_./; export const shopOn = env => KEY.test(env.STRIPE_KEY || ''), modeOf = env => KEY.exec(env.STRIPE_KEY || '')?.[1] || 'test';
@@ -14,14 +14,15 @@ async function stripe(env, method, path, body) {
   if (!r.ok) throw Error('stripe ' + r.status + ' ' + String(j.error?.code || j.error?.type || '').slice(0, 60)); return j;
 }
 
-/* What an account has bought. Kept beside the save (account.js), in the same small storage. how: open (a payment page for All-access was opened), stripe, code · open-600 and coins-600, for 600 coins. off: given back. */
+/* What an account has bought. Kept beside the save (account.js), in the same small storage. how: stripe or code (the World Tour Pass), champ (the Champion Pass), up (from the first to the second) · coins-600 · and open, open-champ, open-up, open-600 while only the payment page was opened. off: given back. */
+const PASS = ['stripe', 'code', 'champ', 'up'], OPEN = { '': 'open', champ: 'open-champ', up: 'open-up' };
 export class Bought {
   constructor(sql) { this.sql = sql; }
   get here() { return [...this.sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'bought'")].length > 0; }
   make() { this.sql.exec('CREATE TABLE IF NOT EXISTS bought (id TEXT PRIMARY KEY, how TEXT, mode TEXT, at INTEGER, off INTEGER)'); }
   rows(mode) { return this.here ? [...this.sql.exec('SELECT id, how, at, off FROM bought WHERE mode = ? ORDER BY at', mode)] : []; }
   /* The phone hears only this. */
-  pass(mode) { const l = this.rows(mode).filter(r => !r.off && (r.how === 'stripe' || r.how === 'code')), p = l.find(r => r.how === 'stripe') || l[0]; return p ? { on: 1, how: p.how } : { on: 0 }; }
+  pass(mode) { const l = this.rows(mode).filter(r => !r.off && PASS.includes(r.how)).map(r => r.how), has = h => l.includes(h); return !l.length ? { on: 0 } : { on: 1, how: l.every(h => h === 'code') ? 'code' : 'stripe', ...(has('champ') || has('up') && (has('stripe') || has('code')) ? { top: 1 } : {}) }; } // the step up counts for the first pass if that one was given back: they did pay
   /* How many coins they have paid for, in all. What they spent is in their own list. */
   coins(mode) { return this.rows(mode).reduce((t, r) => t + (!r.off && +/^coins-(\d{1,5})$/.exec(r.how)?.[1] || 0), 0); }
   open(id, mode, how = 'open', now = Date.now()) { this.make(); this.sql.exec('INSERT INTO bought VALUES (?, ?, ?, ?, 0) ON CONFLICT (id) DO NOTHING', id, how, mode, now); }
@@ -41,12 +42,12 @@ export class Till {
   ready(at) { const d = this.get(); if (d.secret) return Promise.resolve(d); if (Date.now() - this.bad < 60000) return Promise.resolve(null); return this.busy ||= this.build(at).catch(e => { this.bad = Date.now(); console.log('shop', e.message); return null; }).finally(() => { this.busy = null; }); }
   async build(at) {
     const url = at + '/buy/hook'; for (const h of (await stripe(this.env, 'GET', '/webhook_endpoints?limit=100')).data) if (h.url === url) await stripe(this.env, 'DELETE', '/webhook_endpoints/' + h.id); // Stripe tells the secret only once
-    const d = { secret: (await stripe(this.env, 'POST', '/webhook_endpoints', { url, enabled_events: NEWS, api_version: '2026-12-16.endive', description: 'Brawler All-access' })).secret }; this.sql.exec('INSERT INTO till VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', JSON.stringify(d)); return d;
+    const d = { secret: (await stripe(this.env, 'POST', '/webhook_endpoints', { url, enabled_events: NEWS, api_version: '2026-12-16.endive', description: 'Brawler shop' })).secret }; this.sql.exec('INSERT INTO till VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', JSON.stringify(d)); return d;
   }
 }
 
 /* A payment belongs to an account when we opened it for that account. */
-const who = s => s?.metadata?.app === BASE && /^[0-9a-f]{40}$/.test(s.client_reference_id || '') ? s.client_reference_id : '', settled = s => s.payment_status === 'paid', kind = s => /^\d{1,5}$/.test(s.metadata?.coins || '') ? 'coins-' + s.metadata.coins : 'stripe';
+const who = s => s?.metadata?.app === BASE && /^[0-9a-f]{40}$/.test(s.client_reference_id || '') ? s.client_reference_id : '', settled = s => s.payment_status === 'paid', kind = s => /^\d{1,5}$/.test(s.metadata?.coins || '') ? 'coins-' + s.metadata.coins : s.metadata?.tier === 'champ' || s.metadata?.tier === 'up' ? s.metadata.tier : 'stripe';
 /* open(name): that player's account. till: the shop's own storage. */
 export async function buy(req, env, open, till) {
   const u = new URL(req.url), what = u.pathname.match(/^\/buy\/(shop|start|check|code|hook)$/)?.[1]; if (!what) return new Response('Not found', { status: 404 }); const say = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } }), mode = modeOf(env);
@@ -70,9 +71,10 @@ export async function buy(req, env, open, till) {
     const look = async id => { const c = await stripe(env, 'GET', '/checkout/sessions/' + id); if (who(c) === name && settled(c)) await K.buys('grant', id, kind(c), mode); return c; };
     if (what === 'check') { const c = CS.test(m.t || '') && await look(m.t); return say({ ...await all(), ...(c && who(c) === name && settled(c) ? { paid: 1 } : {}) }); }
     const pack = m.coins === undefined ? 0 : PACKS.some(p => p[0] === m.coins) ? m.coins : -1; if (pack < 0) return say({}, 400);
-    if (!pack && (await pass()).on) return say({ pass: await pass() }); const at = String(req.cf?.country || env.COUNTRY || '').toLowerCase(), price = pack ? packIn(pack, at) : priceIn(at), how = pack ? 'open-' + pack : 'open'; if (!sold(at)) return say({ why: 'where' }); const old = await K.buys('waiting', mode, how);
+    if (m.tier !== undefined && (m.tier !== 'champ' || pack)) return say({}, 400); const has = pack ? {} : await pass(); if (!pack && (m.tier ? has.top : has.on)) return say({ pass: has }); const tier = !m.tier ? '' : has.on ? 'up' : 'champ'; const at = String(req.cf?.country || env.COUNTRY || '').toLowerCase(), price = pack ? packIn(pack, at) : tier === 'up' ? upIn(at) : tier ? champIn(at) : priceIn(at), how = pack ? 'open-' + pack : OPEN[tier]; if (!sold(at)) return say({ why: 'where' }); const old = await K.buys('waiting', mode, how);
     /* Only one payment page at a time can be paid, so nobody pays twice. */
+    if (!pack) for (const h of Object.values(OPEN)) if (h !== how) { const id = await K.buys('waiting', mode, h); if (!id) continue; const c = await look(id); if (settled(c)) return say({ pass: await pass() }); if (c.status === 'open') await stripe(env, 'POST', '/checkout/sessions/' + id + '/expire', {}); } // nor for both passes
     if (old) { const c = await look(old); if (settled(c) && !pack) return say({ pass: await pass() }); if (c.status === 'open') { if (c.amount_total === price && c.url) return say({ t: old, to: c.url }); await stripe(env, 'POST', '/checkout/sessions/' + old + '/expire', {}); } }
-    const c = await stripe(env, 'POST', '/checkout/sessions', { mode: 'payment', client_reference_id: name, metadata: { app: BASE, ...(pack ? { coins: String(pack) } : {}) }, line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: price, product_data: pack ? { name: pack.toLocaleString('en') + ' coins', description: 'Coins for the Brawler shop. Paid once. No refunds.' } : { name: 'All-access', description: 'World Tour stops 2 to 8, your own rooms and the flag cape. Paid once. No refunds.' } } }], payment_intent_data: { description: pack ? `Brawler ${pack} coins` : 'Brawler All-access', metadata: { app: BASE } }, success_url: u.origin + '/#paid', cancel_url: u.origin + '/#unpaid' }); await K.buys('open', c.id, mode, how); return say({ t: c.id, to: c.url });
+    const c = await stripe(env, 'POST', '/checkout/sessions', { mode: 'payment', client_reference_id: name, metadata: { app: BASE, ...(pack ? { coins: String(pack) } : tier ? { tier } : {}) }, expires_at: Math.floor(Date.now() / 1000) + SHOP.reuse / 1000, line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: price, product_data: pack ? { name: pack.toLocaleString('en') + ' coins', description: 'Coins for the Brawler shop. Paid once. No refunds.' } : tier ? { name: tier === 'up' ? 'Champion Pass (upgrade)' : 'Champion Pass', description: 'Everything in the World Tour Pass, with Rook, Juno, Night Blade, five outfits and the Gold cape. Paid once. No refunds.' } : { name: 'World Tour Pass', description: 'World Tour stops 2 to 8, your own rooms, the flag cape, and Rook or Juno. Paid once. No refunds.' } } }], payment_intent_data: { description: pack ? `Brawler ${pack} coins` : tier ? 'Brawler Champion Pass' : 'Brawler World Tour Pass', metadata: { app: BASE } }, success_url: u.origin + '/#paid', cancel_url: u.origin + '/#unpaid' }); await K.buys('open', c.id, mode, how); return say({ t: c.id, to: c.url });
   } catch (e) { console.log('buy', what, e.message); return say({ why: 'later' }); }
 }

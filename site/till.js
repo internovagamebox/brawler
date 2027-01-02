@@ -1,5 +1,5 @@
 // Buying coins: three packs, what each one buys and what it costs where you are. Tap a pack, then the one gold button, which says the price. No clock, no "best value", no surprises.
-// Like All-access: the card is typed on Stripe's own page, and only our server says that it was paid (server/buy.js). [owner, Jan 1, 2027]
+// Like a pass: the card is typed on Stripe's own page, and only our server says that it was paid (server/buy.js). [owner, Jan 1, 2027]
 import { PACKS, packFull, packIn, dollars, sold } from './prices.js'; import { get, set } from './cash.js'; import { inApp } from './install.js';
 const $ = id => document.getElementById(id), many = n => n.toLocaleString('en');
 export class Till {

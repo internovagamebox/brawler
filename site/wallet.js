@@ -14,16 +14,20 @@ export const ITEMS = { // [TEST] prices are first guesses
   hammer: { name: 'Hammer', arm: 1, price: 400, about: 'Slow and heavy, and sends rivals furthest. World Tour only: it wears out, and comes back when you lose a heart.' },
   gun: { name: 'Stun gun', arm: 1, price: 500, about: 'Fires a short laser that stops rivals in their tracks. World Tour only: it wears out, and comes back when you lose a heart.' },
   laser: { name: 'Laser Sword', arm: 1, price: 1500, about: 'Two blades of pure light, held from the middle. World Tour only: it wears out, and comes back when you lose a heart.' },
-  pass: { name: 'All-access', pass: 1, price: 1, /* [TEST] 1 coin while we test; back to 2000 or the final price before the public launch [owner, Dec 30] */ about: 'Opens stops 2 to 8 of the World Tour, and lets you host rooms for up to 24 players. Flag cape included.' },
+  pass: { name: 'World Tour Pass', pass: 1, price: 1, /* [TEST] 1 coin while we test; back to 2000 or the final price before the public launch [owner, Dec 30] */ about: 'Opens stops 2 to 8 of the World Tour, and lets you host rooms for up to 24 players. Flag cape included.' },
+  champ: { name: 'Champion Pass', pass: 2, price: 0, about: 'Everything in the World Tour Pass, with Rook, Juno, Night Blade, five outfits and the Gold cape.' }, // only ever for money
   life: { name: 'Extra life', price: 50, about: 'One more heart when you run out. World Tour only.' },
   cape: { name: 'Flag cape', price: 300, about: 'Your country\u2019s flag on every character.' },
   crew: { name: 'Captain\u2019s cape', gift: 1, price: 0, about: 'For players who bring a friend. It is yours when someone new finishes their first online fight after your invitation.' }, // never sold [owner, Dec 31, 2026: a reward for bringing friends]
+  regal: { name: 'Gold cape', top: 1, price: 0, about: 'Gold, with a crown. Only with the Champion Pass.' },
   marshal: { name: 'Sky Marshal', fit: 1, price: 1200, was: 600, about: 'A captain\u2019s coat with gold shoulders.' },
   silk: { name: 'Silk Storm', fit: 1, price: 1200, was: 600, about: 'Wide sleeves and a big sash.' },
   iron: { name: 'Iron Fang', fit: 1, price: 1200, was: 600, about: 'Plate armour with spiked shoulders.' },
   ring: { name: 'Ring Champ', fit: 1, price: 1200, was: 600, about: 'A ring jacket and the title belt.' },
   titan: { name: 'Titan Unit', fit: 1, price: 1200, was: 600, about: 'Heavy space armour, sealed from helmet to boots.' },
 };
+/* What the passes bring besides the World Tour [owner, Jan 2, 2027]. The World Tour Pass: one of these two heroes, your choice. The Champion Pass: all of this, by name, so what comes to the shop later is still sold for coins. Never any strength. */
+export const PAIR = ['rook', 'juno'], CHAMP = [...PAIR, 'ninja', 'marshal', 'silk', 'iron', 'ring', 'titan', 'regal'];
 /* The ninja's other colours, each bought once. Red is free [owner, Jan 2, 2027]. Not on the shelf: they are the round buttons under the ninja. */
 export const INK = 200, inkOf = n => 'ink' + NINJAS[n][0].toLowerCase(); /* letters only: an account's list takes no others */ INKS.forEach(([name], i) => { if (i) ITEMS[inkOf(i)] = { name: name + ' Ninja', ink: i, price: INK, about: 'A new colour for your ninja, yours for good.' }; });
 /* What a big Fight pays [owner, Jan 2, 2027]: a little every time, more for the first win of the day, and never more than `most` in a day. The server holds phones to the same (server/fair.js). */
@@ -37,7 +41,7 @@ export class Wallet {
     this.store = store; this.now = now; this.deal = store.deal?.() || {}; this.open(store.load());
   }
   open(d) {
-    d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = d.cape === 'crew' ? this.owns('crew') && 'crew' : !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (ITEMS[d.fits[k]]?.fit && this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.xp = past(d.xp); this.saved = true;
+    d ||= {}; this.log = Array.isArray(d.log) ? d.log.filter(good) : []; this.cape = d.cape === 'crew' || d.cape === 'regal' ? this.owns(d.cape) && d.cape : !!d.cape && this.owns('cape'); this.arm = this.owns(d.arm) && ITEMS[d.arm]?.arm ? d.arm : ''; this.gold = !!d.gold && all(k => this.found(k)); this.back = wearable(d.back, k => this.found(k)) ? d.back : ''; this.fits = {}; for (const k in d.fits) if (ITEMS[d.fits[k]]?.fit && this.owns(d.fits[k])) this.fits[k] = d.fits[k]; this.tour = d.tour && Array.isArray(d.tour.flags) ? d.tour : null; this.hard = d.hard && Array.isArray(d.hard.flags) ? d.hard : null; this.xp = past(d.xp); this.saved = true;
   }
   /* A big Fight is over for this player. Their first few don't count towards how strong they are: those were easier. place: their team's, 1 to 8. */
   fought({ place = 8, kos = 0, dealt = 0 } = {}) { const n = this.xp?.n || 0, s = this.xp?.s ?? 50, now = (8 - Math.max(1, Math.min(8, place || 8))) / 7 * 45 + Math.min(30, kos * 10) + Math.min(25, dealt / 12); this.xp = { n: n + 1, s: n < FRESH ? s : Math.round((s + (now - s) * .25) * 10) / 10 }; this.save(); }
@@ -46,8 +50,9 @@ export class Wallet {
     const base = give(this.now().toString(36), place === 1 ? PAY.win : place <= 3 ? PAY.top : PAY.done, 'Fight'), first = place === 1 ? give('first', PAY.first, 'First win of the day') : 0; return { base, first, total: base + first, today: used() }; }
   /* How often this World Tour stop has been won before, for its pay: 0 never, 1 yes, but today's half pay is still there, 2 that is taken too. A new tour starts the map again, not the pay. */
   again(n, hard = false) { const won = this.log.filter(e => e.kind === 'won' && (m => m && !!m[1] === hard && +m[2] === n)(/^tour-(h?)\w*-(\d)-\d+$/.exec(e.id))), day = dayOf(this.now()); return !won.length ? 0 : won.slice(1).some(e => dayOf(e.at) === day) ? 2 : 1; }
-  /* All-access is sold for money: then only what the server says counts, never the coins. deal: { cash, country, coins, pass: { on, how, until } } */
-  strike(d) { this.deal = { ...this.deal, ...d }; this.store.deal?.(this.deal); if (this.cape === true && !this.owns('cape')) { this.cape = false; this.save(); } if (d.pass?.on && !this.cape && !this.deal.worn) { this.deal.worn = 1; this.store.deal?.(this.deal); this.put_on('cape'); } }
+  /* The passes are sold for money: then only what the server says counts, never the coins. deal: { cash, country, coins, pass: { on, how, top } } top: the Champion Pass. What a pass lent goes back if its payment does. */
+  strike(d) { this.deal = { ...this.deal, ...d }; this.store.deal?.(this.deal); let lost = false; if (this.cape && !this.owns(this.cape === true ? 'cape' : this.cape)) { this.cape = this.owns('cape'); lost = true; } for (const k in this.fits) if (!this.owns(this.fits[k])) { delete this.fits[k]; lost = true; } if (lost) this.save();
+    for (const [on, worn, cape] of [[d.pass?.on && !this.cape, 'worn', 'cape'], [d.pass?.top, 'crowned', 'regal']]) if (on && !this.deal[worn]) { this.deal[worn] = 1; this.store.deal?.(this.deal); this.put_on(cape); } }
   save() { this.saved = this.store.save({ v: 1, log: this.log, ...(this.xp ? { xp: this.xp } : {}), cape: this.cape, ...(this.back ? { back: this.back } : {}), ...(this.gold ? { gold: true } : {}), fits: this.fits, arm: this.arm, tour: this.tour, hard: this.hard }) !== false; this.changed?.(); }
   sum(k) { return this.log.reduce((t, e) => t + e[k], 0); }
   get won() { return this.sum('won'); }
@@ -70,17 +75,21 @@ export class Wallet {
   wear(back) { if (back && !wearable(back, k => this.found(k))) return false; this.back = back; this.save(); return true; }
   /* The golden outfit, for all 24 treasures. It goes over any hero, until you take it off or put on something from the shop. */
   wearGold(on = true) { if (on && !all(k => this.found(k))) return false; this.gold = on; this.save(); return true; }
-  owns(item) { if (item === 'pass' && this.deal.cash) return !!this.deal.pass?.on; return !!ITEMS[item]?.free || this.count(item) > 0 || item === 'cape' && this.owns('pass'); } // Tarn and Sable are everyone's from the start [owner, Dec 30]; All-access includes the flag cape
+  owns(item) { if (item === 'pass' && this.deal.cash) return !!this.deal.pass?.on; if (item === 'champ') return this.champion; return !!ITEMS[item]?.free || this.count(item) > 0 || this.champion && CHAMP.includes(item) || (item === 'cape' || !!item && item === this.chosen) && this.owns('pass'); } // Tarn and Sable are everyone's from the start [owner, Dec 30]
+  get champion() { return !!this.deal.cash && !!this.deal.pass?.on && !!this.deal.pass.top; }
+  /* The hero picked with the World Tour Pass, and whether that is still to do. */
+  get chosen() { return this.log.find(e => e.id === 'pass-hero')?.item || ''; }
+  get choosing() { return !!this.deal.cash && this.owns('pass') && !this.has('pass-hero') && PAIR.some(k => !this.owns(k)); }
   inks(n) { return !n || this.owns(inkOf(n)); }
   get lives() { return this.count('life'); }
-  can(item) { const I = ITEMS[item]; return !I ? 'none' : I.gift && !this.owns(item) ? 'gift' : item !== 'life' && this.owns(item) ? 'owned' : I.pass && this.deal.cash ? 'cash' : this.coins < this.price(item) ? 'short' : 'ok'; }
+  can(item) { const I = ITEMS[item]; return !I || I.pass === 2 && !this.deal.cash ? 'none' : I.top && !this.owns(item) ? 'top' : I.gift && !this.owns(item) ? 'gift' : item !== 'life' && this.owns(item) ? 'owned' : I.pass && this.deal.cash ? 'cash' : this.price(item) > 0 && this.coins < this.price(item) ? 'short' : 'ok'; }
   /* Spends coins you won before coins you bought. */
-  buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length + '-' + this.now().toString(36) : '')) { if (this.can(item) !== 'ok') return false; const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && !ITEMS[item].night && this.gift ? { gift: 1 } : {}) }); }
+  buy(item, id = 'buy-' + item + (item === 'life' ? '-' + this.log.length + '-' + this.now().toString(36) : '')) { if (this.can(item) !== 'ok') return false; if (this.choosing && PAIR.includes(item)) return this.put({ id: 'pass-hero', why: 'With the World Tour Pass', kind: 'prize', item, n: 0 }); const p = this.price(item), w = Math.min(p, Math.max(0, this.won)); return this.put({ id, why: ITEMS[item].name, kind: 'spent', won: -w || 0, bought: w - p || 0, item, n: 1, ...(ITEMS[item].hero && !ITEMS[item].night && this.gift ? { gift: 1 } : {}) }); }
   /* The first time you win the World Tour, one hero of your choice is free. */
-  get gift() { return this.has('champion') && !this.log.some(e => e.gift); }
-  price(item) { return ITEMS[item].hero && !ITEMS[item].night && this.gift ? 0 : ITEMS[item].price; }
+  get gift() { return this.has('champion') && !this.log.some(e => e.gift) && PAIR.some(k => !this.owns(k)); }
+  price(item) { return ITEMS[item].hero && !ITEMS[item].night && (this.choosing || this.gift) ? 0 : ITEMS[item].price; }
   useLife(id = 'use-' + this.log.length + '-' + this.now().toString(36)) { return this.lives > 0 && this.put({ id, why: 'Extra life used', kind: 'used', item: 'life', n: -1 }); }
   /* An outfit is bought once and fits every hero; each hero remembers which one they have on. */
-  put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape' || item === 'crew') this.cape = on && (item === 'cape' || item); else if (ITEMS[item].arm) this.arm = on ? item : ''; else if (on) { this.fits[look] = item; this.gold = false; } else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
+  put_on(item, look, on = true) { if (on && !this.owns(item)) return false; if (item === 'cape' || item === 'crew' || item === 'regal') this.cape = on && (item === 'cape' || item); else if (ITEMS[item].arm) this.arm = on ? item : ''; else if (on) { this.fits[look] = item; this.gold = false; } else if (this.fits[look] === item) delete this.fits[look]; this.save(); return true; }
   dress(look) { return { cape: this.cape, fit: this.gold ? GRAND.key : this.fits[look] || '' }; }
 }

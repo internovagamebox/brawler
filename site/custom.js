@@ -1,5 +1,5 @@
 // Custom rooms: the rules a host can choose. No drawing and no browser calls: the match server checks every choice with this same file.
-// Hosting is part of All-access; joining a friend's room is always free [owner].
+// Hosting is part of both passes; joining a friend's room is always free [owner].
 import { ROOM } from './rooms.js';
 const TEAM = 2, TEAMS = 4; // a room can still play in teams of two
 export const SEATS = 24, LENGTH = { short: 150, normal: 210, long: 300 }; // players in one room; seconds until the hard stop

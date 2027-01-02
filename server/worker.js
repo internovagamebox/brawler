@@ -40,12 +40,12 @@ async function friends(req, env) {
   const who = req.headers.get('CF-Connecting-IP') || ''; if (env.GATE && who && !(await env.GATE.limit({ key: 'pals ' + who })).success) return new Response(null, { status: 429 });
   return pals(req, name => keeper(env, name), list(env));
 }
-/* Buying All-access. The shop's own storage is one more Door. */
+/* Buying passes and coins. The shop's own storage is one more Door. */
 async function shop(req, env, u) {
   const who = req.headers.get('CF-Connecting-IP') || ''; if (u.pathname !== '/buy/hook' && env.GATE && who && !(await env.GATE.limit({ key: 'buy ' + who })).success) return new Response(null, { status: 429 });
   return buy(req, env, name => keeper(env, name), { ready: at => env.DOOR.get(env.DOOR.idFromName('shop ' + modeOf(env))).till(at) });
 }
-/* Only an account with All-access can open a room of its own, once it is sold for money. */
+/* Only an account with a pass can open a room of its own, once it is sold for money. */
 const mayHost = env => shopOn(env) ? async k => { const [name, key] = String(k || '').split('.'); if (!/^[0-9a-f]{40}$/.test(name) || !/^[0-9a-f]{48}$/.test(key || '')) return false; const K = keeper(env, name), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(x => x.toString(16).padStart(2, '0')).join(''); return await K.known(h, Date.now()) && !!(await K.buys('pass', modeOf(env))).on; } : null;
 /* A phone says who it is at once. One that does not is hung up on, or it would keep a server awake for nothing. */
 const HELLO = 10000, speak = (ws, known) => setTimeout(() => { if (!known()) try { ws.close(1000, 'hello'); } catch {} }, HELLO);

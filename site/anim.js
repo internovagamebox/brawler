@@ -1,7 +1,7 @@
 // Animation: poses are targets for the hips, spine, hands, feet and weapon; elbows and knees are solved each frame.
 // Attacks run on the fight rules' own clock (wind-up, strike, recovery), so what you see is when it hits.
 import * as THREE from 'three';
-import { HERO, FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth, crewCloth } from './heroes.js'; import { NIGHT } from './maker.js';
+import { HERO, FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth, crewCloth, regalCloth } from './heroes.js'; import { NIGHT } from './maker.js';
 
 const { floor, sin, cos, min, max, abs, PI, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -471,7 +471,7 @@ export class Rig {
   }
   makeCape(tex) { // the flag, worn as a cape from the shoulders to the calves. It moves as a cloth of 5 by 8 points and is drawn with 9 across, so that it falls in folds [owner, Dec 31, 2026: the capes looked buggy]
     const n = this.cw = 5, m = this.ch = 8, g = new THREE.PlaneGeometry(1, 1, n * 2 - 2, m + 1); { const v = g.attributes.uv, N = n * 2 - 1; for (let i = 0; i < v.count; i++) { const y = i / N | 0; v.setY(i, y < 2 ? 1 - y * .04 : .92 * (1 - (y - 2) / (m - 1))); } } /* two rows more than the cloth: they lie over the shoulders, down to the collarbones */ this.cape = Array.from({ length: n * m }, (_, i) => ({ p: new THREE.Vector3(), o: new THREE.Vector3() })); this.capeFresh = 1;
-    this.capeMesh = new THREE.Mesh(g, clothMat(this.caped === 'crew' || this.caped === 2 ? crewCloth() : flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
+    this.capeMesh = new THREE.Mesh(g, clothMat(this.caped === 'crew' || this.caped === 2 ? crewCloth() : this.caped === 'regal' || this.caped === 3 ? regalCloth() : flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
     this.capeMesh.matrixAutoUpdate = false; this.capeMesh.frustumCulled = false;
   }
   dispose() { this.capeMesh.geometry.dispose(); this.capeMesh.material.dispose(); this.patch?.material.dispose(); this.back?.children.forEach(m => m.material?.dispose()); this.mat.dispose(); this.inkM.dispose(); this.mesh.skeleton.dispose(); }
