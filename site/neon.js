@@ -107,7 +107,7 @@ export class Neon extends Show {
   /* In the alleys the camera rises, so you can see over the shops. */
   view(camP, lookP, v, f, dt) {
     const w = this.w; if (!w?.quest || f.st === 'dead') return; const T = w.isles[J.ISLE.town], q = w.quest, m = this.m = (this.m || 0) + ((abs(f.x - T.x) < T.hx && abs(f.z - T.z) < T.hz && f.y < T.y + 3.6 && f.y > T.y - 1 ? 1 : 0) - (this.m || 0)) * min(1, dt * 3), k = this.k = (this.k || 0) + ((q.leg > 3 || f.ride ? 1 : 0) - (this.k || 0)) * min(1, dt * 3), dx = camP.x - v.x, dz = camP.z - v.z, l = hypot(dx, dz) || 1;
-    if (k > .01) { const out = 1.6 * k * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out; } if (m > .01) { camP.y += 4.6 * m * dt * 9 / (1 + dt * 9); lookP.y += (v.y + .6 - lookP.y) * m * .8; camP.x -= dx * .22 * m * dt * 13 / (1 + dt * 13); camP.z -= dz * .22 * m * dt * 13 / (1 + dt * 13); }
+    if (k > .01) { const out = 1.6 * k * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out; } this.alley(camP, lookP, v, m, dt, innerHeight > innerWidth, k);
   }
   stageTick(dt, clock, w, cam) {
     const q = w.quest, calm = this.calm, { fx } = this, p = w.f[0], c = champOf(w), K = this.mtx ||= new THREE.Object3D(), e = q.ex, A = w.isles;

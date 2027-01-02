@@ -11,7 +11,7 @@ export const DRUM = { r: 2.9, h: 1, low: 5.3, high: 6.4, early: .32, late: .13, 
 const UP = { walk: 1.3, home: 1.6 };
 function upright(f, d, inp) { const v = hypot(f.vx, f.vz), m = hypot(inp?.mx || 0, inp?.mz || 0); if (m < .25) { f.vx = (d.x - f.x) * UP.home; f.vz = (d.z - f.z) * UP.home; } else if (v > UP.walk) { f.vx *= UP.walk / v; f.vz *= UP.walk / v; } }
 /* The confetti cannons: they turn after you, hiss for `fuse` seconds without turning, then fire straight across, low enough to bounce over. */
-export const GUN = { aim: 1.8, fuse: 1.25, blow: .3, rest: 1.8, turn: 1.9, reach: 17, half: 1.25, high: 3.3, hit: { dmg: 8, kb: 15, gr: .03, lift: .6 } };
+export const GUN = { aim: 2, fuse: 1.45, blow: .3, rest: 2.6, turn: 1.9, reach: 17, half: 1.25, high: 3.3, hit: { dmg: 6, kb: 12, gr: .025, lift: .6 } };
 export const ROCK = { every: 1.5, fall: 1.15, r: 1, hit: { dmg: 7, kb: 6, gr: .03, lift: .9 } };
 export const CAR = { speed: 3.7, wait: 1.6 }, FLOAT = { come: 3, wait: 1.4, speed: 6.6 }, GLIDE = 2.6, HOME = 4.5;
 const isle = (name, x, y, z, o) => ({ name, x, y, z, r: 0, hole: 0, hx: 0, hz: 0, plats: [], springs: [], state: 'safe', t: 0, thick: 1.2, ...o });
@@ -52,15 +52,16 @@ export function layout() {
 }
 const TOP = TOWN.y + TOWN.wall;
 /* The kick dancers: all feet, low sweeps, and a roll out of the way instead of a block. */
-const C = crewAt(0), DANCE = dodge => ({ style: 'juno', ways: { dodge, block: 0, low: dodge > .3 ? .6 : .3 } });
+/* The first stop is where people learn the game [owner, Jan 1, 2027: too hard for level one]: everybody but Vento hits softer, waits longer between attacks, and of the crowd one comes at a time. */
+const MILD = { mild: .62, quick: 1.45 }, C = Object.fromEntries(Object.entries(crewAt(0)).map(([k, c]) => [k, { ...c, ...MILD }])), DANCE = dodge => ({ style: 'juno', ways: { dodge, block: 0, low: dodge > .3 ? .6 : .3 } });
 /* Who stands where. post: the island they guard. The champion is always last. */
 export const RIVALS = [
   // Many weak ones first, then fewer who can fight, a quick breather on the climb, one tough guard, then Vento [owner, Dec 31, 2026]. Two lives on the first drum: when one goes, another drops in, never more than three at once.
   // The first stop teaches the game: footballers go down at once, the carnival crew comes in a crowd, the kick dancers sweep and roll away, and the chief swings a hammer.
   { post: 's2', foe: 'ball', ...C.weak }, { post: 'drum1', foe: 'party', ...C.weak, lives: 2 }, { post: 'drum1', foe: 'party2', ...C.weak, lives: 2 }, { post: 'drum1', foe: 'party3', ...C.weak, lives: 2 },
-  { post: 'town', at: [3, 5], foe: 'kick', ...C.easy, ...DANCE(.15) }, { post: 'town', at: [7, 4], foe: 'kick2', ...C.easy, ...DANCE(.15) }, { post: 'drum2', foe: 'kick', ...C.fighter, ...DANCE(.55) }, { post: 'drum2', foe: 'master', ...C.fighter, ...DANCE(.55) },
+  { post: 'town', at: [3, 5], foe: 'kick', ...C.easy, ...DANCE(.15) }, { post: 'town', at: [7, 4], foe: 'kick2', ...C.easy, ...DANCE(.15) }, { post: 'drum2', foe: 'kick', ...C.fighter, ...DANCE(.35) }, { post: 'drum2', foe: 'master', ...C.fighter, ...DANCE(.35) },
   { post: 'l3', foe: 'ball2', ...C.weak }, { post: 'car', foe: 'ball', ...C.weak }, { post: 'drum3', foe: 'chief', ...C.guard },
-  { post: 'peak', bot: 'normal', lives: 2, tough: 1.15, zeal: 1.7, quick: .8, ways: SHARP, champion: true, boss: 'vento' },
+  { post: 'peak', bot: 'normal', lives: 2, tough: 1.1, zeal: 1.4, quick: 1, ways: { ...SHARP, react: .16 }, champion: true, boss: 'vento' },
 ];
 export const lineup = (mine, theirs, hearts = 3) => [{ team: 0, flag: mine, bot: null, lives: hearts }, ...RIVALS.map(r => ({ ...r, team: 1, flag: theirs }))];
 
@@ -104,7 +105,7 @@ export const BRAZIL = {
   /* What to do next: a point for the marker and a short line. */
   target(w) {
     const q = w.quest, p = w.f[0]; if (q.leg > 3 || q.float.done) return { x: 0, y: PEAK + 2.6, z: 0, say: 'Beat Vento' }; const [leg, way] = q.pos && q.pos[0] * 9 + q.pos[1] < q.leg * 9 + q.way ? q.pos : [q.leg, q.way], k = LEGS[leg][way], line = LINES[leg];
-    if (!k) { const d = at(w, 'd' + leg); return { x: d.x, y: d.y + SUN.up + 2, z: d.z, say: 'Bounce on the drum and break the sun', sun: 1 }; }
+    if (!k) { const d = at(w, 'd' + leg); return { x: d.x, y: d.y + SUN.up + 2, z: d.z, say: 'Hit the sun! Bounce on the drum, then press Attack', sun: 1 }; }
     const b = q.pads.find(b => b.goal === leg && q.n >= b.need); if (b && !way && abs(p.y - b.y) < 6 && hypot(p.x - b.x, p.z - b.z) < 22) return { x: b.x, y: b.y + 2.4, z: b.z, say: 'Step on the booster' };
     if (k === 'roof') { const [x, z] = townAt('d'); return { x, y: TOWN.y + TOWN.roofs.d + 2.4, z, say: line }; } const I = at(w, k); return { x: I.x, y: (k === 'float' && !q.float.on ? at(w, 'drum3').y : I.y) + 2.6, z: I.z, say: k === 'drum2' ? 'Glide across to the second drum' : k === 'car' ? 'Hop on the cable car' : k === 'float' ? 'Hop on the carnival float' : line };
   },

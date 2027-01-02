@@ -2,7 +2,7 @@
 // Nothing here belongs to one hosting company: worker.js runs it on Cloudflare and local.mjs on any computer.
 import * as S from '../site/sim.js';
 import { fillTeams, tagsOf, POOL, ROOM } from '../site/rooms.js';
-import { SEATS, clean, sides, canStart, teamSize, isRoom, isMatch, worldRules } from '../site/custom.js';
+import { SEATS, clean, sides, canStart, filled, isRoom, isMatch, isParty, nextMap, seatsOf, worldRules } from '../site/custom.js';
 import { guest, change } from './guest.js';
 import { SEND, Table, Out, In, PUBLIC, OWN, pack, whole_, pass, news, tidy, readInput } from '../site/wire.js';
 export const RULE = { players: 2, count: 3, drop: 4.85, cover: 1.5, back: 12, talk: 90, late: 12, again: 18, wait: 600, slow: 12, tap: 6, played: 8, bot: 'normal', first: 'easy' };
@@ -13,7 +13,7 @@ const word = (v, ok, or) => typeof v === 'string' && ok.test(v) ? v : or;
 export class Arena {
   constructor({ code, send, close, may = null, won = null, came = null, rng = Math.random }) { Object.assign(this, { code, send, close, may, won, came, rng, all: new Map(), phase: 'wait', n: 0, t: 0, owed: 0, w: null, idle: 0 }); }
   get here() { return [...this.all.values()].filter(p => p.conn); }
-  get seats() { return this.rules ? SEATS : RULE.players; }
+  get seats() { return this.rules ? seatsOf(this.code) : RULE.players; }
   /* Quick fight: the friend who made the link chooses whether the two fight each other or together [owner, Dec 29, 2026]. */
   get chooser() { return !this.rules && !this.teams && (this.here.find(p => p.key === this.first) || this.here[0]); }
   /* The room's owner decides. If they leave, the friend who has been here longest does, so nobody is stuck. */
@@ -58,7 +58,7 @@ export class Arena {
   /* ---------- who is here ---------- */
   hello(conn, m, sure) {
     const key = word(m.key, /^[\w-]{8,40}$/, ''); if (!key) return this.close(conn, 'hello'); let p = this.all.get(key); const own = isRoom(this.code); if (isMatch(this.code) && (!this.teams || !p)) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); }
-    if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } if (this.may && !sure) return void this.may(m.k).catch(() => false).then(y => { if (conn.readyState > 1) return; if (y) return this.hello(conn, m, true); this.send(conn, JSON.stringify({ t: 'pass' })); this.close(conn, 'pass'); }); this.rules = clean(m.make); this.owner = key; }
+    if (own && !this.rules) { if (!m.make) { this.send(conn, JSON.stringify({ t: 'closed' })); return this.close(conn, 'closed'); } if (this.may && !sure && !isParty(this.code)) return void this.may(m.k).catch(() => false).then(y => { if (conn.readyState > 1) return; if (y) return this.hello(conn, m, true); this.send(conn, JSON.stringify({ t: 'pass' })); this.close(conn, 'pass'); }); this.rules = clean(isParty(this.code) ? {} : m.make); this.owner = key; }
     if (!p) { if (this.all.size >= this.seats) { this.send(conn, JSON.stringify({ t: 'full' })); return this.close(conn, 'full'); } let id = 0; while ([...this.all.values()].some(q => q.id === id)) id++; p = { key, id }; this.all.set(key, p); this.first ||= key; }
     else if (p.conn && p.conn !== conn) { const old = p.conn; p.conn = null; this.send(old, JSON.stringify({ t: 'moved' })); this.close(old, 'moved'); }
     Object.assign(p, { conn, ...(this.teams ? {} : guest(m)), hold: 0, ready: -1, at: '', again: false, queue: [], held: null, fresh: true, quiet: p.late ? 99 : 0, /* a newcomer's fighter goes on by itself until their phone is ready */ seq: 0, said: 0 });
@@ -78,7 +78,7 @@ export class Arena {
       if (m.t === 'hold' && !this.teams && !p.hold && (this.phase === 'wait' || this.phase === 'count' && !this.rules)) { p.hold = 1; p.ready = -1; this.phase = 'wait'; this.left = 0; this.tell(); }
       if (m.t === 'look' && this.phase !== 'fight') { Object.assign(p, change(m), { hold: 0 }); this.tell(); }
       if (m.t === 'pals' && p === this.chooser && this.phase !== 'fight' && !!m.on !== !!this.pals) { this.pals = !!m.on; this.phase = 'wait'; this.left = 0; this.idle = 0; this.tell(); } // counts down afresh, so nobody is surprised
-      if (this.rules && this.phase === 'wait' && p === this.host) { if (m.t === 'rules') { this.rules = clean({ ...this.rules, ...(typeof m.rules === 'object' ? m.rules : {}) }); this.wanted = 0; this.idle = 0; this.tell(); } if (m.t === 'start' && !this.wanted && canStart(this.rules, this.here.length)) { this.wanted = 1; this.idle = 0; this.tell(); } } if (m.t === 'again') p.again = true; if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); if (this.phase === 'fight') { if (this.w?.f[p.seat]) this.w.f[p.seat].bot = this.level; this.all.delete(p.key); } } return;
+      if (this.rules && this.phase === 'wait' && p === this.host) { if (m.t === 'rules' && !isParty(this.code)) { this.rules = clean({ ...this.rules, ...(typeof m.rules === 'object' ? m.rules : {}) }); this.wanted = 0; this.idle = 0; this.tell(); } if (m.t === 'start' && !this.wanted && canStart(this.rules, this.here.length)) { this.wanted = 1; this.idle = 0; this.tell(); } } if (m.t === 'again') p.again = true; if (m.t === 'bye') { this.gone(conn); this.close(conn, 'bye'); if (this.phase === 'fight') { if (this.w?.f[p.seat]) this.w.f[p.seat].bot = this.level; this.all.delete(p.key); } } return;
     }
     if (!p || data.byteLength > 400 || ++p.said > RULE.talk) return this.close(conn, 'talk'); if (this.phase !== 'fight') return;
     try { const q = new In(data); if (q.byte() !== 2) return; const first = q.count(), view = q.count(), n = min(30, q.count()); for (let i = 0; i < n; i++) { const g = readInput(q, this.w.f.length); if (first + i > p.last) { p.last = first + i; g.seq = first + i; g.view = view + i; p.queue.push(g); } } p.quiet = 0; } catch { this.close(conn, 'talk'); }
@@ -86,7 +86,7 @@ export class Arena {
 
   /* ---------- the fight ---------- */
   begin() {
-    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[((i / 3 | 0) + i % 3) % 4], crew = this.cast(this.teams ? this.teams.map(l => l.filter(p => this.all.has(p.key))).filter(l => l.length) : this.pals ? [P] : P.map(p => [p]), {}, pick);
+    this.wanted = 0; if (this.rules) return this.beginRoom(); this.phase = 'fight'; this.left = 0; const P = [...this.all.values()], map = MAPS[this.n % 3], pick = i => CAST[((i / ROOM.squad | 0) + i % ROOM.squad) % 4], crew = this.cast(this.teams ? this.teams.map(l => l.filter(p => this.all.has(p.key))).filter(l => l.length) : this.pals ? [P] : P.map(p => [p]), this.pals && !this.teams ? { total: ROOM.size + 1 - P.length } : {}, pick);
     const w = S.createWorld({ fighters: crew, map, tune: { ...S.DEFAULT_TUNE }, orbs: {}, rng: this.rng }); if (P[1] && !this.teams && !this.pals) this.neighbours(w, 0, 1); this.open(w, crew, P);
   }
   /* Every team fights for a country: its first friend's. Computer fighters fill the gaps, and the countries nobody plays for [owner, Dec 29, 2026]. */
@@ -95,8 +95,8 @@ export class Arena {
   }
   /* A custom room: the host's rules, and the friends in the squads those rules give them. */
   beginRoom() {
-    this.phase = 'fight'; this.left = 0; const r = this.rules, P = [...this.all.values()], team = sides(r, P.length), alone = r.rivals === 'none', used = Math.max(...team) + 1, pick = i => CAST[((i / 3 | 0) + i % 3) % 4];
-    const crew = this.cast(Array.from({ length: used }, (_, t) => P.filter((_, i) => team[i] === t)), alone ? { size: 0, total: used } : { level: r.rivals, size: teamSize(used), total: Math.max(ROOM.squads, used) }, pick);
+    this.phase = 'fight'; this.left = 0; const r = this.rules, P = [...this.all.values()], team = sides(r, P.length), alone = r.rivals === 'none', used = Math.max(...team) + 1, { size, total } = filled(r, used), pick = i => CAST[((i / size | 0) + i % size) % 4];
+    const crew = this.cast(Array.from({ length: used }, (_, t) => P.filter((_, i) => team[i] === t)), alone ? { size: 0, total: used } : { level: r.rivals, size, total }, pick);
     this.open(S.createWorld({ fighters: crew, map: r.map === 'tower' ? 'tower' : 'arena', tune: { ...S.DEFAULT_TUNE }, ...worldRules(r, crew.length), near: Array.from({ length: used }, (_, t) => t), rng: this.rng }), crew, P);
   }
   open(w, crew, P) {
@@ -109,10 +109,10 @@ export class Arena {
   }
   /* Two friends start on the same island, on opposite sides, so they meet. */
   neighbours(w, a, b) {
-    const of = t => w.f.filter(f => f.team === t), mid = t => of(t)[0], me = mid(a), d = t => Math.hypot(mid(t).x - me.x, mid(t).z - me.z, (mid(t).y - me.y) * 3); let best = b; for (let t = 0; t < 8; t++) if (t !== a && d(t) < d(best)) best = t; if (best === b) return;
+    const of = t => w.f.filter(f => f.team === t), mid = t => of(t)[0], me = mid(a), d = t => Math.hypot(mid(t).x - me.x, mid(t).z - me.z, (mid(t).y - me.y) * 3); let best = b; for (let t = 0; t < ROOM.squads; t++) if (t !== a && d(t) < d(best)) best = t; if (best === b) return;
     of(b).forEach((f, i) => { const o = of(best)[i]; for (const k of ['x', 'y', 'z', 'yaw']) [f[k], o[k]] = [o[k], f[k]]; }); [w.home[b], w.home[best]] = [w.home[best], w.home[b]];
   }
-  go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', you: p.seat, crew: this.crew, ...(this.rules ? { rules: this.rules } : {}), fall: this.hold, at: this.w.f.map(f => [f.x, f.y, f.z, f.yaw].map(v => Math.round(v * 1000) / 1000)) }); }
+  go(p) { p.fresh = true; return JSON.stringify({ t: 'go', n: this.n, map: this.w.tall ? 'tower' : 'arena', pair: this.w.pair, you: p.seat, crew: this.crew, ...(this.rules ? { rules: this.rules } : {}), fall: this.hold, at: this.w.f.map(f => [f.x, f.y, f.z, f.yaw].map(v => Math.round(v * 1000) / 1000)) }); }
   /* The next thing this player's thumbs did. A late one repeats the last; when they pile up, two are joined so nobody falls behind. */
   input(p) {
     const Q = p.queue; p.low = min(p.low, Q.length); /* steps that always lie waiting are pure delay: two or more go soon, a single one a little later [Jan 1, 2027] */ if (++p.lowT > 60) { if ((p.low > 1 || p.low && (p.ones = (p.ones || 0) + 1) > 2) && Q.length > 1) { this.join(Q); p.ones = 0; } else if (!p.low) p.ones = 0; p.low = 99; p.lowT = 0; } while (Q.length > 12) this.join(Q);
@@ -151,7 +151,7 @@ export class Arena {
       this.owed = min(this.owed + dt, .25); while (this.owed >= S.DT && !this.over) { this.owed -= S.DT; this.step(); if (this.w.over) { this.over = 1; if (this.teams) this.score(); this.thank(); } }
       if (this.over) { this.over += dt; if (this.over < 2.5) { while (this.owed >= S.DT) { this.owed -= S.DT; this.step(); } } else if (this.over > RULE.again || P.every(p => p.again || p.seat === undefined)) { // on to the next arena
         if (this.teams) { this.phase = 'done'; for (const p of P) { this.send(p.conn, JSON.stringify({ t: 'done' })); this.close(p.conn, 'done'); } return; }
-        for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; this.phase = 'wait'; this.idle = 0; this.tell(); } }
+        for (const [k, p] of this.all) if (!p.conn) this.all.delete(k); else p.seat = undefined; this.w = null; this.over = 0; this.n++; if (isParty(this.code)) this.rules = { ...this.rules, map: nextMap(this.rules.map) }; this.phase = 'wait'; this.idle = 0; this.tell(); } }
     }
   }
 }

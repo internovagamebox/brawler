@@ -132,7 +132,8 @@ function buildPads(scene) {
   for (const o of [padBase, padGlow, beams, lift]) { o.frustumCulled = false; scene.add(o); }
 }
 const MAT = new THREE.Matrix4(), QT = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), ON = new THREE.Color('#37e6ff'), OFF = new THREE.Color('#5b6172');
-function drawPads(w) { PADS.forEach((p, i) => { const I = isles[p.from], on = S.padOn(w, p), up = w.isles[p.from].state !== 'gone' ? 1 : 0, to = w.isles[p.to]; QT.setFromAxisAngle(UP, atan2(to.x - p.x, to.z - p.z)); MAT.compose(P3.set(p.x, .045 + I.g.position.y, p.z), QT, S3.setScalar(up || .001)); padBase.setMatrixAt(i, MAT); padGlow.setMatrixAt(i, MAT); padGlow.setColorAt(i, on ? ON : OFF); MAT.compose(P3.set(p.x, 2.5, p.z), QT, S3.setScalar(on ? 1 : .001)); beams.setMatrixAt(i, MAT); }); padBase.instanceMatrix.needsUpdate = padGlow.instanceMatrix.needsUpdate = beams.instanceMatrix.needsUpdate = padGlow.instanceColor.needsUpdate = true; }
+const to0 = (w, p) => w.isles[p.from].y;
+function drawPads(w) { for (const o of [padBase, padGlow, beams]) o.count = w.pads.length; w.pads.forEach((p, i) => { const I = isles[p.from], on = S.padOn(w, p), up = w.isles[p.from].state !== 'gone' ? 1 : 0, to = w.isles[p.to]; QT.setFromAxisAngle(UP, atan2(to.x - p.x, to.z - p.z)); MAT.compose(P3.set(p.x, .045 + I.g.position.y, p.z), QT, S3.setScalar(up || .001)); padBase.setMatrixAt(i, MAT); padGlow.setMatrixAt(i, MAT); padGlow.setColorAt(i, on ? ON : OFF); MAT.compose(P3.set(p.x, 2.5 + to0(w, p), p.z), QT, S3.setScalar(on ? 1 : .001)); beams.setMatrixAt(i, MAT); }); padBase.instanceMatrix.needsUpdate = padGlow.instanceMatrix.needsUpdate = beams.instanceMatrix.needsUpdate = padGlow.instanceColor.needsUpdate = true; }
 
 /* ---------- two settings for the same arena. Sizes and rules are identical; only the look changes ---------- */
 export const PLACES = { day: 'Sky Ruins', night: 'Star Fleet', tower: 'The Spire', brazil: 'Brazil', nigeria: 'Nigeria', mexico: 'Mexico', egypt: 'Egypt', japan: 'Japan', england: 'England', iceland: 'Iceland', usa: 'USA' };
@@ -249,9 +250,9 @@ export function stageTick(t, calm, w, dt, px, pz, py = 0) {
   if (bareStage) return waveFlags(t, calm);
   w.isles.forEach((I, i) => { const v = isles[i]; if (!v) return; const warn = I.state === 'warn', gone = I.state === 'gone', p = calm ? .75 : .5 + .5 * sin(t * 2 * PI * 1.5);
     v.edge.material.color.copy(YEL); v.top.material.color.copy(WHITE); if (warn || gone) { v.edge.material.color.lerp(REDC, warn ? .35 + .65 * p : 1); v.top.material.color.lerp(HURT, warn ? .25 + .45 * p : .7); }
-    if (gone) { if (v.fall < 0) v.fall = 0; v.fall += dt; } else v.fall = -1; const f = max(0, v.fall), k = warn && I.t < S.TIME.shake && !calm ? .05 : 0; v.g.visible = f < 3.6; v.g.position.set(I.x + sin(t * 61) * k, -9 * f * f, I.z + cos(t * 53) * k); v.g.rotation.set(sin(i) * .05 * f * f, 0, cos(i) * .06 * f * f);
+    if (gone) { if (v.fall < 0) v.fall = 0; v.fall += dt; } else v.fall = -1; const f = max(0, v.fall), k = warn && I.t < S.TIME.shake && !calm ? .05 : 0; v.g.visible = f < 3.6 && !I.out; v.g.position.set(I.x + sin(t * 61) * k, I.y - 9 * f * f, I.z + cos(t * 53) * k); v.g.rotation.set(sin(i) * .05 * f * f, 0, cos(i) * .06 * f * f);
     const s = I.r ? I.r / v.r : 1; if (v.g.scale.x !== s) v.g.scale.set(s, 1, s); });
-  drawPads(w); lift.material.uniforms.t.value = calm ? .4 : t * 3 % 1; SPRINGS.forEach((q, i) => { const on = w.isles[q.isle].state !== 'gone'; MAT.compose(P3.set(q.x, TALL / 2 + .1, q.z), QT.identity(), S3.setScalar(on ? 1 : .001)); lift.setMatrixAt(i, MAT); }); lift.instanceMatrix.needsUpdate = true;
+  drawPads(w); lift.material.uniforms.t.value = calm ? .4 : t * 3 % 1; w.isles.flatMap(I => I.springs.map(q => ({ x: q.x, y: I.y, z: q.z, on: I.state !== 'gone' }))).forEach((q, i) => { const on = q.on; MAT.compose(P3.set(q.x, q.y + TALL / 2 + .1, q.z), QT.identity(), S3.setScalar(on ? 1 : .001)); lift.setMatrixAt(i, MAT); }); lift.instanceMatrix.needsUpdate = true;
   waveFlags(t, calm);
 }
 function waveFlags(t, calm) {

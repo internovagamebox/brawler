@@ -1,5 +1,5 @@
 // The Spire between two phones through the real server code, without drawing: node tests/spire-online.mjs [delay each way, ms] [shake, ms] [ways | rest]
-import { WebSocket } from 'ws'; import { serve } from '../server/local.mjs'; import * as S from '../site/sim.js'; import { Net } from '../site/net.js';
+import './big.mjs'; import { WebSocket } from 'ws'; import { serve } from '../server/local.mjs'; import * as S from '../site/sim.js'; import { Net } from '../site/net.js';
 globalThis.WebSocket = WebSocket; const part = process.argv[4], [delay, shake] = [+process.argv[2] || 40, +(process.argv[3] ?? 15)], { hypot, abs, max, sin, cos } = Math; let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + n, x); }, wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 8000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) return false; await wait(10); } return true; };
 const srv = await serve({ root: 'site', delay, shake, seed: 5 }), url = `ws://localhost:${srv.port}/arena/K7QPW`;
 class Phone {

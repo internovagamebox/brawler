@@ -11,7 +11,7 @@ export class Till {
   shut() { if (!this.busy) set(null); this.said = ''; }
   draw() {
     const C = this.g.cash, c = C.country, on = !!this.g.wallet.deal.cash, can = on && sold(c), B = $('coinB'), P = $('packs');
-    $('coinP').textContent = !on ? 'Win coins in the World Tour.' : !can ? 'Win coins in the World Tour. Coin packs are not sold where you are.' : this.miss ? `You need ${many(this.miss)} more for ${this.name}. Win them in the World Tour, or buy a pack.` : 'Win coins in the World Tour, or buy a pack.';
+    $('coinP').textContent = !on ? 'Win coins in fights and the World Tour.' : !can ? 'Win coins in fights and the World Tour. Coin packs are not sold where you are.' : this.miss ? `You need ${many(this.miss)} more for ${this.name}. Win them in fights and the World Tour, or buy a pack.` : 'Win coins in fights and the World Tour, or buy a pack.';
     P.hidden = B.hidden = $('coinS').hidden = !can; $('coinE').hidden = !C.shop?.test; const M = $('coinM'); M.textContent = this.said; M.hidden = !this.said; if (!can) return;
     if (!P.children.length) { P.innerHTML = PACKS.map(([n]) => `<button data-n="${n}"></button>`).join(''); for (const b of P.children) b.onclick = () => { if (this.busy) return; this.pick = +b.dataset.n; this.said = ''; this.done = false; this.draw(); }; }
     PACKS.forEach(([n, buys], i) => { const b = P.children[i], p = packIn(n, c), f = packFull(n); b.setAttribute('aria-pressed', n === this.pick && !this.done); b.innerHTML = `<span>${this.g.coin}${many(n)}</span><small>${buys}</small><b>${p < f ? `<s><i class="sr">Full price </i>${dollars(f)}</s>` : ''}${dollars(p)}</b>`; });

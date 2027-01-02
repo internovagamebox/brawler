@@ -1,6 +1,8 @@
-// Character codes: every one that is made can be read back, anything else is refused. node tests/maker.mjs
-import { read, write, surprise, looks, made, HAIRS, SKINS } from '../site/maker.js';
-let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); bad += !v; }; let c = '', hair = {}, skin = {}, same = 0;
-for (let i = 0; i < 20000; i++) { const s = write(surprise(Math.random, c)); if (s === c) same++; c = s; const r = read(c); if (!r || write(r) !== c || !made(c) || !looks(r).skin) { ok('read back ' + c, false); break; } hair[r.hair] = 1; skin[r.skin] = 1; }
-ok('never the same twice running', !same); ok('every hairstyle turns up', Object.keys(hair).length === HAIRS.length); ok('every skin tone turns up', Object.keys(skin).length === SKINS.length);
-for (const x of ['', null, undefined, 'tarn', '@', '@m-9-0-afro-0-none-0', '@x-0-0-afro-0-none-0', '@m-0-0-wig-0-none-0', '@m-0-0-afro-0-none', '@m-0-0-afro-0-none-0-1', '@m-0-0-__proto__-0-none-0', '@m--1-0-afro-0-none-0', '@m-1.5-0-afro-0-none-0', '@m-01-0-afro-0-none-0', '@m-0-0-afro-0-constructor-0', '<b>']) ok('refuses ' + x, !read(x)); process.exitCode = bad ? 1 : 0;
+// Character codes: every ninja, and every person the World Tour's enemies are made of, can be read back; anything else is refused. node tests/maker.mjs
+import { read, write, ninja, looks, made, HAIRS, SKINS, FACES, NINJAS, BUILDS } from '../site/maker.js'; import { packsFor, enlist } from '../site/heroes.js';
+let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); bad += !v; };
+const back = c => { const r = read(c); return r && write(r) === c && made(c) && looks(r).skin; }; let all = true;
+for (const [build] of BUILDS) for (let skin = 0; skin < SKINS.length; skin++) for (const [hair] of HAIRS) for (let face = 0; face < FACES.length; face++) all &&= back(write({ build, skin, face, hair, dye: 0, extra: 'none', eye: 0 })); ok('every person can be read back', all);
+ok('a ninja in every colour', NINJAS.length === 9 && NINJAS.every((_, i) => BUILDS.every(([b]) => { const c = ninja(i, b); return back(c) && read(c).ninja === i && looks(read(c)).ninja === i; }))); ok('a person is no ninja', looks(read('@m-0-0-afro-0-none-0')).ninja === undefined);
+{ const c = ninja(3, 'f'); enlist(c); ok('whatever a ninja wears, it is the ninja suit', packsFor(c, 'titan').join() === 'head-f,hair-scarf,ninja_f'); }
+for (const x of ['', null, undefined, 'tarn', '@', '@m-9-0-afro-0-none-0', '@x-0-0-afro-0-none-0', '@m-0-0-wig-0-none-0', '@m-0-0-afro-0-none', '@m-0-0-afro-0-none-0-1', '@m-0-0-scarf-0-none-0-n9', '@m-0-0-scarf-0-none-0-n', '@m-0-0-scarf-0-none-0-n1-n1', '@m-0-0-__proto__-0-none-0', '@m--1-0-afro-0-none-0', '@m-1.5-0-afro-0-none-0', '@m-01-0-afro-0-none-0', '@m-0-0-afro-0-constructor-0', '<b>']) ok('refuses ' + x, !read(x)); process.exitCode = bad ? 1 : 0;

@@ -1,7 +1,7 @@
 // Animation: poses are targets for the hips, spine, hands, feet and weapon; elbows and knees are solved each frame.
 // Attacks run on the fight rules' own clock (wind-up, strike, recovery), so what you see is when it hits.
 import * as THREE from 'three';
-import { FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth, crewCloth } from './heroes.js';
+import { HERO, FIRE, kin, sizeOf, makeHero, WEAR, weaponMesh, TIP, hasFit, clothMat, flagCloth, crewCloth } from './heroes.js'; import { NIGHT } from './maker.js';
 
 const { floor, sin, cos, min, max, abs, PI, hypot, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -458,8 +458,9 @@ function topOf(mesh, chest) {
 }
 const PLACE = THREE.Object3D.prototype.updateMatrixWorld;
 export class Rig {
-  constructor(look, c1, c2, flagTex, { cape = false, fit = '' } = {}) { // everyone has a small flag on the arm; the cape and other outfits come from the shop
-    if (hasFit(fit, look) && WEAR[fit]) [c1, c2] = WEAR[fit]; const h = makeHero(look, c1, c2, hasFit(fit, look) ? fit : '', flagTex); this.caped = cape; Object.assign(this, h); this.pack = this.fit === 'titan' ? .11 : 0; /* a backpack pushes the flag out */  this.size = sizeOf(look); this.sc = SCALE * this.size; this.root.scale.setScalar(this.sc); this.c1 = c1; this.c2 = c2; this.look = kin(look); this.build = BUILD[look] || null; this.plain = false; // plain: online, where a boss is a look and fights like everyone else
+  constructor(look, c1, c2, flagTex, { cape = false, fit = '', own = true } = {}) { if (HERO[look]?.ninja >= 0) fit = 'ninja'; /* a ninja stays one, whatever else you wear */ // own: the four champions wear the colours of their drawing, whatever the country [owner, Jan 1, 2027]
+    // everyone has a small flag on the arm; the cape and other outfits come from the shop
+    if (hasFit(fit, look) && WEAR[fit]) [c1, c2] = WEAR[fit]; else if (own && !hasFit(fit, look) && HERO[look]?.hue) [c1, c2] = HERO[look].hue; const h = makeHero(look, c1, c2, hasFit(fit, look) ? fit : '', flagTex); this.caped = cape; Object.assign(this, h); this.pack = this.fit === 'titan' ? .11 : 0; /* a backpack pushes the flag out */  this.size = sizeOf(look); this.sc = SCALE * this.size; this.root.scale.setScalar(this.sc); this.c1 = c1; this.c2 = c2; this.night = HERO[look]?.ninja === NIGHT; this.look = kin(look); this.build = BUILD[look] || null; this.plain = false; // plain: online, where a boss is a look and fights like everyone else
     if (look === 'orbit') this.jets = ['shL', 'shR'].map(n => { const m = new THREE.Mesh(JET_G ||= jetShape(), JET_M ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide })); m.position.set(n === 'shL' ? .014 : -.014, -.405, -.132); m.renderOrder = 3; h.bones[n].add(m); m.visible = false; return m; });
     this.rock = [0, 0]; this.slip = [0, 0]; this.rockTo = null; this.q = {}; this.p = {}; this.par = {}; for (const n in this.bones) { this.q[n] = new THREE.Quaternion(); this.p[n] = new THREE.Vector3(); const b = this.bones[n].parent; this.par[n] = b.isBone ? b.name : null; }
     this.len = (a, b) => this.rest[a].distanceTo(this.rest[b]); this.arm = {}; for (const s of 'LR') this.arm[s] = { u: this.len('ua' + s, 'fa' + s), f: this.len('fa' + s, 'ha' + s) + .075, t: this.len('th' + s, 'sh' + s), c: this.len('sh' + s, 'ft' + s), d: V1.subVectors(this.rest['fa' + s], this.rest['ua' + s]).normalize().clone(), td: V1.subVectors(this.rest['sh' + s], this.rest['th' + s]).normalize().clone(), sd: V1.subVectors(this.rest['ft' + s], this.rest['sh' + s]).normalize().clone() };
@@ -473,8 +474,8 @@ export class Rig {
     this.capeMesh = new THREE.Mesh(g, clothMat(this.caped === 'crew' || this.caped === 2 ? crewCloth() : flagCloth(tex), this.mat.uniforms)); this.capeMesh.visible = this.caped;
     this.capeMesh.matrixAutoUpdate = false; this.capeMesh.frustumCulled = false;
   }
-  dispose() { this.capeMesh.geometry.dispose(); this.capeMesh.material.dispose(); this.patch?.material.dispose(); this.back?.children.forEach(m => m.material.dispose()); this.mat.dispose(); this.inkM.dispose(); this.mesh.skeleton.dispose(); }
-  equip(kind, blade = '') { if (kind === 'none' && !this.plain && this.look in OWN) { kind = 'sword'; blade = OWN[this.look]; } if (kind === this.kind && blade === this.edge) return; this.kind = kind; this.edge = blade; this.long = kind === 'pike' || blade === 'spear'; this.gear.clear(); this.weapon = null; if (kind !== 'none') { this.weapon = Object.values(OWN).includes(blade) ? weaponMesh(blade) : blade && this.blades?.[blade] ? this.blades[blade]() : weaponMesh(kind, this.c2, this.fit === 'ninja'); this.gear.add(this.weapon); } if (this.back) this.back.visible = kind !== 'sword'; } // the ninja draws the sword from the back
+  dispose() { this.capeMesh.geometry.dispose(); this.capeMesh.material.dispose(); this.patch?.material.dispose(); this.back?.children.forEach(m => m.material?.dispose()); this.mat.dispose(); this.inkM.dispose(); this.mesh.skeleton.dispose(); }
+  equip(kind, blade = '') { if (kind === 'none' && !this.plain && this.look in OWN) { kind = 'sword'; blade = OWN[this.look]; } if (kind === this.kind && blade === this.edge) return; this.kind = kind; this.edge = blade; this.long = kind === 'pike' || blade === 'spear'; this.gear.clear(); this.weapon = null; if (kind !== 'none') { this.weapon = Object.values(OWN).includes(blade) ? weaponMesh(blade) : blade && this.blades?.[blade] ? this.blades[blade]() : weaponMesh(kind, this.c2, this.night ? 'night' : this.fit === 'ninja'); this.gear.add(this.weapon); } if (this.back) this.back.visible = kind !== 'sword'; } // the ninja draws the sword from the back
 
   /* choose this frame's pose from what the fight rules say the fighter is doing */
   choose(f, dt, rules, clock, win, edge, calm) {

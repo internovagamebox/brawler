@@ -63,7 +63,7 @@ export function things(w) {
   const o = new Map(), add = (k, sig, v) => o.set(k, [String(sig), v]);
   add('m', [w.phase, w.over, w.winner, w.places, w.push], { phase: w.phase, over: w.over, winner: w.winner, places: w.places, push: w.push });
   w.isles.forEach((i, k) => add('i' + k, [i.state, round((i.r || 0) * 10)], { state: i.state, t: i.t || 0, r: i.r }));
-  for (const i of w.items) add('o' + i.id, [i.kind, i.uses, i.not], i);
+  for (const i of w.items) add('o' + i.id, [i.kind, i.uses, i.not, i.drawn ? round(i.x * 3) + '/' + round(i.z * 3) : ''], i);
   for (const s of w.shots) add('s' + s.id, round(s.yaw * 12), s);
   const h = { storm: q => [q.n, q.broke], ram: q => [q.isle, q.side, q.n, !!q.out], slip: q => [q.kind, q.x, q.on], roll: q => q.t, vent: q => [q.isle, q.on], wyrm: q => [q.isle, q.n, !!q.out, q.lit] };
   for (const k in h) if (w[k]) add(k, h[k](w[k]), w[k]); return o;

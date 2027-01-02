@@ -102,7 +102,7 @@ export class Aurora extends Show {
   /* In the cave the camera rises, so you can see over the walls. */
   view(camP, lookP, v, f, dt) {
     const w = this.w; if (!w?.quest || f.st === 'dead') return; const T = w.isles[ISLE.cave], go = (k, on, r = 3) => this[k] = (this[k] || 0) + ((on ? 1 : 0) - (this[k] || 0)) * min(1, dt * r), m = go('m', abs(f.x - T.x) < T.hx && abs(f.z - T.z) < T.hz && f.y < T.y + 3.6 && f.y > T.y - 1), k = go('kt', w.quest.leg > 3), dx = camP.x - v.x, dz = camP.z - v.z, l = hypot(dx, dz) || 1;
-    if (m > .01) { camP.y += 4.6 * m * dt * 9 / (1 + dt * 9); lookP.y += (v.y + .6 - lookP.y) * m * .8; camP.x -= dx * .22 * m * dt * 13 / (1 + dt * 13); camP.z -= dz * .22 * m * dt * 13 / (1 + dt * 13); } const out = 1.6 * k * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out;
+    this.alley(camP, lookP, v, m, dt, innerHeight > innerWidth, k); const out = 1.6 * k * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out;
   }
   tick(dt, clock, w, M, eye, cam) { this.v = M[eye]; super.tick(dt, clock, w, M, eye, cam); }
   stageTick(dt, clock, w, cam) {

@@ -93,7 +93,7 @@ export class BigBen extends Show {
   /* In the clockworks and on the dial the camera rises, so you can see over the walls and watch the hands come round. */
   view(camP, lookP, v, f, dt) {
     const w = this.w; if (!w?.quest || f.st === 'dead') return; const T = w.isles[E.ISLE.works], q = w.quest, go = (k, on, r = 3) => this[k] = (this[k] || 0) + ((on ? 1 : 0) - (this[k] || 0)) * min(1, dt * r), m = go('m', abs(f.x - T.x) < T.hx && abs(f.z - T.z) < T.hz && f.y < T.y + 3.6 && f.y > T.y - 1), d = go('dl', q.on && q.n === 1), k = go('kt', q.leg > 3), dx = camP.x - v.x, dz = camP.z - v.z, l = hypot(dx, dz) || 1;
-    if (m > .01) { camP.y += 4.6 * m * dt * 9 / (1 + dt * 9); lookP.y += (v.y + .6 - lookP.y) * m * .8; camP.x -= dx * .22 * m * dt * 13 / (1 + dt * 13); camP.z -= dz * .22 * m * dt * 13 / (1 + dt * 13); } const out = (1.6 * k + 2 * d) * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out; if (d > .01) camP.y += 2.6 * d * dt * 9 / (1 + dt * 9);
+    this.alley(camP, lookP, v, m, dt, innerHeight > innerWidth, k); const out = (1.6 * k + 2 * d) * dt * 8 / (1 + dt * 8); camP.x += dx / l * out; camP.z += dz / l * out; if (d > .01) camP.y += 2.6 * d * dt * 9 / (1 + dt * 9);
   }
   stageTick(dt, clock, w) {
     const q = w.quest, A = w.isles, calm = this.calm; this.buses.forEach((m, n) => { const i = A[E.ISLE[BUSES[n].k]]; m.position.set(i.x, i.y + (calm ? 0 : sin(clock * 11 + n) * .008), i.z); }); for (const m of this.leaves) m.rotation.x = -q.bridge.a;

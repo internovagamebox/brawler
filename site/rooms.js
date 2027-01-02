@@ -1,7 +1,7 @@
 // Which arena each player goes to. No drawing and no browser calls, so the match server can run this file unchanged.
 // Times are in seconds. Numbers follow arena_match_flow.md and country_links_scoring.md.
 import { NEAR, LIST } from './flags-data.js';
-export const ROOM = { size: 24, squads: 8, squad: 3, few: 4, spare: 2, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8, busy: 2 };
+export const ROOM = { size: 8, squads: 8, squad: 1, same: 2, gather: 15, late: 45, hardStop: 210, keep: 86400, next: 8, busy: 6 }; // 8 fighters, each for themselves [owner, Jan 1, 2027; it was 24 in eights of three: too many on a phone's screen]. same: real people from one country in an arena. busy: still 48 people, as when an arena held 24
 /* Who meets whom [owner, Dec 31, 2026]. A player's first fights are with other newcomers and easier computer fighters. After that everyone is together,
    and only when `busy` arenas' worth of players come within one gathering do the stronger and the less strong ones get arenas of their own. Nobody ever waits longer for it. */
 export const FRESH = 5, freshman = n => Number.isInteger(n) && n < FRESH;
@@ -42,18 +42,16 @@ export class Lobby {
   }
   count(r) { return r.squads.reduce((s, q) => s + q.players.length, 0); }
   open(r) { return r.phase === 'gathering' || r.phase === 'fighting' && this.t - r.startedAt < ROOM.late; }
-  /* Anyone from anywhere can come in, and no country is chosen beforehand: an empty team is for whoever comes first. At most 3 players from one country,
-     unless too few countries are playing [owner, Dec 29, 2026]: with fewer than `few` in the arena, a 4th player from a country starts a second team there, so real
-     people meet instead of being spread over arenas full of computer fighters. `spare` teams always stay open for other countries. */
-  seat(r, flag, friend) { // seats beside someone who sent an invite are kept for friends while the arena gathers
-    const own = r.squads.find(q => q.flag === flag && (friend || !q.held || r.phase !== 'gathering') && q.players.length + q.out < ROOM.squad); if (own) return own;
-    const free = r.squads.filter(q => !q.players.length && !q.out);
-    if (this.extra(r, flag) && (new Set(r.squads.map(q => q.flag).filter(Boolean)).size >= ROOM.few || free.length <= ROOM.spare)) return; return free[0];
+  /* Everyone fights for themselves [owner, Jan 1, 2027: "in an 8 player game, there should be no squads"; "I was getting 4 players from Nigeria"]. At most `same` people from one country in an arena,
+     and computer fighters always come from countries nobody there plays for. Friends who come by a link are let in whatever their country. While somebody waits for the friends they invited, the last place is kept for those. */
+  seat(r, flag, friend) {
+    const free = r.squads.filter(q => !q.players.length && !q.out); if (!free.length || friend) return free[0];
+    if (this.from(r, flag) >= ROOM.same || free.length < 2 && r.phase === 'gathering' && r.squads.some(q => q.held)) return; return free[0];
   }
-  extra(r, flag) { const l = r.squads.filter(q => q.flag === flag); return l.length > 0 && l.every(q => q.players.length + q.out >= ROOM.squad || q.held); } // would they need another team of a country that is already there?
-  /* Gathering arenas before running ones, then those where the country's cap holds, fullest first, so arenas fill up instead of spreading players thinly. */
+  from(r, flag) { return r.squads.filter(q => q.flag === flag).length; }
+  /* Gathering arenas before running ones, then those with fewest from your country, fullest first, so arenas fill up instead of spreading players thinly. */
   best(flag, ok = () => true, friend = false) {
-    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.extra(a, flag) - this.extra(b, flag) || this.count(b) - this.count(a) || a.id - b.id)[0];
+    return [...this.rooms.values()].filter(r => ok(r) && this.open(r) && this.seat(r, flag, friend)).sort((a, b) => (a.phase === 'fighting') - (b.phase === 'fighting') || this.from(a, flag) - this.from(b, flag) || this.count(b) - this.count(a) || a.id - b.id)[0];
   }
   /* One way in. room: chosen from the list. code: from a link or typed. Neither: the best open arena, or a new one. */
   enter(id, { flag, room, code, avoid, fresh = false, skill } = {}) {

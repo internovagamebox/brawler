@@ -1,7 +1,7 @@
 // Pictures of the Laser Sword: in the hand, its moves, and buying it. node tests/laser-look.mjs 844 390 phone  (ONLY=sword|moves|shop, NEAR=1 for close-ups, STAGE=usa)
 import fs from 'fs'; const s = fs.readFileSync('tests/match.mjs', 'utf8'), [,, W, H, tag] = process.argv, f = 'tests/_ll' + tag + '.mjs', want = k => !process.env.ONLY || process.env.ONLY.split(',').includes(k), stage = !want('shop');
 fs.writeFileSync(f, s.slice(0, s.indexOf('// a real 24')).replace("r.end(fs.readFileSync(p));", `const z = fs.readFileSync(p); r.end(p.endsWith('index.html') && ${stage} ? z.toString().replace('<html lang=\"en\">', '<html lang=\"en\" data-view=\"${process.env.STAGE || "england"}\">') : z);`).replace('width: 844, height: 390', `width: ${W}, height: ${H}`) + `
-const errs = []; p.on('pageerror', e => errs.push(e.message)); const ok = (c, n, x = '') => console.log((c ? 'ok   ' : 'FAIL ') + n, x);
+const errs = []; await p.addLocatorHandler(p.locator('#got .go'), b => b.click()); p.on('pageerror', e => errs.push(e.message)); const ok = (c, n, x = '') => console.log((c ? 'ok   ' : 'FAIL ') + n, x);
 await p.evaluate(() => { const d = G.gl.render; window.draw = 0; G.gl.render = (s, c) => { if (!G.gl.getRenderTarget() && c.isPerspectiveCamera && s.children.length > 9) { window.cam9 = c; window.sc9 = s; } if (window.draw || G.gl.getRenderTarget()) d.call(G.gl, s, c); }; });
 const shot = async n => { await p.evaluate(() => { window.draw = 1; G.frame(.0001); window.draw = 0; }); await p.screenshot({ path: 'tests/out/ll-${tag}-' + n + '.png' }); }, run = n => p.evaluate(n => { for (let i = 0; i < n; i++) G.frame(1 / 60); }, n);
 if (${!stage}) {

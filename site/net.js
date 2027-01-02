@@ -30,7 +30,7 @@ export class Net {
   go(m) {
     const team = m.crew[m.you].team, back = this.playing && this.n === m.n; this.me = m.you; this.who = i => i === m.you ? 0 : i === 0 ? m.you : i; this.team = t => t === team ? 0 : t === 0 ? team : t;
     const crew = m.crew.map((_, i) => { const c = m.crew[this.who(i)]; return { ...c, team: this.team(c.team), bot: i ? c.bot : null }; }); delete crew[0].hero; delete crew[0].fit;
-    Object.assign(this, { fall: m.fall || 0, goAt: performance.now(), at: m.at || [], n: m.n, words: new Table(), pub: null, snaps: [], evs: [], wait: [], seq: 0, gone: 0, knock: 0, rush: false, batch: [], sent: new Map(), swaps: [], srv: 0, shake: 0, R: 0, ackd: 0, late: [] }); this.words.list = ['']; this.playing = true; if (!back) { this.world = null; this.on.go(crew, m.map, m.n, m.rules); }
+    Object.assign(this, { fall: m.fall || 0, goAt: performance.now(), at: m.at || [], n: m.n, words: new Table(), pub: null, snaps: [], evs: [], wait: [], seq: 0, gone: 0, knock: 0, rush: false, batch: [], sent: new Map(), swaps: [], srv: 0, shake: 0, R: 0, ackd: 0, late: [] }); this.words.list = ['']; this.playing = true; if (!back) { this.world = null; this.on.go(crew, m.map, m.n, m.rules, m.pair); }
   }
   /* The game has built its world for this fight. */
   begin(w) { this.world = w; w.f.forEach((f, i) => { const a = this.at[this.who(i)]; if (a) [f.x, f.y, f.z, f.yaw] = a; }); w.solo = 0; w.items = []; w.shots = []; w.events.length = 0; this.off = { x: 0, y: 0, z: 0 }; if (this.late.length >= 200) { this.late = []; return this.ws.close(); } for (const b of this.late.splice(0)) this.picture(b); for (const l of this.swaps.splice(0)) this.on.swap?.(l); } // took too long to load: ask for the whole picture again

@@ -36,5 +36,6 @@ function crewOf(n, mine, flags) {
   return F;
 }
 export const worldOf = (n, blade = '', hard = false) => STOPS[n].stage ? { map: 'tower', timeline: false, hazards: false, drops: false, stage: { ...STOPS[n].stage, blade, hard }, tour: { stop: n, floor: 0, long: 900 } } : ({ map: STOPS[n].place === 'tower' ? 'tower' : 'arena', blade, timeline: false, hazards: STOPS[n].hazards, tour: { stop: n, floor: STOPS[n].floor || 0, long: STOPS[n].place === 'tower' ? 80 : 120 } });
-/* What a win pays. */
-export function reward(n, hearts, before, hard = false) { const k = (before ? AGAIN : 1) * (hard ? HARD.pay : 1), win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }
+/* What a win pays. before: 0 the first time, 1 half pay, once a day, 2 a few coins from then on [owner, Jan 2, 2027]. */
+export const FEW = 10;
+export function reward(n, hearts, before, hard = false) { if (before === 2) return { win: FEW, bonus: 0, total: FEW }; const k = (before ? AGAIN : 1) * (hard ? HARD.pay : 1), win = Math.round(STOPS[n].win * k), bonus = Math.round(hearts * LIFE_BONUS * k); return { win, bonus, total: win + bonus }; }

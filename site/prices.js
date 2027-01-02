@@ -12,6 +12,6 @@ export const NOT = 'cu ir kp sy'.split(' '), sold = c => !NOT.includes(c);
 const AT = Object.fromEntries(Object.entries(PRICE).flatMap(([p, l]) => l.split(' ').map(c => [c, +p])));
 export const priceIn = c => AT[c] || ELSE, dollars = p => '$' + (p / 100).toFixed(2), less = p => Math.floor((1 - p / FULL) * 100); // rounded down, so it never promises more than it gives
 /* Coin packs, in US cents, by what All-access costs in that country [owner, Jan 1, 2027]. Bigger packs give more for the money, and the page says how much each really costs. */
-export const PACKS = [[600, 'One outfit'], [1700, 'A fighter and an outfit'], [4000, 'A fighter and five outfits']];
+export const PACKS = [[600, 'A hammer and a ninja colour'], [1700, 'An outfit and a stun gun'], [4000, 'Night Blade and an outfit']];
 const COST = { 899: [199, 499, 999], 699: [179, 399, 799], 499: [149, 299, 599], 399: [129, 249, 499], 299: [99, 199, 399] };
 export const packFull = n => COST[FULL][PACKS.findIndex(p => p[0] === n)], packIn = (n, c) => COST[priceIn(c)][PACKS.findIndex(p => p[0] === n)];
